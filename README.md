@@ -5,6 +5,16 @@
 
 Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netflix Eureka) · Spring Data JPA · PostgreSQL 17 · Gradle 9.9.3 멀티 모듈
 
+## 처음 시작하기
+
+1. 저장소를 받는다. 이미 받았다면 `git switch main`과 `git pull`로 최신 상태로 맞춘다.
+2. `java -version`으로 JDK 21이 설치돼 있는지 확인한다.
+3. `./gradlew build`로 전체 빌드가 되는지 확인한다. 처음에는 Gradle과 라이브러리를 내려받느라 몇 분 걸린다.
+4. IntelliJ에서는 저장소 루트 폴더를 연다. Gradle 프로젝트로 인식돼 11개 모듈이 함께 열린다.
+5. 아래 [로컬 실행](#로컬-실행) 순서대로 서버를 띄우고 확인한다.
+6. 맡은 서비스의 `domain/package-info.java`에서 그 서비스가 소유한 테이블을 확인한다.
+7. [CONTRIBUTING.md](CONTRIBUTING.md)의 작업 흐름대로 이슈를 만들고 브랜치를 따서 작업을 시작한다.
+
 ## 모듈 구성
 
 | 인프라 서버 | 포트 | 역할 |
@@ -111,8 +121,17 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 
 ## 아직 넣지 않은 것
 
+지금은 골격만 있다. 아래 항목은 팀에서 정하거나 구현하면서 추가한다.
+
+**첫 엔터티를 만들기 전에 정할 것**
+
+- 테이블 생성 방식 — `ddl-auto`가 기본값(none)이라 엔터티를 만들어도 테이블이 생기지 않는다. 마이그레이션 도구(Flyway 등)를 쓸지, 로컬에서 `ddl-auto: update`를 쓸지 정해 `config-repo/application.yml`에 반영한다.
+- 테스트용 DB — `@DataJpaTest`는 기본적으로 내장 DB로 바꿔 실행한다. H2 같은 내장 DB를 쓸지, Testcontainers로 PostgreSQL을 띄울지 정해 의존성을 추가한다.
+- 공통 응답·오류 형식 — 서비스마다 다르게 만들기 전에 형식을 정한다. 공통 모듈로 둘지도 함께 정한다.
+
+**기능을 구현하면서 추가할 것**
+
 - Redis — 로그인 세션(`auth:session`), 이어보기 캐시(`resume`), 게이트웨이의 세션 검증
-- DB 스키마 관리 — 엔터티와 마이그레이션 도구가 없고 `ddl-auto`는 기본값(none)이다
 - 서비스 간 호출(OpenFeign 등), 메시지 브로커, 아웃박스 발행
 - 운영용 설정 저장소 — config-server는 지금 클래스패스의 파일을 읽는다(native)
 
