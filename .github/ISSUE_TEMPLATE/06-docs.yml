@@ -1,0 +1,47 @@
+name: "문서 (docs)"
+description: "문서나 설명 주석을 추가하거나 고칩니다"
+title: "[docs] "
+labels: ["documentation"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: "대상 문서"
+      placeholder: "README.md, CONTRIBUTING.md"
+    validations:
+      required: true
+  - type: textarea
+    id: changes
+    attributes:
+      label: "바꿀 내용"
+      description: "무엇을 추가하거나 고치나요?"
+    validations:
+      required: true
+  - type: dropdown
+    id: modules
+    attributes:
+      label: "대상 모듈"
+      description: "여러 개를 고를 수 있습니다."
+      multiple: true
+      options:
+        - "user-service"
+        - "content-service"
+        - "payment-service"
+        - "settlement-service"
+        - "order-service"
+        - "policy-service"
+        - "consumption-service"
+        - "notification-service"
+        - "gateway-server"
+        - "config-server"
+        - "eureka-server"
+        - "공통 (루트 설정·문서·CI)"
+    validations:
+      required: false
+  - type: textarea
+    id: references
+    attributes:
+      label: "참고"
+      description: "관련 이슈·PR·문서 링크가 있으면 적어 주세요."
+    validations:
+      required: false

@@ -1,0 +1,38 @@
+name: "유지보수 (chore)"
+description: "다른 유형에 해당하지 않는 저장소 유지보수 작업입니다"
+title: "[chore] "
+body:
+  - type: dropdown
+    id: modules
+    attributes:
+      label: "대상 모듈"
+      description: "여러 개를 고를 수 있습니다."
+      multiple: true
+      options:
+        - "user-service"
+        - "content-service"
+        - "payment-service"
+        - "settlement-service"
+        - "order-service"
+        - "policy-service"
+        - "consumption-service"
+        - "notification-service"
+        - "gateway-server"
+        - "config-server"
+        - "eureka-server"
+        - "공통 (루트 설정·문서·CI)"
+    validations:
+      required: false
+  - type: textarea
+    id: tasks
+    attributes:
+      label: "할 일"
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: "이유"
+    validations:
+      required: false

@@ -1,0 +1,24 @@
+name: "CI (ci)"
+description: "CI 작업 흐름이나 자동 검사를 바꿉니다"
+title: "[ci] "
+body:
+  - type: input
+    id: workflow
+    attributes:
+      label: "대상 워크플로"
+      placeholder: ".github/workflows/ci.yml"
+    validations:
+      required: true
+  - type: textarea
+    id: changes
+    attributes:
+      label: "바꿀 내용과 이유"
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: "참고"
+      description: "관련 이슈·PR·문서 링크가 있으면 적어 주세요."
+    validations:
+      required: false

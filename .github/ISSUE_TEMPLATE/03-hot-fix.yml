@@ -1,0 +1,69 @@
+name: "긴급 수정 (hot-fix)"
+description: "운영 장애나 긴급 결함을 알립니다"
+title: "[hot-fix] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: modules
+    attributes:
+      label: "대상 모듈"
+      description: "여러 개를 고를 수 있습니다."
+      multiple: true
+      options:
+        - "user-service"
+        - "content-service"
+        - "payment-service"
+        - "settlement-service"
+        - "order-service"
+        - "policy-service"
+        - "consumption-service"
+        - "notification-service"
+        - "gateway-server"
+        - "config-server"
+        - "eureka-server"
+        - "공통 (루트 설정·문서·CI)"
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: "장애 현상"
+      description: "지금 무엇이 안 되고 있나요?"
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: "영향 범위"
+      description: "어떤 기능과 사용자가 얼마나 영향을 받나요?"
+    validations:
+      required: true
+  - type: input
+    id: occurred-at
+    attributes:
+      label: "발생 시각과 환경"
+      placeholder: "2026-12-20 14:30 KST, 운영"
+    validations:
+      required: true
+  - type: textarea
+    id: mitigation
+    attributes:
+      label: "임시 조치"
+      description: "이미 취한 조치가 있으면 적어 주세요."
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: "오류 로그"
+      description: "비밀값(키·토큰·비밀번호)은 지우고 붙여 주세요."
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: no-secrets
+    attributes:
+      label: "확인"
+      options:
+        - label: "설명과 로그에 비밀값(키·토큰·비밀번호)이 없습니다."
+          required: true
