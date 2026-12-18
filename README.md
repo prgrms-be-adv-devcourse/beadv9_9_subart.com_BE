@@ -9,9 +9,9 @@ Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netf
 
 | 인프라 서버 | 포트 | 역할 |
 | --- | --- | --- |
-| `eureka-server` | 8761 | 서비스 등록·탐색 |
-| `config-server` | 8888 | 중앙 설정 (`config-repo/`의 YAML을 각 서비스에 배달) |
-| `gateway-server` | 8080 | 단일 진입점, 경로별 라우팅 |
+| `eureka-server` | 8761 | 서비스 명부. 각 서비스가 시작할 때 자기 주소를 등록하고, 게이트웨이는 이 명부를 보고 서비스를 찾는다. |
+| `config-server` | 8888 | 설정 창고. 서비스들의 설정 파일(`config-repo/`)을 한곳에 모아 두고 서비스가 시작할 때 나눠 준다. |
+| `gateway-server` | 8080 | 단일 입구. 바깥에서 오는 요청을 받아 경로에 맞는 서비스로 넘긴다. |
 
 | 도메인 서비스 | 포트 | DB | ERD v1.16 설계 영역 | 소유 테이블 |
 | --- | --- | --- | --- | --- |
@@ -53,11 +53,20 @@ user-service/
     └── resources/application.yml
 ```
 
-의존 방향은 `presentation → application → domain`이다. `infrastructure`는 application·domain이 정의한 인터페이스를 구현한다. 계층별 책임과 소유 테이블은 각 패키지의 `package-info.java`에 적혀 있다.
+| 계층 | 하는 일 | 두는 것 (예) |
+| --- | --- | --- |
+| `presentation` | 요청을 받아 형식을 검사하고 응답으로 바꾼다 | 컨트롤러, 요청·응답 DTO |
+| `application` | 유스케이스의 순서를 조율한다. 권한 확인, 트랜잭션, 외부 호출 조정 | 유스케이스 서비스, 외부 연동 인터페이스 |
+| `domain` | 업무 규칙과 상태 변화를 지킨다 | 엔터티, 값 객체(VO), 저장소 인터페이스 |
+| `infrastructure` | DB와 외부 시스템에 실제로 접근한다 | 저장소 구현, 외부 API 클라이언트 |
+
+- 의존 방향은 `presentation → application → domain`이다. 컨트롤러가 저장소를 직접 부르거나 도메인이 컨트롤러의 DTO를 알면 안 된다.
+- `infrastructure`는 application·domain이 정의한 인터페이스를 구현한다. 인터페이스를 application과 domain 중 어디에 둘지는 쓰임에 따라 정한다.
+- 계층별 책임과 서비스가 소유한 테이블은 각 패키지의 `package-info.java`에 적혀 있다.
 
 ## 로컬 실행
 
-JDK 21과 Docker가 필요하다. eureka-server와 config-server를 먼저 띄운다.
+JDK 21과 Docker가 필요하다. 서비스는 시작할 때 config-server에서 설정을 받고 eureka-server에 자신을 등록하므로 이 둘을 먼저 띄운다. 명령마다 터미널을 하나씩 쓴다.
 
 ```bash
 docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자동으로 만든다
@@ -67,7 +76,16 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 ./gradlew :user-service:bootRun       # :8081 — 필요한 서비스만 띄운다
 ```
 
-서비스를 띄운 직후에는 게이트웨이가 Eureka 명부를 받아 올 때까지 1분가량 503이 날 수 있다.
+잘 떴는지는 이렇게 확인한다.
+
+| 확인할 것 | 방법 | 정상일 때 |
+| --- | --- | --- |
+| 서비스가 명부에 등록됐는가 | 브라우저에서 `http://localhost:8761` | 목록에 `USER-SERVICE` 등이 `UP`으로 보인다 |
+| 설정이 배달되는가 | `curl http://localhost:8888/user-service/default` | 포트 8081과 DB 주소가 담긴 JSON이 나온다 |
+| 서비스가 DB에 붙었는가 | `curl http://localhost:8081/actuator/health` | `"status":"UP"`이 나온다. DB가 꺼져 있으면 `DOWN`이다 |
+| 게이트웨이가 요청을 넘기는가 | `curl -i http://localhost:8080/auth/oauth/google` | 아직 API가 없으므로 서비스가 404를 돌려준다 |
+
+서비스를 띄운 직후에는 게이트웨이가 명부를 받아 올 때까지 1분가량 503이 날 수 있다.
 
 | 환경 변수 | 기본값 | 쓰는 곳 |
 | --- | --- | --- |
@@ -100,4 +118,8 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 
 ## 협업
 
-브랜치·커밋·PR 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)를 따른다.
+| 문서 | 내용 |
+| --- | --- |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 작업 흐름, 브랜치 이름, 커밋 메시지, 코드 규칙 |
+| [이슈 템플릿 사용법](.github/ISSUE_TEMPLATE/README.md) | 이슈 작성부터 PR 병합까지의 단계별 설명 |
+| [에이전트 작업 지침](.AGENTS/AGENT.md) | AI 코딩 에이전트가 따르는 규칙 |
