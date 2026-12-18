@@ -1,0 +1,2 @@
+# 빈 이슈 대신 커밋 type별 템플릿을 쓰게 한다. 빈 이슈를 다시 허용하려면 true로 바꾼다.
+blank_issues_enabled: false

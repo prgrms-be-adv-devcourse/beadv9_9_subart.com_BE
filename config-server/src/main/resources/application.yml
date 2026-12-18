@@ -1,0 +1,16 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    # native: Git 저장소 대신 아래 search-locations 의 파일을 설정 원본으로 쓴다.
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # 설정 원본은 이 모듈의 src/main/resources/config-repo 이다.
+          # 파일을 고친 뒤에는 config-server 를 다시 실행해야 반영된다.
+          search-locations: classpath:/config-repo

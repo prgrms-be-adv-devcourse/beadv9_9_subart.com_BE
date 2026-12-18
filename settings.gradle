@@ -1,0 +1,16 @@
+rootProject.name = 'subart-backend'
+
+// 인프라 서버
+include 'eureka-server'         // :8761  서비스 등록·탐색
+include 'config-server'         // :8888  중앙 설정
+include 'gateway-server'        // :8080  단일 진입점
+
+// 도메인 서비스 — 서비스마다 포트와 DB를 따로 갖는다.
+include 'user-service'          // :8081  계정과 권리 + OAuth 인증 인프라
+include 'content-service'       // :8082  콘텐츠
+include 'payment-service'       // :8083  결제·환불·포인트
+include 'settlement-service'    // :8084  배분과 지급
+include 'order-service'         // :8085  장바구니·주문·이용권
+include 'policy-service'        // :8086  정책 버전·감사 기록
+include 'consumption-service'   // :8087  감상 기록
+include 'notification-service'  // :8088  알림

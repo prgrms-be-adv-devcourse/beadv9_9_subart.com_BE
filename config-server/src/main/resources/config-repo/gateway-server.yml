@@ -1,0 +1,67 @@
+# gateway-server.yml — spring.application.name=gateway-server 인 게이트웨이에만 배달된다.
+#
+# 라우트는 개발자용 계획서 v1.16 §5 "API 계약 초안"의 경로를 소유 서비스에 연결한 것이다.
+# API가 확정되거나 바뀌면 이 파일을 함께 고친다.
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # 위에서부터 검사한다 — 구체적인 경로를 먼저 둔다.
+          routes:
+            # /units/** 가운데 다른 서비스가 소유한 하위 경로 (content-route 보다 위)
+            - id: order-rental-terms-route
+              uri: lb://order-service
+              predicates:
+                - Path=/units/*/rental-terms/**
+
+            - id: consumption-unit-sessions-route
+              uri: lb://consumption-service
+              predicates:
+                - Path=/units/*/sessions/**
+
+            # /orders/** 가운데 환불 (order-route 보다 위)
+            - id: payment-refunds-route
+              uri: lb://payment-service
+              predicates:
+                - Path=/orders/*/refunds/**
+
+            - id: user-route
+              uri: lb://user-service
+              predicates:
+                - Path=/auth/**,/creators/**,/users/**,/admin/users/**,/admin/user-reports/**,/admin/user-sanctions/**
+
+            - id: content-route
+              uri: lb://content-service
+              predicates:
+                - Path=/series/**,/seasons/**,/units/**,/feedback/**,/admin/content-reports/**
+
+            - id: order-route
+              uri: lb://order-service
+              predicates:
+                - Path=/me/cart/**,/me/orders/**,/orders/**
+
+            - id: payment-route
+              uri: lb://payment-service
+              predicates:
+                - Path=/payments/**
+
+            - id: consumption-route
+              uri: lb://consumption-service
+              predicates:
+                - Path=/sessions/**,/me/consumption-progress/**,/me/bookmarks/**,/me/series/*/resume
+
+            - id: settlement-route
+              uri: lb://settlement-service
+              predicates:
+                - Path=/me/creator/settlements/**
+
+            - id: notification-route
+              uri: lb://notification-service
+              predicates:
+                - Path=/me/notification-preferences/**,/admin/report-notifications/**
+
+            # policy-service 는 API 초안에 공개 경로가 없어 라우트를 두지 않는다 (서비스 간 내부 호출 전용).

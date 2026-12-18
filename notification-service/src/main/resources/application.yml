@@ -1,0 +1,7 @@
+# 로컬에는 이름과 Config Server 위치만 둔다.
+# 포트·DB 등 나머지 설정은 config-server 의 config-repo/notification-service.yml 에서 받아 온다.
+spring:
+  application:
+    name: notification-service
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}

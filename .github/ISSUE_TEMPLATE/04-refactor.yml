@@ -1,0 +1,52 @@
+name: "refactor"
+description: "외부 동작을 유지하면서 내부 구조를 개선합니다"
+title: "[refactor] "
+body:
+  - type: dropdown
+    id: modules
+    attributes:
+      label: "대상 모듈"
+      description: "여러 개를 고를 수 있습니다."
+      multiple: true
+      options:
+        - "user-service"
+        - "content-service"
+        - "payment-service"
+        - "settlement-service"
+        - "order-service"
+        - "policy-service"
+        - "consumption-service"
+        - "notification-service"
+        - "gateway-server"
+        - "config-server"
+        - "eureka-server"
+        - "공통 (루트 설정·문서·CI)"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "현재 구조의 문제"
+      description: "어떤 점이 변경이나 이해를 어렵게 하나요?"
+    validations:
+      required: true
+  - type: textarea
+    id: direction
+    attributes:
+      label: "개선 방향"
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: "동작 유지 확인 방법"
+      description: "동작이 바뀌지 않았음을 무엇으로 확인하나요? (기존 테스트, 추가할 테스트 등)"
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: "참고"
+      description: "관련 이슈·PR·문서 링크가 있으면 적어 주세요."
+    validations:
+      required: false
