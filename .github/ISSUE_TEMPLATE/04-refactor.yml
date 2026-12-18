@@ -1,4 +1,4 @@
-name: "리팩터링 (refactor)"
+name: "refactor"
 description: "외부 동작을 유지하면서 내부 구조를 개선합니다"
 title: "[refactor] "
 body:

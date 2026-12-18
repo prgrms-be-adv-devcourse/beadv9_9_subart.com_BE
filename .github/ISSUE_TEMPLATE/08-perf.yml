@@ -1,4 +1,4 @@
-name: "성능 개선 (perf)"
+name: "perf"
 description: "측정 근거가 있는 성능 문제를 개선합니다"
 title: "[perf] "
 body:

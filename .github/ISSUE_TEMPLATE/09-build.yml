@@ -1,4 +1,4 @@
-name: "빌드·의존성 (build)"
+name: "build"
 description: "빌드 설정, 도구, 의존성을 바꿉니다"
 title: "[build] "
 body:

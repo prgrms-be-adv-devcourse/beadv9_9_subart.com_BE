@@ -1,4 +1,4 @@
-name: "문서 (docs)"
+name: "docs"
 description: "문서나 설명 주석을 추가하거나 고칩니다"
 title: "[docs] "
 labels: ["documentation"]

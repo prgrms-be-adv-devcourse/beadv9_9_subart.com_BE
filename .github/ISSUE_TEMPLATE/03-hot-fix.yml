@@ -1,4 +1,4 @@
-name: "긴급 수정 (hot-fix)"
+name: "hot-fix"
 description: "운영 장애나 긴급 결함을 알립니다"
 title: "[hot-fix] "
 labels: ["bug"]

@@ -1,4 +1,4 @@
-name: "CI (ci)"
+name: "ci"
 description: "CI 작업 흐름이나 자동 검사를 바꿉니다"
 title: "[ci] "
 body:

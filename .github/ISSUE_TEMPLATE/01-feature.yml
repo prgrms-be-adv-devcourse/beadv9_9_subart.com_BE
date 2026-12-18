@@ -1,4 +1,4 @@
-name: "기능 (feature)"
+name: "feature"
 description: "새 기능·동작·API를 제안하고 계획합니다"
 title: "[feature] "
 labels: ["enhancement"]

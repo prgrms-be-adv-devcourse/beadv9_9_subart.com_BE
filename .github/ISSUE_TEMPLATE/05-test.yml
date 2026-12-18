@@ -1,4 +1,4 @@
-name: "테스트 (test)"
+name: "test"
 description: "제품 코드를 바꾸지 않고 테스트·픽스처를 추가하거나 고칩니다"
 title: "[test] "
 body:
