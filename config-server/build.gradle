@@ -1,0 +1,7 @@
+plugins {
+    id 'org.springframework.boot'   // 실행 가능한 앱 (버전은 루트 build.gradle에 등록)
+}
+
+dependencies {
+    implementation 'org.springframework.cloud:spring-cloud-config-server'
+}

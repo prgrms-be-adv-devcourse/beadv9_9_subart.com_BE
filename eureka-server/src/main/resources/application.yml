@@ -1,0 +1,12 @@
+server:
+  port: 8761
+
+spring:
+  application:
+    name: eureka-server
+
+eureka:
+  client:
+    # 서버 한 대로 운영한다 — 자기 자신을 등록하거나 다른 서버의 명부를 받아 오지 않는다.
+    register-with-eureka: false
+    fetch-registry: false

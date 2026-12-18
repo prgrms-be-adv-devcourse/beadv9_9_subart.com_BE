@@ -1,0 +1,13 @@
+plugins {
+    id 'org.springframework.boot'   // 실행 가능한 앱 (버전은 루트 build.gradle에 등록)
+}
+
+dependencies {
+    // WebFlux(Netty) 기반 게이트웨이
+    implementation 'org.springframework.cloud:spring-cloud-starter-gateway-server-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // lb://서비스이름 을 실제 주소로 바꾸는 데 필요하다.
+    implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
+    implementation 'org.springframework.cloud:spring-cloud-starter-config'
+}

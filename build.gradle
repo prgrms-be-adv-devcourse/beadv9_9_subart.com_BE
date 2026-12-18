@@ -1,0 +1,53 @@
+plugins {
+    // 루트에는 버전만 등록하고(apply false) 실제 적용은 각 모듈에서 한다.
+    id 'org.springframework.boot' version '4.2.0' apply false
+}
+
+// Spring Boot 4.2.x 와 짝을 이루는 Spring Cloud 릴리스 트레인.
+def springCloudVersion = '2026.0.0'
+
+allprojects {
+    group = 'com.subart'
+    version = '0.0.1-SNAPSHOT'
+
+    repositories {
+        mavenCentral()
+    }
+}
+
+subprojects {
+    apply plugin: 'java'
+    // Boot 플러그인이 함께 가져오므로 버전을 따로 적지 않는다.
+    apply plugin: 'io.spring.dependency-management'
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    // 모듈의 의존성 버전은 Spring Boot·Spring Cloud BOM이 정한다.
+    dependencyManagement {
+        imports {
+            mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
+            mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+        }
+    }
+
+    dependencies {
+        // 모든 모듈이 공통으로 쓰는 것만 둔다.
+        compileOnly 'org.projectlombok:lombok'
+        annotationProcessor 'org.projectlombok:lombok'
+        testCompileOnly 'org.projectlombok:lombok'
+        testAnnotationProcessor 'org.projectlombok:lombok'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    tasks.named('test') {
+        useJUnitPlatform()
+    }
+}

@@ -1,0 +1,10 @@
+# content-service.yml — spring.application.name=content-service 인 서비스에만 배달된다.
+server:
+  port: 8082
+
+spring:
+  # 서비스마다 자기 DB를 갖는다 (Database per Service).
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/subart_content
+    username: ${DB_USERNAME:subart}
+    password: ${DB_PASSWORD:subart}

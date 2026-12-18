@@ -1,0 +1,18 @@
+# application.yml — 모든 Config Client(게이트웨이·도메인 서비스)에 공통으로 배달된다.
+# ${...} 값은 설정을 받은 서비스 쪽 환경 변수로 채워진다. 비밀값은 이 파일에 적지 않는다.
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+spring:
+  jpa:
+    # 영속성 컨텍스트를 presentation 계층까지 열어 두지 않는다.
+    open-in-view: false
