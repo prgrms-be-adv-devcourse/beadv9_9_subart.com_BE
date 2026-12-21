@@ -3,4 +3,4 @@
  *
  * <p>업무 판정이나 저장소 변경을 직접 수행하지 않는다.
  */
-package com.subart.content.presentation;
+package com.subart.content.novel.presentation;

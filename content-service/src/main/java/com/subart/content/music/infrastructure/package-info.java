@@ -5,4 +5,4 @@
  *
  * <p>예: 원고·에셋용 비공개 파일 저장소 어댑터.
  */
-package com.subart.content.infrastructure;
+package com.subart.content.music.infrastructure;

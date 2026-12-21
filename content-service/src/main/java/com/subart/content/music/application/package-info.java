@@ -5,4 +5,4 @@
  * <p>외부 SDK의 응답 형식을 도메인에 전달하지 않는다. 다른 서비스의 데이터는 테이블을 직접 읽지 않고
  * 소유 서비스의 유스케이스(API)를 호출해 얻는다.
  */
-package com.subart.content.application;
+package com.subart.content.music.application;

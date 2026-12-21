@@ -10,4 +10,4 @@
  * <p>소유 테이블: series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews,
  * banner_placements, content_reports, content_report_actions
  */
-package com.subart.content.domain;
+package com.subart.content.music.domain;
