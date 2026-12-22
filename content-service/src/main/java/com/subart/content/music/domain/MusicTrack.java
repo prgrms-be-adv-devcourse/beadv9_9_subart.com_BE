@@ -30,7 +30,16 @@ public class MusicTrack {
     private String title;
 
     @Embedded
+    private Isrc isrc;                      // 선택. 국제 표준 녹음 코드. 컬럼은 isrc
+
+    @Column(length = 8)
+    private String language;                // 선택. BCP-47 언어 태그. 연주곡은 비워 둔다
+
+    @Embedded
     private MusicGenreCode genre;           // 선택. 컬럼은 genre_code
+
+    @Column(columnDefinition = "text")
+    private String lyrics;                  // 선택. 가사
 
     @Column(nullable = false)
     private boolean isExplicit;             // 청소년 유해 표시
@@ -43,10 +52,13 @@ public class MusicTrack {
     @Column(nullable = false)
     private MusicPublicationStatus status;  // 게시 상태
 
+    @Column
     private UUID currentAudioVersionId;     // 현재 재생에 쓰는 음원 버전. 공개 전에는 비어 있을 수 있음
 
+    @Column
     private UUID currentPriceVersionId;     // 현재 판매 가격 버전. 공개 전에는 비어 있을 수 있음
 
+    @Column
     private Instant publishedAt;            // 처음 공개된 시각
 
     @Version
