@@ -3,11 +3,13 @@
  *
  * <p>HTTP 요청 객체, ORM 저장 세부, OAuth·PG·메일 SDK에 종속되지 않는다.
  *
- * <p>책임: 시리즈·시즌·회차·버전, 피드백·리뷰, 게시 상태, 콘텐츠 신고와 조치.
+ * <p>책임: 장르 기준 정보, 아티스트, 릴리스와 수록곡, 트랙·크레딧·트랙 가격, 음원 버전·재생본·권리 확인,
+ * 재생 자격과 재생 허가.
  *
- * <p>ERD v1.16 설계 영역: 콘텐츠(02).
+ * <p>ERD v1.17 설계 영역: 음악(09).
  *
- * <p>소유 테이블: series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews,
- * banner_placements, content_reports, content_report_actions
+ * <p>소유 테이블: music_genre, music_artist, music_artist_genre, music_release, music_release_track,
+ * music_track, music_track_credit, music_track_price_version, music_audio_version,
+ * music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant
  */
 package com.subart.content.music.domain;
