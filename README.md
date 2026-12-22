@@ -26,7 +26,7 @@ Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netf
 | 도메인 서비스 | 포트 | DB | ERD v1.16 설계 영역 | 소유 테이블 |
 | --- | --- | --- | --- | --- |
 | `user-service` | 8081 | `subart_user` | 01 계정과 권리 + 08 OAuth 인증 인프라 | users, creators, series_favorites, creator_follows, user_blocks, user_reports, user_report_actions, user_sanctions, oauth_accounts |
-| `content-service` | 8082 | `subart_content` | 02 콘텐츠 | series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews, banner_placements, content_reports, content_report_actions |
+| `content-service` | 8082 | `subart_content` | 02 콘텐츠, 09 음악(v1.17) | series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews, banner_placements, content_reports, content_report_actions, music_genre, music_artist, music_artist_genre, music_release, music_release_track, music_track, music_track_credit, music_track_price_version, music_audio_version, music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant |
 | `payment-service` | 8083 | `subart_payment` | 03 중 결제·환불·포인트, 06 중 결제사 이벤트 | payments, refunds, refund_items, point_accounts, point_entries, provider_events |
 | `settlement-service` | 8084 | `subart_settlement` | 05 배분과 지급 | allocations, adjustments, payout_entries, payout_holds, payout_requests, ad_revenues, monthly_settlements, monthly_settlement_items |
 | `order-service` | 8085 | `subart_order` | 03 중 장바구니·주문·이용권 | carts, cart_items, orders, order_items, rental_term_versions, rental_entitlements |
@@ -34,7 +34,7 @@ Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netf
 | `consumption-service` | 8087 | `subart_consumption` | 04 감상 기록 | consumption_sessions, consumption_events, consumption_progress, bookmarks |
 | `notification-service` | 8088 | `subart_notification` | 07 알림 | notification_preferences, report_notifications |
 
-ERD의 49개 테이블 가운데 `outbox_events`만 위 표에 없다. 업무 데이터와 같은 트랜잭션으로 저장해야 하므로 이벤트를 발행하는 서비스의 DB에 각각 둔다.
+ERD v1.16의 49개 테이블 가운데 `outbox_events`만 위 표에 없다. 업무 데이터와 같은 트랜잭션으로 저장해야 하므로 이벤트를 발행하는 서비스의 DB에 각각 둔다. `music_`으로 시작하는 13개는 ERD v1.17에서 추가한 음악 테이블이다.
 
 ### ERD 영역을 모듈로 옮긴 기준
 
