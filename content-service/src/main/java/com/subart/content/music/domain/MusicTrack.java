@@ -9,6 +9,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -72,4 +74,13 @@ public class MusicTrack {
     @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
+
+    // 크레딧. 통째로 교체하며, 목록에서 빠진 크레딧은 함께 지워진다
+    @OneToMany(mappedBy = "track", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder")
+    private List<MusicTrackCredit> credits = new ArrayList<>();
+
+    // 가격 버전. 추가만 하고 지우지 않는다. 주문 항목이 참조한다
+    @OneToMany(mappedBy = "track", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    private List<MusicTrackPriceVersion> priceVersions = new ArrayList<>();
 }
