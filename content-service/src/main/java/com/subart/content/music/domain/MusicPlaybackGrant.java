@@ -5,7 +5,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
-import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -14,11 +13,10 @@ import java.util.UUID;
 @Getter
 @Immutable // 재생 허가는 바꾸지 않는 발급 기록이다
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MusicPlaybackGrant {
+public class MusicPlaybackGrant extends AssignedIdEntity<UUID> {
 
     @Id
-    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
-    private UUID id;
+    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(nullable = false)
     private UUID userId;                    // 허가를 받은 회원. user-service users.id

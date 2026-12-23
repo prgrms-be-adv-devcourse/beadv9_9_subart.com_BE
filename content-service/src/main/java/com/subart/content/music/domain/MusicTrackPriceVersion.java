@@ -5,7 +5,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
-import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -19,7 +18,6 @@ import java.util.UUID;
 public class MusicTrackPriceVersion {
 
     @Id
-    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;                        // 주문 항목이 스냅샷으로 참조한다
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
@@ -20,11 +19,10 @@ import java.util.UUID;
 @Table(uniqueConstraints = @UniqueConstraint(
     name = "uq_music_artist_owner_name",
     columnNames = {"owner_creator_id", "name"}))
-public class MusicArtist {
+public class MusicArtist extends AssignedIdEntity<UUID> {
 
     @Id
-    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
-    private UUID id;
+    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(name = "owner_creator_id", nullable = false, updatable = false)
     private UUID ownerCreatorId;            // user-service creators.id

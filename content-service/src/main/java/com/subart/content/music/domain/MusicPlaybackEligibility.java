@@ -12,7 +12,7 @@ import java.util.UUID;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MusicPlaybackEligibility {
+public class MusicPlaybackEligibility extends AssignedIdEntity<MusicPlaybackEligibilityId> {
 
     @EmbeddedId
     private MusicPlaybackEligibilityId id;  // 복합 키 (user_id, track_id)

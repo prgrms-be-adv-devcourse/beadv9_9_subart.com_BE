@@ -14,7 +14,7 @@ import java.time.Instant;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MusicGenre {
+public class MusicGenre extends AssignedIdEntity<String> {
     @Id
     @Column(length = 40)
     private String code;
@@ -35,4 +35,9 @@ public class MusicGenre {
     @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
+
+    @Override
+    public String getId() {
+        return code;                        // 장르는 코드가 식별자다
+    }
 }
