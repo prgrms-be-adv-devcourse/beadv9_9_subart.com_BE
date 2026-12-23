@@ -93,6 +93,7 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 | 서비스가 명부에 등록됐는가 | 브라우저에서 `http://localhost:8761` | 목록에 `USER-SERVICE` 등이 `UP`으로 보인다 |
 | 설정이 배달되는가 | `curl http://localhost:8888/user-service/default` | 포트 8081과 DB 주소가 담긴 JSON이 나온다 |
 | 서비스가 DB에 붙었는가 | `curl http://localhost:8081/actuator/health` | `"status":"UP"`이 나온다. DB가 꺼져 있으면 `DOWN`이다 |
+| API 문서가 열리는가 | 브라우저에서 `http://localhost:8082/swagger-ui.html` | content-service의 API 목록에 `/health`가 보인다. JSON은 `/v3/api-docs`에서 받는다 |
 | 게이트웨이가 요청을 넘기는가 | `curl -i http://localhost:8080/auth/oauth/google` | 아직 API가 없으므로 서비스가 404를 돌려준다 |
 
 서비스를 띄운 직후에는 게이트웨이가 명부를 받아 올 때까지 1분가량 503이 날 수 있다.
