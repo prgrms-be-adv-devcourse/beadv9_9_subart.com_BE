@@ -38,6 +38,6 @@ public class MusicGenre extends AssignedIdEntity<String> {
 
     @Override
     public String getId() {
-        return code;                        // 장르는 코드가 식별자다
+        return code;                        // AssignedIdEntity<>를 위해 getId() 제공해야 함.
     }
 }
