@@ -22,20 +22,23 @@ domain 계층을 먼저 끝낸다. 저장소, application, API, 테이블 생성
 | PR #8 | 엔터티 구조(Genre·Artist·Track, 테이블 6개). 리뷰어 upswp, CI 통과, 승인 대기. `close #4` |
 | 이슈 #3 | 상위 이슈. 하위는 #4(구조), #6(불변식) |
 | 이슈 #6 | Genre·Artist·Track 불변식. 브랜치 `contents/feature/6-music-invariants` |
-| 남은 구조 | 테이블 7개를 2026-12-24에 옮겨 로컬 브랜치 `contents/feature/music-remaining-structure`에 커밋 3개로 넣었다. PR #8의 브랜치 끝(`8bc68ef`)에서 만들었다. 이슈, 푸시, PR은 아직이다. 이슈 번호를 받으면 브랜치 이름에 번호를 넣는다 |
+| 이슈 #12 | 남은 구조(테이블 7개). 브랜치 `contents/feature/12-music-remaining-structure`. PR #8의 브랜치 끝(`8bc68ef`)에서 만들었다 |
+| PR #13 | 남은 구조(커밋 3개) + ID 생성 방식(`95e57a7`) + 금액 타입(`3f1bd0a`). CI 통과, 승인 대기. PR #8이 병합되기 전까지 PR #8의 커밋 5개가 함께 보인다 |
 
 지나온 일: PR #5를 리뷰어 승인 없이 병합했다가 PR #7로 되돌렸고, 같은 변경을 PR #8로 다시 올렸다.
 
 브랜치 `contents/feature/6-music-invariants`는 되돌리기 전의 `main`(`87a94c5`)에서 만들어서 엔터티 코드가 들어 있다. PR #8을 기다리지 않고 작업할 수 있다. 이 브랜치의 `PLAN.md` 커밋은 아직 푸시하지 않았다. `PLAN.md`는 이 브랜치에만 있다.
 
+이 브랜치의 엔터티는 PR #13 이전 모습이다. `@UuidGenerator`를 쓰고, 금액이 `long`이고, 남은 구조가 없다. 불변식을 쓰기 전에 `contents/feature/12-music-remaining-structure`를 합친다.
+
 ## 다음에 할 일
 
 위에서부터 한다.
 
-1. **구조 PR을 올린다.** `./gradlew build --offline`으로 확인한 뒤 이슈를 만들고, 브랜치 이름에 이슈 번호를 넣고, 푸시하고, `main`으로 PR을 올린다(리뷰어 upswp). 구조 파일 25개는 Gradle로 빌드한 적이 없다. 실제 Hibernate·JPA jar로 컴파일하고 DDL을 뽑아 ERD와 대조한 것까지만 했고, 그때 Lombok은 스텁이었다.
-2. **PR #8, 구조 PR 순서로 리뷰를 받고 병합한다.** 구조 PR에는 PR #8이 병합되기 전까지 PR #8의 커밋 5개가 함께 보인다.
-3. **ID를 어디서 만들지 정한다.** "먼저 정할 것" 1번. 불변식을 쓰기 전에 정한다.
-4. **불변식을 쓴다.** 순서 1(#6)부터 6까지. 회의하면서 진행한다. 값 객체 7개의 검증하는 생성자와 단위 테스트는 각 애그리거트의 불변식과 함께 넣는다.
+1. **PR #8, PR #13 순서로 리뷰를 받고 병합한다.** PR #13 본문에 ID 생성 방식과 금액 타입 변경을 적는다.
+2. **불변식 브랜치에 구조를 합친다.** `contents/feature/6-music-invariants`에 `contents/feature/12-music-remaining-structure`를 merge한다. 팩토리가 `UuidV7`과 `AssignedIdEntity`를 쓴다.
+3. **불변식을 쓴다.** 순서 1(#6)부터 6까지. 회의하면서 진행한다. 값 객체 7개의 검증하는 생성자와 단위 테스트는 각 애그리거트의 불변식과 함께 넣는다.
+4. **금액 자릿수를 다른 서비스와 맞춘다.** 지금 `numeric(19,2)`는 임시값이다. 원 단위 정수만 받을지도 함께 정한다.
 
 ## 작업 규칙
 
@@ -47,10 +50,12 @@ domain 계층을 먼저 끝낸다. 저장소, application, API, 테이블 생성
 
 ## 먼저 정할 것
 
-1. **ID를 어디서 만드는가.** 모든 팩토리의 모양을 정하므로 #6을 시작할 때 정한다.
-   - 지금은 `@UuidGenerator`가 `persist` 시점에 만든다. 팩토리에서 만든 객체는 저장 전까지 ID가 없다. `addPrice`에서 새 가격 버전의 ID를 `currentPriceVersionId`에 바로 넣을 수 없다.
-   - 팩토리에서 만들면 이 문제가 없고 단위 테스트에서도 ID를 쓸 수 있다. 대신 Spring Data `save()`가 ID가 있는 객체를 기존 행으로 보고 `merge`를 타므로, 새 객체임을 알려 줄 방법이 필요하다. JDK 21에는 UUID v7 생성기가 없다.
-   - 복합 키 엔터티(`MusicPlaybackEligibility`, `MusicReleaseTrack`)는 어느 쪽을 골라도 ID가 처음부터 채워져 있다. 새 객체임을 알려 줄 방법은 어차피 필요하다.
+1. **ID를 어디서 만드는가.** 정했다(2026-12-24). 객체를 만들 때 넣는다.
+   - 팩토리와 내부 엔터티의 생성자에서 `UuidV7.generate()`로 채운다. 넣지 않고 저장하면 `IdentifierGenerationException`이 난다.
+   - 저장소로 직접 저장하는 루트 7개는 `AssignedIdEntity`를 상속한다. Spring Data `save()`가 `isNew()`를 보고 `persist`로 간다. 상속하지 않으면 ID가 있는 새 객체를 `merge`해서 SELECT가 먼저 나가고 복사본이 관리된다.
+   - 읽어 온 엔터티에 자식을 추가한 뒤에는 `save()`를 다시 부르지 않는다. 다시 부르면 새 자식마다 SELECT가 나가고 복사본이 관리된다.
+   - `addPrice`는 새 가격 버전을 목록에 넣고 `currentPriceVersionId`를 같은 메서드에서 바꾼다. 새 트랙과 첫 가격 버전을 한 트랜잭션에서 만들 때는 저장한 뒤에 가리킨다. ERD의 `current_price_version_id` FK가 즉시 검사라서, 가리킨 채로 저장하면 FK 위반이 난다.
+   - 복합 키 엔터티(`MusicPlaybackEligibility`, `MusicReleaseTrack`)와 `MusicGenre`는 UUID를 만들지 않는다.
 2. **남은 구조를 어느 이슈로 올리는가.** 정했다(2026-12-24). 구조만 한 이슈, 한 PR로 먼저 올리고 불변식은 애그리거트별 이슈 3개로 간다. 리뷰어가 ERD 대조만 보면 되고 "끝났다고 보는 기준" 1번이 먼저 닫힌다.
    - 구조 브랜치는 PR #8의 브랜치 끝에서 만들었다. `main`에는 Genre·Artist·Track 엔터티가 아직 없어서, 이 브랜치(`87a94c5` 기준)에서 만들면 `main`과 합친 결과에 그 엔터티가 빠져 CI가 실패한다.
    - AudioVersion, Release, 재생 자격·허가의 불변식 브랜치는 구조 브랜치에서 만든다.
@@ -69,7 +74,7 @@ domain 계층을 먼저 끝낸다. 저장소, application, API, 테이블 생성
 
 체크리스트는 이슈 #6 본문에 있다. 직접 작성한다.
 
-- [ ] ID를 어디서 만들지 정한다
+- [x] ID를 어디서 만들지 정한다(만들 때 넣는다)
 - [ ] 장르: `register`, `rename`, `reorder`, `deactivate`, `activate`
 - [ ] Artist: `create`, `rename`, `updateProfile`, `changeGenres`
 - [ ] Track: 생성 규칙, `updateInfo`, `replaceCredits`, `addPrice`, `hide`, `unhide`, `takeDown`, `restore`, 상태 불변식
@@ -80,6 +85,7 @@ domain 계층을 먼저 끝낸다. 저장소, application, API, 테이블 생성
 
 - `replaceCredits`: Hibernate는 flush할 때 INSERT를 DELETE보다 먼저 내보낸다. 크레딧을 지우고 같은 `(role, displayName)`으로 다시 넣으면 유니크 제약에 걸린다. 남길 것은 남기고 바뀐 것만 넣고 빼는 방식이 안전하다.
 - `@Getter`가 `credits`, `priceVersions`, `genres`를 수정 가능한 채로 내준다.
+- 팩토리와 내부 엔터티의 생성자는 `id`부터 채운다.
 
 ### 2. AudioVersion
 
@@ -129,7 +135,7 @@ domain 계층을 먼저 끝낸다. 저장소, application, API, 테이블 생성
 
 만들 때 살필 점:
 
-- 재생 자격의 키는 `MusicPlaybackEligibilityId`(`userId`, `trackId`)다. 키가 처음부터 채워져 있어 Spring Data `save()`가 `merge`를 탄다.
+- 재생 자격의 키는 `MusicPlaybackEligibilityId`(`userId`, `trackId`)다. 키가 처음부터 채워져 있지만 `AssignedIdEntity`를 상속해서 `save()`가 `persist`로 간다.
 - `PlaybackResource`는 설계 원고대로 `resource_path`와 `expires_at`을 묶었고 `issued_at`은 엔터티에 있다. "만료는 발급보다 뒤이고 발급 + 3시간 이하"는 값 객체 혼자서는 검사할 수 없으므로 재생 허가를 만드는 쪽에 둔다.
 
 환불에 걸린 `suspendForRefund`, `revoke`, `restore`는 넣지 않는다. 환불 규칙이 보류 상태다(BR-M10).
@@ -155,30 +161,31 @@ domain 계층을 먼저 끝낸다. 저장소, application, API, 테이블 생성
 | 단계 | 테이블 | 컬럼 | enum | 값 객체 | 구조 |
 | --- | --- | --- | --- | --- | --- |
 | Genre·Artist·Track | 6 | 45 | 4 | 3 | PR #8 승인 대기 |
-| AudioVersion | 3 | 55 | 5 | 5 | 커밋함. PR 전 |
-| Release | 2 | 20 | 1 | 1 | 커밋함. PR 전 |
-| 재생 자격·허가 | 2 | 20 | 3 | 1 | 커밋함. PR 전 |
+| AudioVersion | 3 | 55 | 5 | 5 | PR #13 승인 대기 |
+| Release | 2 | 20 | 1 | 1 | PR #13 승인 대기 |
+| 재생 자격·허가 | 2 | 20 | 3 | 1 | PR #13 승인 대기 |
 
-2026-12-24에 엔터티 12개에서 PostgreSQL DDL을 뽑아 `erd/services/content-service.dbml`과 대조했다. 13개 테이블 140개 컬럼의 이름과 NULL 여부, PK와 유니크의 컬럼 구성이 `music_artist_genre`만 빼고 일치한다. 타입과 PK 컬럼 순서의 차이는 "테이블 생성 방식"에 적었다.
+2026-12-24에 엔터티 12개에서 PostgreSQL DDL을 뽑아 `erd/services/content-service.dbml`과 대조했다. 13개 테이블 140개 컬럼의 이름과 NULL 여부, PK와 유니크의 컬럼 구성이 `music_artist_genre`만 빼고 일치한다. 타입과 PK 컬럼 순서의 차이는 "테이블 생성 방식"에 적었다. `price_amount`는 같은 날 엔터티와 ERD를 모두 `numeric(19,2)`로 바꿨다.
 
 ## 구조를 옮길 때의 기준
 
 - 값 객체는 `@Embeddable`에 검증하는 생성자를 둔다: `Isrc.java`, `MusicGenreCode.java`, `Money.java`
-- 식별자는 UUID v7, 다른 애그리거트와 다른 서비스는 ID로만 참조한다: `MusicArtist.java`, `MusicTrack.java`
+- 식별자는 UUID v7이고 만들 때 `UuidV7.generate()`로 넣는다. 저장소로 직접 저장하는 루트는 `AssignedIdEntity`를 상속한다. 다른 애그리거트와 다른 서비스는 ID로만 참조한다: `MusicArtist.java`, `MusicTrack.java`
+- 금액은 `BigDecimal`이고 컬럼은 `numeric(19,2)`다. `Money`가 소수 자릿수를 2로 맞춘다: `Money.java`
 - 내부 엔터티는 `@ManyToOne(fetch = LAZY)`와 `mappedBy`로 잇는다. 지우는 것까지 전파할지는 ERD의 `[delete: cascade]`를 따른다
 - nullable은 `erd/services/content-service.dbml`로 확인한다. `erd/09-music.dbml`에 잘못 붙어 있던 `not null` 12곳은 2026-12-24에 되돌렸다. 이 파일에서 다른 서비스의 테이블은 관계 컬럼만 둔 stub이므로 nullable은 소유 서비스의 DBML에서 본다
 - DDL은 DB 없이 뽑을 수 있다. Hibernate `SchemaManagementToolCoordinator`에 PostgreSQL dialect와 `hibernate.boot.allow_jdbc_metadata_access=false`를 준다
-- 복합 키는 `@EmbeddedId`로 두고 키 클래스는 `Serializable`과 `@EqualsAndHashCode`를 갖는다: `MusicReleaseTrackId.java`, `MusicPlaybackEligibilityId.java`
+- 복합 키는 `@EmbeddedId`로 두고 키 클래스는 `Serializable`과 `@EqualsAndHashCode`를 갖는다: `MusicReleaseTrackId.java`, `MusicPlaybackEligibilityId.java`. Jakarta Persistence 3.2부터 `Serializable`은 필수가 아니고 `equals`·`hashCode`는 필수다
 - 같은 값 객체를 컬럼 이름만 바꿔 다시 쓸 때는 `@AttributeOverride`를 쓴다: `MusicRelease.cover`, `MusicAudioVersion.source`
 - 고치지 않는 기록에는 `@Immutable`을 붙인다: `MusicTrackPriceVersion.java`, `MusicRightsDeclaration.java`, `MusicPlaybackGrant.java`
 
 ## domain을 끝낸 뒤
 
-- **테이블 생성 방식**: Flyway를 쓸지 `ddl-auto`를 쓸지 팀에서 정한다. 인덱스, CHECK, `music_artist_genre` PK, PostgreSQL enum 타입, 재생 허가의 월 단위 파티션이 이 결정에 묶여 있다. 2026-12-24 DDL 대조에서 나온 차이도 여기서 정한다. 길이 없는 `varchar` 9개(객체 키와 경로)가 `varchar(255)`로 나오고, 복합 PK의 컬럼 순서가 ERD와 다르다(`music_release_track`은 `disc_no, track_no, release_id`, `music_playback_eligibility`는 `track_id, user_id`).
-- **DB 매핑 테스트**: cascade, `orphanRemoval`, 유니크 제약, 낙관적 잠금은 실제 PostgreSQL에서 확인한 적이 없다. 저장소를 만들 때 함께 넣는다.
+- **테이블 생성 방식**: Flyway를 쓸지 `ddl-auto`를 쓸지 팀에서 정한다. 인덱스, CHECK, `music_artist_genre` PK, PostgreSQL enum 타입, 재생 허가의 월 단위 파티션이 이 결정에 묶여 있다. 2026-12-24 DDL 대조에서 나온 차이도 여기서 정한다. 길이 없는 `varchar` 9개(객체 키와 경로)가 `varchar(255)`로 나오고, 복합 PK의 컬럼 순서가 ERD와 다르다(`music_release_track`은 `disc_no, track_no, release_id`, `music_playback_eligibility`는 `track_id, user_id`). 금액 자릿수 `numeric(19,2)`는 임시값이라 다른 서비스와 맞춘다. `current_price_version_id` FK를 즉시 검사로 둘지 `DEFERRABLE`로 둘지도 여기서 정한다.
+- **DB 매핑 테스트**: 2026-12-24에 PostgreSQL 16에서 손으로 돌려, 루트 7개의 `save()`가 SELECT 없이 INSERT만 내보내는 것과 cascade INSERT, 낙관적 잠금 증가를 확인했다. 테스트 코드는 아직 없다. `orphanRemoval`과 유니크 제약은 확인하지 않았다. 저장소를 만들 때 함께 넣는다.
 - **저장소, application, API**: 활성 장르 코드 확인(BR-M22), 활동명 중복, 소유자 일치처럼 조회가 필요한 검증이 여기에 온다.
 - **이벤트 발행**: outbox, inbox.
-- **domain과 JPA 애노테이션**: `package-info.java`의 "ORM 저장 세부에 종속되지 않는다"를 어디까지로 볼지. PR #8 리뷰에 물어 두었다.
+- **domain과 JPA 애노테이션**: `package-info.java`의 "ORM 저장 세부에 종속되지 않는다"를 어디까지로 볼지. PR #8 리뷰에 물어 두었다. 2026-12-24부터 `AssignedIdEntity`가 Spring Data의 `Persistable`을 import한다.
 - **README 모듈 표**: v1.17 전체(서비스 8개, 테이블 74개) 반영.
 - **브랜치 이름 규칙**: CONTRIBUTING(`<type>/<이슈번호>-<설명>`), 설계 원고의 2차 회의 규칙(`subart/content/music/feature/...`), 실제 브랜치(`contents/feature/...`)가 서로 다르다.
 
