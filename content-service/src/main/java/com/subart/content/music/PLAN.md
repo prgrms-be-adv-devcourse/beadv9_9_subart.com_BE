@@ -39,8 +39,8 @@ domain 계층을 끝낸다. 처음에는 저장소, application, API, 테이블 
 위에서부터 한다.
 
 1. **공통 오류 응답(#21)을 올린다.** `common/feature/21-error-response`를 `./gradlew build`로 확인하고 푸시한 뒤 PR을 연다.
-2. **남은 결정을 정한다.** enum 컬럼을 DB에 어떻게 둘지(#20), 리뷰 없이 병합하는 규칙("먼저 정할 것" 5), 세션 헤더 이름이다.
-3. **테이블 생성 방식(#20)을 적용한다.** Flyway 의존성, `validate`, 음악 기준 테이블 SQL, 매핑 테스트. 이슈 본문의 "정할 것"(enum 컬럼, 순서가 뒤바뀐 파일, 기준 데이터, 파티션, FK)을 먼저 정한다.
+2. **남은 결정을 정한다.** 리뷰 없이 병합하는 규칙("먼저 정할 것" 5), 세션 헤더 이름, 이슈 #20의 남은 항목(순서가 뒤바뀐 파일, 기준 데이터, 파티션, FK)이다.
+3. **테이블 생성 방식(#20)을 적용한다.** Flyway 의존성, `validate`, 음악 기준 테이블 SQL, 매핑 테스트. 이슈 본문의 "정할 것"(순서가 뒤바뀐 파일, 기준 데이터, 파티션, FK)을 먼저 정한다. enum 컬럼은 정했다.
 4. **불변식 브랜치를 `main`에 맞춘다.** `contents/feature/6-music-invariants`에서 `git merge origin/main`을 한다. 팩토리가 `UuidV7`과 `AssignedIdEntity`를 쓴다.
 5. **기능 단위로 구현한다.** 기능 하나마다 팩토리·불변식, 저장소, 서비스, 컨트롤러, 테스트를 끝낸다. `GET /music/genres`, 아티스트 등록·조회, 트랙 등록·가격 순이다. 팩토리와 불변식은 직접 쓰고 회의하면서 진행한다. 규칙 위반은 `BusinessException`과 오류 코드로 알린다(#21이 병합된 뒤). 아래 "순서"의 체크리스트는 애그리거트별 불변식 목록으로 계속 쓴다. 값 객체 7개의 검증하는 생성자와 단위 테스트는 각 애그리거트의 불변식과 함께 넣는다.
 6. **금액 타입을 다른 서비스와 맞춘다.** 지금 `numeric(19,2)`는 임시값이다. 정산 브랜치(`feature/11-settlement-entities`)의 금액 필드는 `long`이다. 원 단위 정수만 받을지도 함께 정한다.
@@ -190,6 +190,7 @@ domain 계층을 끝낸다. 처음에는 저장소, application, API, 테이블 
 - 값 객체는 `@Embeddable`에 검증하는 생성자를 둔다: `Isrc.java`, `MusicGenreCode.java`, `Money.java`
 - 식별자는 UUID v7이고 만들 때 `UuidV7.generate()`로 넣는다. 저장소로 직접 저장하는 루트는 `AssignedIdEntity`를 상속한다. 다른 애그리거트와 다른 서비스는 ID로만 참조한다: `MusicArtist.java`, `MusicTrack.java`
 - 금액은 `BigDecimal`이고 컬럼은 `numeric(19,2)`다. `Money`가 소수 자릿수를 2로 맞춘다: `Money.java`
+- enum은 `@Enumerated(EnumType.STRING)`으로 두고 DB에서는 `varchar(255)`와 CHECK다. PostgreSQL enum 타입은 쓰지 않는다. 값의 기준은 Java enum이다(2026-12-25): `MusicPublicationStatus.java`
 - 내부 엔터티는 `@ManyToOne(fetch = LAZY)`와 `mappedBy`로 잇는다. 지우는 것까지 전파할지는 ERD의 `[delete: cascade]`를 따른다
 - nullable은 `erd/services/content-service.dbml`로 확인한다. `erd/09-music.dbml`에 잘못 붙어 있던 `not null` 12곳은 2026-12-24에 되돌렸다. 이 파일에서 다른 서비스의 테이블은 관계 컬럼만 둔 stub이므로 nullable은 소유 서비스의 DBML에서 본다
 - DDL은 DB 없이 뽑을 수 있다. Hibernate `SchemaManagementToolCoordinator`에 PostgreSQL dialect와 `hibernate.boot.allow_jdbc_metadata_access=false`를 준다
@@ -201,7 +202,7 @@ domain 계층을 끝낸다. 처음에는 저장소, application, API, 테이블 
 
 처음에는 domain을 끝낸 뒤에 하려던 일이다. 2026-12-25부터 일부를 먼저 진행한다.
 
-- **테이블 생성 방식**: 정했다(2026-12-25, #20). Flyway로 SQL 파일을 적용하고 JPA는 `ddl-auto: validate`로 둔다. 파일 이름은 `V<YYYYMMDD>_<순번>__<도메인>_<설명>.sql`이고, `validate`는 `config-repo/content-service.yml`에만 켠다. 구현은 시작 전이다. 인덱스, CHECK, `music_artist_genre` PK, PostgreSQL enum 타입, 재생 허가의 월 단위 파티션은 기준 SQL을 쓸 때 정한다. DDL 초안은 PostgreSQL enum 타입 21개를 쓰고 엔터티는 `@Enumerated(EnumType.STRING)` 14곳이라, 어느 쪽에 맞출지 정해야 `validate`를 통과한다. DDL 초안의 FK는 `DEFERRABLE INITIALLY IMMEDIATE`다. 2026-12-24 DDL 대조에서 나온 차이도 여기서 정한다. 길이 없는 `varchar` 9개(객체 키와 경로)가 `varchar(255)`로 나오고, 복합 PK의 컬럼 순서가 ERD와 다르다(`music_release_track`은 `disc_no, track_no, release_id`, `music_playback_eligibility`는 `track_id, user_id`). 금액 자릿수 `numeric(19,2)`는 임시값이라 다른 서비스와 맞춘다. `current_price_version_id` FK를 즉시 검사로 둘지 `DEFERRABLE`로 둘지도 여기서 정한다.
+- **테이블 생성 방식**: 정했다(2026-12-25, #20). Flyway로 SQL 파일을 적용하고 JPA는 `ddl-auto: validate`로 둔다. 파일 이름은 `V<YYYYMMDD>_<순번>__<도메인>_<설명>.sql`이고, `validate`는 `config-repo/content-service.yml`에만 켠다. 구현은 시작 전이다. 인덱스, CHECK, `music_artist_genre` PK, 재생 허가의 월 단위 파티션은 기준 SQL을 쓸 때 정한다. enum 컬럼은 `varchar(255)`와 CHECK로 둔다(2026-12-25). 값의 기준은 Java enum이고 엔터티(`@Enumerated(EnumType.STRING)` 14곳)는 그대로다. ERD의 음악 enum 컬럼 14개를 이 모양으로 바꿨고 DDL 초안에서 음악 enum의 `CREATE TYPE`이 빠졌다. 기준 SQL의 CHECK 목록이 Java enum과 같은지는 매핑 테스트에서 비교한다. DDL 초안의 FK는 `DEFERRABLE INITIALLY IMMEDIATE`다. 2026-12-24 DDL 대조에서 나온 차이도 여기서 정한다. 길이 없는 `varchar` 9개(객체 키와 경로)가 `varchar(255)`로 나오고, 복합 PK의 컬럼 순서가 ERD와 다르다(`music_release_track`은 `disc_no, track_no, release_id`, `music_playback_eligibility`는 `track_id, user_id`). 금액 자릿수 `numeric(19,2)`는 임시값이라 다른 서비스와 맞춘다. `current_price_version_id` FK를 즉시 검사로 둘지 `DEFERRABLE`로 둘지도 여기서 정한다.
 - **DB 매핑 테스트**: 2026-12-24에 PostgreSQL 16에서 손으로 돌려, 루트 7개의 `save()`가 SELECT 없이 INSERT만 내보내는 것과 cascade INSERT, 낙관적 잠금 증가를 확인했다. 테스트 코드는 아직 없다. `orphanRemoval`과 유니크 제약은 확인하지 않았다. 저장소를 만들 때 함께 넣는다. 테스트용 DB는 Testcontainers의 PostgreSQL로 정했다(2026-12-25, #20).
 - **저장소, application, API**: 활성 장르 코드 확인(BR-M22), 활동명 중복, 소유자 일치처럼 조회가 필요한 검증이 여기에 온다. API 초안은 `음악_기능_및_흐름_정의` 3장에 있다. OpenAPI 문서(springdoc 3.3.0, `/swagger-ui.html`)는 PR #16으로 들어갔다. 공통 오류 응답은 #21에서 진행한다.
 - **이벤트 발행**: outbox, inbox.
