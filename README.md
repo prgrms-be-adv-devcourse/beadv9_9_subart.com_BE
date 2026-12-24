@@ -120,6 +120,50 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 
 설정을 고친 뒤에는 config-server와 그 설정을 받는 서비스를 다시 실행한다. 게이트웨이 라우트는 개발자용 계획서 v1.16 §5 "API 계약 초안"의 경로를 소유 서비스에 연결한 것이므로 API가 바뀌면 `gateway-server.yml`도 함께 고친다.
 
+## 공통 오류 응답
+
+오류 응답은 모든 서비스가 같은 모양으로 낸다. RFC 9457 Problem Details에 `code`와 `errors`를 덧붙인 형식이고 `common` 모듈이 만든다.
+
+```json
+{
+  "detail": "요청 값이 올바르지 않습니다.",
+  "instance": "/music/artists",
+  "status": 400,
+  "title": "Bad Request",
+  "code": "VALIDATION_FAILED",
+  "errors": [
+    { "field": "genreCodes", "message": "장르는 최대 3개까지 고를 수 있습니다." }
+  ]
+}
+```
+
+| 필드 | 뜻 |
+| --- | --- |
+| `status`, `title` | HTTP 상태 |
+| `detail` | 사람이 읽는 설명 |
+| `instance` | 요청 경로 |
+| `code` | 프런트와 다른 서비스가 분기하는 값. 한 번 정하면 바꾸지 않는다. Spring이 직접 내는 오류에는 상태 이름(`NOT_FOUND`, `METHOD_NOT_ALLOWED`)이 들어간다. |
+| `errors` | 입력값 오류(`VALIDATION_FAILED`)일 때만 붙는다. |
+
+응답의 `Content-Type`은 `application/problem+json`이다. `type`은 넣지 않는다. RFC 9457에서 `type`이 없으면 `about:blank`와 같다.
+
+서비스에서 쓰는 방법:
+
+1. `build.gradle`에 `implementation project(':common')`을 넣는다. Spring MVC 서비스에는 핸들러가 자동으로 등록된다.
+2. 서비스의 오류 코드를 enum으로 만든다. `ErrorCode`를 구현하고 종류(`ErrorCategory`)를 고른다.
+3. 규칙에 걸리면 `throw new BusinessException(오류코드)`를 던진다. 종류가 상태 코드를 정한다.
+
+| `ErrorCategory` | 상태 코드 | 쓰는 경우 |
+| --- | --- | --- |
+| `INVALID` | 400 | 입력값이나 요청이 규칙에 맞지 않는다 |
+| `UNAUTHENTICATED` | 401 | 로그인이 필요하다 |
+| `FORBIDDEN` | 403 | 역할이나 소유자가 아니다 |
+| `NOT_FOUND` | 404 | 대상이 없다 |
+| `CONFLICT` | 409 | 지금 상태에서는 할 수 없다 |
+| `RATE_LIMITED` | 429 | 한도를 넘었다 |
+
+지금은 content-service에만 적용했다.
+
 ## 아직 넣지 않은 것
 
 지금은 골격만 있다. 아래 항목은 팀에서 정하거나 구현하면서 추가한다.
@@ -128,7 +172,7 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 
 - 테이블 생성 방식 — `ddl-auto`가 기본값(none)이라 엔터티를 만들어도 테이블이 생기지 않는다. 마이그레이션 도구(Flyway 등)를 쓸지, 로컬에서 `ddl-auto: update`를 쓸지 정해 `config-repo/application.yml`에 반영한다.
 - 테스트용 DB — `@DataJpaTest`는 기본적으로 내장 DB로 바꿔 실행한다. H2 같은 내장 DB를 쓸지, Testcontainers로 PostgreSQL을 띄울지 정해 의존성을 추가한다.
-- 공통 응답·오류 형식 — 서비스마다 다르게 만들기 전에 형식을 정한다. 공통 모듈로 둘지도 함께 정한다.
+- 공통 응답 형식 — 오류 응답은 정했다([공통 오류 응답](#공통-오류-응답)). 성공 응답을 감쌀지와 목록 응답의 모양은 아직 정하지 않았다.
 
 **기능을 구현하면서 추가할 것**
 
