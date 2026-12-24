@@ -34,7 +34,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | 이슈 #14 | 기본 API 상위 이슈. 하위에 #21이 남아 있다 |
 | 이슈 #23 | 음악 API 상위 이슈. 기능마다 하위 이슈를 둔다. 첫 하위 이슈는 #24(장르 조회)다 |
 | PR #26 (이슈 #25) | 이 문서를 `main`에 올린다. 브랜치 `contents/docs/25-music-plan`. 리뷰 대기 |
-| 설계 문서 | docs v1.17. 2026-12-25에 음악 enum 컬럼을 `varchar(255)`와 CHECK로 바꿨다. 노션에는 아직 반영하지 않았다 |
+| 설계 문서 | docs v1.17. 2026-12-25에 음악 enum 컬럼을 `varchar(255)`와 CHECK로 바꾸고, 모든 서비스의 금액 컬럼을 `numeric(19,2)`로 맞췄다. 개인 노션에 반영했다 |
 
 ## 단계
 
@@ -54,6 +54,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 - [x] 공통 오류 응답 브랜치를 푸시하고 PR #22를 열었다. `./gradlew build`와 CI가 통과했다
 - [x] 병합된 원격 브랜치 3개를 지웠다
 - [ ] PR #22 리뷰와 병합
+- [ ] 금액 타입(`BigDecimal`, `numeric(19,2)`)을 팀에 알린다. 정산 PR #19는 금액 필드 8개가 `long`이다
 - [ ] 이 문서를 `main`에 올린다(PR #26, 이슈 #25). 리뷰와 병합이 남았다
 - [x] 이슈 정리: #6을 닫았고, 음악 API 상위 이슈 #23과 장르 조회 이슈 #24를 만들었다
 - [ ] 불변식 브랜치(`contents/feature/6-music-invariants`)를 지운다. 로컬 브랜치는 지웠다(2026-12-25). 원격 브랜치는 `main`에 들어 있는 커밋 `87a94c5`를 가리키고 있어 지워도 잃는 커밋이 없다. 이 문서의 이전 커밋은 문서 브랜치로 옮겼다
@@ -142,7 +143,7 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 12-22 | 음악 테이블 이름은 단수형 | 설계 문서 원칙 7 |
 | 12-23 | 장르는 기준 정보 테이블. 아티스트 장르는 최대 3개 | BR-M22 |
 | 12-24 | 식별자는 객체를 만들 때 넣는다(`UuidV7`, `AssignedIdEntity`) | PR #13, 커밋 `95e57a7` |
-| 12-24 | 금액은 `BigDecimal`, 컬럼은 `numeric(19,2)`(임시값) | PR #13, 커밋 `3f1bd0a` |
+| 12-24 | 금액은 `BigDecimal`, 컬럼은 `numeric(19,2)`. 자릿수는 12-25에 확정했다 | PR #13, 커밋 `3f1bd0a` |
 | 12-25 | 기능 단위로 진행한다 | 이 문서 "진행 방식" |
 | 12-25 | 테이블은 Flyway로 만들고 JPA는 `validate`. 파일 이름은 `V<YYYYMMDD>_<순번>__<도메인>_<설명>.sql`. 테스트용 DB는 Testcontainers | 이슈 #20 |
 | 12-25 | enum 컬럼은 `varchar(255)`와 CHECK. 값의 기준은 Java enum | 이슈 #20, 설계 문서 원칙 10 |
@@ -151,6 +152,7 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 12-25 | 성공 응답은 감싸지 않는다. DTO를 그대로 돌려준다 | 이슈 #21, 커밋 `2c58a73` |
 | 12-25 | 규칙 위반은 domain이 `common`의 `BusinessException`을 직접 던져 알린다 | 이슈 #21, 커밋 `2c58a73` |
 | 12-25 | 로그인한 사용자는 Redis 세션으로 확인한다 | POL-25 |
+| 12-25 | 금액 타입은 모든 서비스가 `BigDecimal`, 컬럼은 `numeric(19,2)`로 맞춘다(PO 결정). 팀에는 알릴 예정이다 | 이 문서의 커밋, 설계 문서 전체 ERD 구성 원칙 10 |
 | 12-25 | 이슈는 기능별로 만든다. #6은 닫았다 | 이슈 #23, #6의 닫는 댓글 |
 | 12-25 | 이 문서는 `main`에 둔다 | 이슈 #25, PR #26 |
 
@@ -162,7 +164,6 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 장르 조회 응답의 필드 이름 | 단계 2 시작 전 | 직접 |
 | 리뷰 없이 병합하는 규칙. CONTRIBUTING은 승인 뒤 병합인데 PR #8, #13, #16을 승인 없이 병합했다 | 다음 병합 전 | 팀 |
 | 로그인 사용자 헤더 이름과 게이트웨이의 세션 확인 | 단계 3 시작 전 | user-service 담당자 |
-| 금액 타입. 음악은 `BigDecimal`, 정산 브랜치(`feature/11-settlement-entities`)는 `long`이다 | 주문·정산과 값을 주고받기 전 | 팀 |
 | 오류 형식과 Flyway 규칙을 다른 서비스에도 쓸지 | PR #22 병합 뒤 | 팀 |
 | 목록 응답의 모양(쪽 번호, 전체 개수) | 쪽을 나누는 첫 목록 API 전 | 팀 |
 | domain 엔터티의 JPA 애노테이션 범위(PR #8, #13의 리뷰 항목) | 정해지는 대로 | 팀 |
@@ -309,7 +310,7 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 
 단계를 진행하면서 참고할 것을 모았다.
 
-- **테이블 생성 방식**: 정했다(2026-12-25, #20). Flyway로 SQL 파일을 적용하고 JPA는 `ddl-auto: validate`로 둔다. 파일 이름은 `V<YYYYMMDD>_<순번>__<도메인>_<설명>.sql`이고, `validate`는 `config-repo/content-service.yml`에만 켠다. 구현은 시작 전이다. 인덱스, CHECK, `music_artist_genre` PK, 재생 허가의 월 단위 파티션은 기준 SQL을 쓸 때 정한다. enum 컬럼은 `varchar(255)`와 CHECK로 둔다(2026-12-25). 값의 기준은 Java enum이고 엔터티(`@Enumerated(EnumType.STRING)` 14곳)는 그대로다. ERD의 음악 enum 컬럼 14개를 이 모양으로 바꿨고 DDL 초안에서 음악 enum의 `CREATE TYPE`이 빠졌다. 기준 SQL의 CHECK 목록이 Java enum과 같은지는 매핑 테스트에서 비교한다. DDL 초안의 FK는 `DEFERRABLE INITIALLY IMMEDIATE`다. 2026-12-24 DDL 대조에서 나온 차이도 여기서 정한다. 길이 없는 `varchar` 9개(객체 키와 경로)가 `varchar(255)`로 나오고, 복합 PK의 컬럼 순서가 ERD와 다르다(`music_release_track`은 `disc_no, track_no, release_id`, `music_playback_eligibility`는 `track_id, user_id`). 금액 자릿수 `numeric(19,2)`는 임시값이라 다른 서비스와 맞춘다. `current_price_version_id` FK를 즉시 검사로 둘지 `DEFERRABLE`로 둘지도 여기서 정한다.
+- **테이블 생성 방식**: 정했다(2026-12-25, #20). Flyway로 SQL 파일을 적용하고 JPA는 `ddl-auto: validate`로 둔다. 파일 이름은 `V<YYYYMMDD>_<순번>__<도메인>_<설명>.sql`이고, `validate`는 `config-repo/content-service.yml`에만 켠다. 구현은 시작 전이다. 인덱스, CHECK, `music_artist_genre` PK, 재생 허가의 월 단위 파티션은 기준 SQL을 쓸 때 정한다. enum 컬럼은 `varchar(255)`와 CHECK로 둔다(2026-12-25). 값의 기준은 Java enum이고 엔터티(`@Enumerated(EnumType.STRING)` 14곳)는 그대로다. ERD의 음악 enum 컬럼 14개를 이 모양으로 바꿨고 DDL 초안에서 음악 enum의 `CREATE TYPE`이 빠졌다. 기준 SQL의 CHECK 목록이 Java enum과 같은지는 매핑 테스트에서 비교한다. DDL 초안의 FK는 `DEFERRABLE INITIALLY IMMEDIATE`다. 2026-12-24 DDL 대조에서 나온 차이도 여기서 정한다. 길이 없는 `varchar` 9개(객체 키와 경로)가 `varchar(255)`로 나오고, 복합 PK의 컬럼 순서가 ERD와 다르다(`music_release_track`은 `disc_no, track_no, release_id`, `music_playback_eligibility`는 `track_id, user_id`). 금액 자릿수 `numeric(19,2)`는 2026-12-25에 모든 서비스 공통으로 확정했다. `current_price_version_id` FK를 즉시 검사로 둘지 `DEFERRABLE`로 둘지도 여기서 정한다.
 - **DB 매핑 테스트**: 2026-12-24에 PostgreSQL 16에서 손으로 돌려, 루트 7개의 `save()`가 SELECT 없이 INSERT만 내보내는 것과 cascade INSERT, 낙관적 잠금 증가를 확인했다. 테스트 코드는 아직 없다. `orphanRemoval`과 유니크 제약은 확인하지 않았다. 저장소를 만들 때 함께 넣는다. 테스트용 DB는 Testcontainers의 PostgreSQL로 정했다(2026-12-25, #20).
 - **저장소, application, API**: 활성 장르 코드 확인(BR-M22), 활동명 중복, 소유자 일치처럼 조회가 필요한 검증이 여기에 온다. API 초안은 `음악_기능_및_흐름_정의` 3장에 있다. OpenAPI 문서(springdoc 3.3.0, `/swagger-ui.html`)는 PR #16으로 들어갔다. 공통 오류 응답은 #21에서 진행한다.
 - **이벤트 발행**: outbox, inbox.
