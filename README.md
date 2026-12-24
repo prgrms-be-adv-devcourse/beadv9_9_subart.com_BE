@@ -151,7 +151,7 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 
 1. `build.gradle`에 `implementation project(':common')`을 넣는다. Spring MVC 서비스에는 핸들러가 자동으로 등록된다.
 2. 서비스의 오류 코드를 enum으로 만든다. `ErrorCode`를 구현하고 종류(`ErrorCategory`)를 고른다.
-3. 규칙에 걸리면 `throw new BusinessException(오류코드)`를 던진다. 종류가 상태 코드를 정한다.
+3. 규칙에 걸리면 domain이나 application에서 `throw new BusinessException(오류코드)`를 던진다. 종류가 상태 코드를 정한다.
 
 | `ErrorCategory` | 상태 코드 | 쓰는 경우 |
 | --- | --- | --- |
@@ -161,6 +161,8 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 | `NOT_FOUND` | 404 | 대상이 없다 |
 | `CONFLICT` | 409 | 지금 상태에서는 할 수 없다 |
 | `RATE_LIMITED` | 429 | 한도를 넘었다 |
+
+성공 응답은 감싸지 않는다. DTO를 그대로 돌려주고, 상태 코드나 헤더를 바꿔야 할 때만 `ResponseEntity<T>`를 쓴다.
 
 지금은 content-service에만 적용했다.
 
@@ -172,7 +174,7 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 
 - 테이블 생성 방식 — `ddl-auto`가 기본값(none)이라 엔터티를 만들어도 테이블이 생기지 않는다. 마이그레이션 도구(Flyway 등)를 쓸지, 로컬에서 `ddl-auto: update`를 쓸지 정해 `config-repo/application.yml`에 반영한다.
 - 테스트용 DB — `@DataJpaTest`는 기본적으로 내장 DB로 바꿔 실행한다. H2 같은 내장 DB를 쓸지, Testcontainers로 PostgreSQL을 띄울지 정해 의존성을 추가한다.
-- 공통 응답 형식 — 오류 응답은 정했다([공통 오류 응답](#공통-오류-응답)). 성공 응답을 감쌀지와 목록 응답의 모양은 아직 정하지 않았다.
+- 공통 응답 형식 — 오류 응답은 정했다([공통 오류 응답](#공통-오류-응답)). 성공 응답은 감싸지 않고 DTO를 그대로 돌려준다. 목록 응답의 모양은 아직 정하지 않았다.
 
 **기능을 구현하면서 추가할 것**
 
