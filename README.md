@@ -7,7 +7,7 @@ Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netf
 
 ## 처음 시작하기
 
-1. 저장소를 받는다. 이미 받았다면 `git switch main`과 `git pull`로 최신 상태로 맞춘다.
+1. 저장소를 받는다. 이미 받았다면 `git switch dev`와 `git pull`로 최신 상태로 맞춘다.
 2. `java -version`으로 JDK 21이 설치돼 있는지 확인한다.
 3. `./gradlew build`로 전체 빌드가 되는지 확인한다. 처음에는 Gradle과 라이브러리를 내려받느라 몇 분 걸린다.
 4. IntelliJ에서는 저장소 루트 폴더를 연다. Gradle 프로젝트로 인식돼 11개 모듈이 함께 열린다.

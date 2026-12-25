@@ -38,7 +38,7 @@ Spring Cloud 기반 Gradle 멀티 모듈이다 (Java 21, Spring Boot 4.2.0, Spri
 - 본문이 필요하면 빈 줄 뒤에 변경 이유, 이전·이후 동작, 검증 근거를 적는다.
 - 실제 diff에서 확인한 사실만 적는다. 실행하지 않은 검증을 통과했다고 쓰지 않는다.
 - 스테이징은 경로를 지정해서 한다. `git add -A`, `git add .`, `git commit -a`를 쓰지 않는다.
-- `main`에 직접 커밋하거나 푸시하지 않는다. `--no-verify`, 강제 푸시, 이력 재작성은 사용자가 요청했을 때만 한다.
+- `dev`와 `main`에 직접 커밋하거나 푸시하지 않는다. `--no-verify`, 강제 푸시, 이력 재작성은 사용자가 요청했을 때만 한다.
 
 | type | 사용할 때 |
 | --- | --- |
@@ -71,8 +71,10 @@ Spring Cloud 기반 Gradle 멀티 모듈이다 (Java 21, Spring Boot 4.2.0, Spri
 
 ## 이슈와 PR
 
+- 작업 브랜치는 최신 `dev`에서 만들고, PR의 base는 `dev`로 한다. `main`을 base로 하는 PR은 `dev` → `main` PR뿐이다.
+- 강사 리뷰어는 `dev` → `main` PR에만 지정한다.
 - 브랜치 이름은 `<type>/<이슈번호>-<짧은-설명>`으로 짓는다.
 - PR 본문은 `.github/PULL_REQUEST_TEMPLATE.md`의 항목(관련 이슈, 문제·배경, 변경 내용, 검증 결과, 체크리스트)을 채운다.
 - 이슈 제목은 `[type] <요약>`으로 쓰고, type은 커밋 type과 같은 값을 쓴다. 템플릿 목록과 사용법은 [.github/ISSUE_TEMPLATE/README.md](../.github/ISSUE_TEMPLATE/README.md)에 있다.
 - 이슈 폼은 웹 화면에서만 적용된다. CLI나 API로 이슈를 만들 때는 해당 type 폼의 항목 이름을 제목으로 삼아 본문을 쓴다.
-- PR이 이슈를 해결하면 본문의 "관련 이슈"에 `close #<번호>`를 적는다.
+- PR이 이슈를 해결하면 본문의 "관련 이슈"에 `close #<번호>`를 적는다. 기본 브랜치가 `main`이라 `dev`에 병합해도 이슈는 자동으로 닫히지 않는다. 병합한 뒤 직접 닫는다.
