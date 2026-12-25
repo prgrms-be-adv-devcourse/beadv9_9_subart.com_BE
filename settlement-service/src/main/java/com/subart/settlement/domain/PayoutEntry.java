@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 // 지급 원장. 성공한 이체와 상계를 한 줄씩 남긴다. 추가만 하고 고치지 않는다
@@ -42,4 +43,23 @@ public class PayoutEntry extends AssignedIdEntity<UUID> {
 
     @Column(nullable = false, updatable = false)
     private Instant occurredAt;             // 발생 시각
+
+    // 성공한 이체 한 건을 원장에 기록한다. 정산서·금액은 지급 요청의 값을 그대로 복사한다.
+    // 원장은 만든 뒤에 고치지 않는다
+    public static PayoutEntry transfer(PayoutRequest payoutRequest, Instant occurredAt) {
+        Objects.requireNonNull(payoutRequest, "payoutRequest");
+        Objects.requireNonNull(occurredAt, "occurredAt");
+        if (payoutRequest.getStatus() != PayoutRequestStatus.SUCCEEDED) {
+            throw new IllegalArgumentException("성공하지 않은 지급 요청은 원장에 기록할 수 없다: " + payoutRequest.getStatus());
+        }
+
+        PayoutEntry entry = new PayoutEntry();
+        entry.id = UuidV7.generate();
+        entry.monthlySettlementId = payoutRequest.getMonthlySettlementId();
+        entry.payoutRequestId = payoutRequest.getId();
+        entry.entryType = PayoutEntryType.TRANSFER;
+        entry.signedAmount = payoutRequest.getRequestedAmount();
+        entry.occurredAt = occurredAt;
+        return entry;
+    }
 }
