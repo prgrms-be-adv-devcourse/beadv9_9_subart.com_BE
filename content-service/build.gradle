@@ -27,4 +27,9 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+
+    // 마이그레이션 테스트가 실제 PostgreSQL을 Docker 컨테이너로 띄운다(Testcontainers). 버전은 Boot BOM이 정한다.
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
 }
