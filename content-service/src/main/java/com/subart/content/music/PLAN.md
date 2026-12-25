@@ -15,20 +15,13 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 ## 다음에 할 일
 
-위에서부터 한다. 괄호 안은 맡는 쪽이다. 단계 1의 구현은 PR #34로 올렸고 CI는 `e000776`까지 통과했다(2026-12-26). 병합이 남았다.
+위에서부터 한다. 괄호 안은 맡는 쪽이다. 단계 1, API 모델, 미리듣기 구간의 반려 사유는 `dev`에 병합했다(2026-12-26, `d45a371`). 단계 2의 구현은 `contents/feature/24-music-genres` 브랜치에 있다.
 
-1. **로컬에서 한 번 확인한다**(직접). Docker를 켜고 `./gradlew build`를 돌린다. config-server와 content-service를 다시 띄워 `flyway_schema_history`에 두 줄, `music_genre`에 15줄이 있는지 본다. 명령은 README "DB 테이블"에 있다. 이름 검사는 config-server를 다시 띄워야 적용된다.
-2. **PR #34를 `dev`에 병합한다**(직접). #20이 닫힌다. 이 문서의 PR #33도 병합한다. 그 뒤에 미리듣기 반려 사유의 PR을 병합한다. #34 위에 쌓은 브랜치라 순서를 지킨다.
-3. **API 모델의 기본 틀을 검토하고 병합한다**(직접). 이슈 #35, PR #36으로 올렸고 CI 빌드는 `3c8744e`에서 통과했다. 브랜치는 `contents/feature/35-music-api-models`다. 병합하기 전에 "정할 것"의 직접 1번(Info와 View), 5번(패키지), 8번(enum)을 본다. 병합한 뒤에 바꾸면 파일을 옮기거나 지우는 일이 커진다.
-4. **단계 2를 시작한다**(#24). #34와 API 모델이 병합된 `dev`에서 `contents/feature/24-music-genres` 브랜치를 만든다. 저장소는 어댑터 형태로 만든다(2026-12-26 결정, 단계 2에 틀이 있다). 장르의 View와 응답 DTO는 API 모델에 이미 있다.
-   - 초안(맡김): 저장소 인터페이스와 어댑터, 조회 서비스, 컨트롤러, 테스트, 게이트웨이 라우트
-   - 직접: 검토, 빌드, 8082와 8080에서 응답 확인, 푸시와 PR
-5. **팀에 알린다**(직접). 다음 회의에 "정할 것"의 팀 항목과 함께 올린다.
-   - #34가 병합되면 `./gradlew build`에 Docker가 필요하다. 모든 팀원에게 해당한다
-   - 금액 타입(`BigDecimal`, `numeric(19,2)`)과 공통 오류 응답 형식
-   - Flyway 규칙: 파일 이름, `validate`, 이름 검사, enum은 `varchar(255)`와 CHECK. 정산 담당자(#31)에게는 PR #34를 알려 준다
-6. **단계 2가 끝나면** `dev` → `main` PR을 올릴지 정한다("정할 것"의 직접 3번).
-7. **단계 3을 시작하기 전에** 로그인 사용자 헤더 계약을 user-service 담당자와 정한다. 요청한 사람의 식별자를 Command에 어떻게 넣을지가 여기서 정해진다.
+1. **단계 2를 로컬에서 확인한다**(직접). Docker를 켜고 `./gradlew build`를 돌린다. config-server, content-service, gateway-server를 다시 띄워 8082와 8080에서 `GET /music/genres`를 부르고, `/swagger-ui.html`에 "음악 장르"가 보이는지 본다. `flyway_schema_history`에 세 줄, `music_genre`에 15줄이 있는지도 같이 본다. 명령은 README "DB 테이블"에 있다.
+2. **단계 2의 PR을 `dev`에 병합한다**(직접). #24가 닫힌다. `MusicGenreApiTest`는 CI가 처음 돌리므로 결과를 확인한다.
+3. **팀 회의에 올린다**(직접). 알릴 것과 팀이 함께 정할 것을 이슈 #39에 적어 두었다. 로그인 헤더와 리뷰 규칙은 정해지지 않았다.
+4. **단계 2가 끝나면** `dev` → `main` PR을 올릴지 정한다("정할 것"의 직접 3번).
+5. **단계 3을 시작하기 전에** 로그인 사용자 헤더 계약을 user-service 담당자와 정한다. 요청한 사람의 식별자를 Command에 어떻게 넣을지가 여기서 정해진다. `MusicErrorCode`와 Artist의 팩토리, 행위 메서드는 직접 쓴다.
 
 ## 정할 것
 
@@ -36,22 +29,23 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 | 번호 | 항목 | 언제까지 | 정하지 않으면 |
 | --- | --- | --- | --- |
-| 1 | Info와 View를 나누는 기준. application이 돌려주는 것을 Info 또는 View로 하기로 했다(2026-12-26). 초안은 쓰기의 결과를 Info, 조회의 결과를 View로 부르는 것이고 API 모델을 이대로 만들었다. 그래서 묶음마다 Info와 View가 비슷한 필드를 두 번 갖는다. 다른 안은 Info를 쓰기와 단건 조회에 같이 쓰고, View는 여러 테이블을 엮는 조회에만 두는 것이다. 이 안이면 지금의 View 7개를 지운다 | API 모델 PR을 병합하기 전 | 초안대로 간다 |
 | 2 | 이슈 #14(기본 API 상위)를 닫을지. 하위 이슈 #15, #21은 닫혔고 완료 조건의 `/swagger-ui.html` 확인이 남았다 | 정해지는 대로 | 열어 둔다 |
 | 3 | 이번 목표(단계 2)가 끝나면 `dev` → `main` PR을 올릴지. 올리는 주기와 사람은 팀에서 정하지 않기로 했다(#29) | 단계 2가 끝날 때 | 올리지 않고 둔다 |
 | 4 | `music_playback_grant` 파티션을 넣을지 다시 본다 | 재생 기능 전 | 넣지 않은 채로 간다 |
-| 5 | API 모델의 패키지 배치. 지금은 종류별이다(`presentation.dto`, `application.command`·`info`·`view`). 다른 안은 묶음별이다(`application.artist`, `presentation.artist`) | API 모델 PR을 병합하기 전 | 종류별로 간다 |
 | 6 | 수정 요청에서 값을 비우는 방법. 지금은 null이 "바꾸지 않음"이라 소개, 가사, 장르, ISRC를 지울 수 없다 | 단계 3의 수정 API 전 | 비우기 없이 간다 |
 | 7 | 이미지를 응답에서 객체 키로 줄지 URL로 줄지. 지금은 저장된 키를 그대로 싣는다. ERD의 설명은 CDN 주소와 키로 URL을 만든다는 것이다. 요청에서는 키를 받지 않게 했다 | 이미지 업로드 기능 전 | 키를 그대로 준다 |
-| 8 | presentation의 DTO가 domain의 enum을 직접 쓰는 것. 다른 안은 DTO에서 문자열로 받고 application에서 바꾸는 것이다 | API 모델 PR을 병합하기 전 | 직접 쓴다 |
 | 9 | 가격의 시행 시각을 요청에서 받을지. 지금은 선택 입력이고 비우면 바로 시행한다 | 단계 4의 가격 설정 전 | 선택 입력으로 둔다 |
 | 10 | 변환 워커의 언어. 다른 모듈, 다른 이미지로 두는 것은 정했다(2026-12-26). 초안은 이 저장소의 Java 모듈이고 다른 안은 Python이다 | 음원 업로드 기능 전 | Java 모듈로 간다 |
 | 11 | outbox 릴레이 방식. 초안은 content-service 안의 스케줄러가 outbox를 읽어 Kafka로 보내는 것이다. 다른 안은 DB 변경 로그를 읽는 도구(Debezium)다 | 첫 이벤트 발행 전 | 스케줄러로 간다 |
 | 12 | 파일 도착을 아는 방법. 초안은 화면이 완료 API를 부르고 서버가 버킷을 확인하는 것이다. 설계 문서는 버킷 이벤트다 | 음원 업로드 기능 전 | 완료 API로 간다 |
 | 14 | 처리 상태를 화면에 알리는 방법. 초안은 상태 조회 API를 주기적으로 부르는 것이다. 다른 안은 SSE, WebSocket이다 | 음원 업로드 기능 전 | 주기적으로 조회한다 |
 | 15 | S3 SDK. 초안은 AWS SDK for Java 2.x를 직접 쓰는 것이다. Spring Cloud AWS는 Boot 4.2, Cloud 2026.0 조합에서 되는지 확인하지 못했다 | 첫 업로드 URL 발급 전 | SDK를 직접 쓴다 |
+| 17 | `spring.jpa.open-in-view`를 끌지. 지금은 기본값(켜짐)이라 서버가 뜰 때 경고가 나온다. 켜 두면 응답을 다 만들 때까지 DB 연결을 붙잡는다. 조회 서비스는 트랜잭션 안에서 View로 바꿔 돌려주므로 꺼도 지금 코드에는 영향이 없다 | 단계 3 전 | 켜 둔 채로 간다 |
+| 18 | 통합 테스트의 PostgreSQL 컨테이너를 한곳으로 뺄지. 지금은 `MusicSchemaMigrationTest`와 `MusicGenreApiTest`가 각자 띄운다 | 통합 테스트가 하나 더 늘 때 | 각자 띄운다 |
 
 ### 팀과 정할 것
+
+같은 목록을 이슈 #39에 올렸다(2026-12-26). 로그인 헤더와 리뷰 규칙은 아직 정해지지 않았다.
 
 | 항목 | 언제까지 | 누구와 |
 | --- | --- | --- |
@@ -68,17 +62,18 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 | 항목 | 상태 |
 | --- | --- |
-| `dev` | 기본 브랜치. `9ced651`(2026-12-25 22시). 음악 엔터티 12개, OpenAPI 설정, 공통 오류 응답(`common`), 이 문서가 있다. 정산 엔터티와 주문·결제 골격도 들어와 있다. 음악 테이블은 아직 없다. 이 커밋의 CI 빌드는 통과했다 |
+| `dev` | 기본 브랜치. `d45a371`(2026-12-26 04시). 음악 엔터티, 마이그레이션 세 개와 Flyway 설정, 매핑 테스트, API 모델 61개, OpenAPI 설정, 공통 오류 응답(`common`), 이 문서가 있다. 정산 엔터티와 주문·결제 골격도 들어와 있다 |
 | `main` | `6d6c779`. `dev` → `main` PR로만 바뀐다. 강사 리뷰는 그 PR에서만 받는다 |
-| 이슈 #20 | 테이블 생성 방식(단계 1). 결정과 이유를 본문에 적었다. 구현은 PR #34에 있고 병합되면 닫힌다 |
-| PR #34 | 단계 1. 브랜치 `contents/feature/20-music-flyway`. 기준 마이그레이션, 장르 15개, Flyway와 `validate` 설정, 이름 검사, 매핑 테스트, README. `e000776`까지 CI 빌드가 통과했다. 병합 전 |
-| PR #33 | 이 문서의 갱신. 병합 전 |
-| PR #36 | API 모델의 기본 틀(#35). 타입 61개와 변환 테스트. CI 빌드 통과(`3c8744e`). 병합 전 |
-| 미리듣기 반려 사유 | 브랜치 `contents/feature/<이슈 번호>-music-preview-rejection`(커밋 `a20192f`). PR #34의 브랜치 위에 쌓았으므로 #34를 먼저 병합한다. 이슈와 PR은 올릴 때 만든다 |
-| 이슈 #24 | 장르 조회(단계 2). 상위는 #23이다. 응답 모양과 게이트웨이 라우트를 정했다 |
-| 이슈 #3 | 음악 엔터티 상위 이슈. 하위에 #20이 남아 있다 |
+| 이슈 #20 | 닫힘. 테이블 생성 방식(단계 1). PR #34로 병합했다 |
+| PR #34 | 병합(`f11fb22`). 단계 1. 기준 마이그레이션, 장르 15개, Flyway와 `validate` 설정, 이름 검사, 매핑 테스트, README |
+| PR #33 | 병합(`d45a371`). 이 문서의 갱신(#32) |
+| PR #36 | 병합(`d20d4b3`). API 모델의 기본 틀(#35). 타입 61개와 변환 테스트 |
+| PR #38 | 병합(`6008327`). 미리듣기 구간의 반려 사유(#37) |
+| 이슈 #24 | 장르 조회(단계 2). 구현은 `contents/feature/24-music-genres` 브랜치에 있다(`ad2f172`, `f5a1d2e`). PR이 병합되면 닫힌다 |
+| 이슈 #39 | 팀 공유. 알릴 것과 팀이 함께 정할 것을 적었다 |
+| 이슈 #3 | 음악 엔터티 상위 이슈. 하위 이슈 #20이 닫혔다 |
 | 이슈 #14 | 기본 API 상위 이슈. 하위 이슈가 모두 닫혔다. 닫을지는 "정할 것"에 있다 |
-| 닫힌 이슈 | #21(공통 오류 응답, PR #22), #25(이 문서, PR #26), #6(불변식. 목록은 #23 본문으로 옮겼다) |
+| 닫힌 이슈 | #21(공통 오류 응답, PR #22), #25(이 문서, PR #26), #6(불변식. 목록은 #23 본문으로 옮겼다), #20, #32, #35, #37(2026-12-26의 병합으로 닫혔다) |
 | 설계 문서 | docs v1.17. 2026-12-25에 음악 enum 컬럼을 `varchar(255)`와 CHECK로 바꾸고, 모든 서비스의 금액 컬럼을 `numeric(19,2)`로 맞췄다. 2026-12-26에 ERD를 엔터티 매핑에 맞추고(객체 키·경로 컬럼 9개 `varchar(255)`, `music_artist_genre`는 유니크), 엔터티의 enum과 DB의 CHECK가 다른 것이라는 설명을 원칙에 적었다. 개인 노션에 반영했다 |
 
 ## 진행 방식
@@ -97,8 +92,8 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | 단계 | 할 일 | 이슈 | 먼저 필요한 것 |
 | --- | --- | --- | --- |
 | 0 | 올려 둔 것 마무리 | #21, #25(둘 다 닫힘) | 없음 |
-| 1 | 테이블 만들기 | #20 | 없음. PR #34로 올렸고 병합이 남았다 |
-| 2 | 장르 조회 `GET /music/genres` | #24 (상위 #23) | 단계 1의 병합 |
+| 1 | 테이블 만들기 | #20(닫힘) | 없음. PR #34로 병합했다 |
+| 2 | 장르 조회 `GET /music/genres` | #24 (상위 #23) | 없음. 구현이 브랜치에 있고 확인과 병합이 남았다 |
 | 3 | 아티스트 등록·조회 | 시작할 때 만든다 | 로그인 사용자 헤더 계약 |
 | 4 | 트랙 등록·가격 | 시작할 때 만든다 | 단계 3 |
 | 5 이후 | 장르 관리(관리자), 릴리스·발매, 음원 업로드, 재생, 구매 연동 | 시작할 때 만든다 | 외부 저장소, 주문 서비스 계약 |
@@ -112,12 +107,12 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 - [x] 이슈 정리: #6을 닫았고, 음악 API 상위 이슈 #23과 장르 조회 이슈 #24를 만들었다
 - [x] 불변식 브랜치(`contents/feature/6-music-invariants`)를 로컬과 원격에서 지웠다(2026-12-25). 이 문서의 이전 커밋은 문서 브랜치로 옮겼다
 - [x] 이슈 #20, #24에 2026-12-25에 정한 것을 댓글로 남겼다
-- [ ] 금액 타입(`BigDecimal`, `numeric(19,2)`)을 팀에 알린다. `dev`의 정산 엔터티는 금액 필드 8개가 `long`이다
+- [x] 금액 타입(`BigDecimal`, `numeric(19,2)`)을 팀에 알렸다(이슈 #39). `dev`의 정산 엔터티는 금액 필드 8개가 `long`이다
 - [ ] 병합이 끝난 원격 브랜치 `common/feature/21-error-response`, `contents/docs/25-music-plan`을 지운다
 
 ### 단계 1. 테이블 만들기 (#20)
 
-PR #34로 올렸다(2026-12-26). 브랜치는 `contents/feature/20-music-flyway`이고 최신 `dev`에서 만들었다. 결정과 이유는 이슈 #20 본문과 각 커밋 메시지에 있다.
+PR #34로 `dev`에 병합했다(2026-12-26, `f11fb22`). 결정과 이유는 이슈 #20 본문과 각 커밋 메시지에 있다.
 
 먼저 한 이유: `validate`를 켜면 서버가 뜰 때 엔터티 12개의 테이블이 모두 있어야 한다. 테이블을 기능마다 나눠 만들 수 없으므로 첫 마이그레이션에 음악 테이블 13개를 한 번에 넣었다. 저장하거나 조회하는 모든 기능이 이 단계를 기다린다.
 
@@ -128,9 +123,9 @@ PR #34로 올렸다(2026-12-26). 브랜치는 `contents/feature/20-music-flyway`
 - [x] 매핑 테스트 `MusicSchemaMigrationTest`(`9e0d143`): Testcontainers PostgreSQL 17에 Flyway를 적용하고 `validate`로 뜨는지, 폴더의 SQL 파일이 모두 적용됐는지, CHECK 허용값과 Java enum 값이 같은지, 장르 15개가 들어 있는지 본다. 루트 7개의 저장·조회는 넣지 않았다. 엔터티에 팩토리가 없어 테스트에서 객체를 만들 수 없기 때문이다. 기능마다 저장소를 만들 때 넣는다
 - [x] README에 "DB 테이블" 절을 더하고 "첫 엔터티를 만들기 전에 정할 것"을 고쳤다. 로컬 DB를 다시 만드는 방법도 적었다(`83609f2`)
 - [x] CI 빌드 통과(`83609f2`, `e000776`. 2026-12-26). 매핑 테스트가 처음 실행된 곳이다
-- [ ] Docker를 켠 로컬 `./gradlew build`. 서버를 다시 띄워 `flyway_schema_history` 두 줄과 장르 15줄을 본다
-- [ ] `dev`에 병합한다
-- [ ] 다른 서비스 담당자에게 규칙(파일 이름, `validate`를 켜는 곳, 이름 검사, 테스트용 DB, 빌드에 Docker가 필요한 것)을 알린다
+- [ ] Docker를 켠 로컬 `./gradlew build`. 서버를 다시 띄워 `flyway_schema_history` 세 줄과 장르 15줄을 본다. 세 번째 줄은 미리듣기 구간의 반려 사유다
+- [x] `dev`에 병합했다(`f11fb22`). #20이 닫혔다
+- [x] 다른 서비스 담당자에게 규칙(파일 이름, `validate`를 켜는 곳, 이름 검사, 테스트용 DB, 빌드에 Docker가 필요한 것)을 알렸다(이슈 #39)
 
 SQL은 제안대로 썼다.
 
@@ -178,7 +173,7 @@ enum 컬럼의 CHECK에 대해 적어 둔다. 엔터티의 enum(Java)과 DB의 C
 
 ### 단계 2. 장르 조회 `GET /music/genres`
 
-이슈는 #24(상위 #23)다. PR #34가 병합된 `dev`에서 `contents/feature/24-music-genres` 브랜치를 만든다. 조회만 있어서 팩토리가 필요 없다. 뒤의 기능이 따를 저장소, 서비스, 컨트롤러, 테스트의 틀을 여기서 잡는다.
+이슈는 #24(상위 #23)다. #34와 #36이 병합된 `dev`(`d45a371`)에서 `contents/feature/24-music-genres` 브랜치를 만들어 구현했다(2026-12-26). 조회만 있어서 팩토리가 필요 없다. 뒤의 기능이 따를 저장소, 서비스, 컨트롤러, 테스트의 틀을 여기서 잡는다.
 
 API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순서대로 돌려준다(F-M19).
 
@@ -186,21 +181,31 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 
 - [x] 응답 모양을 정했다(2026-12-25). 감싸지 않은 JSON 배열이고 필드는 `code`, `name`, `sortOrder`다. 엔터티의 `displayName`을 `name`으로 내보낸다
 - [x] 저장소의 모양을 정했다(2026-12-26). 어댑터 형태다. 틀은 아래에 있다
-- [ ] domain: 저장소 인터페이스. 활성 장르를 순서대로 읽는 조회 하나면 된다
-- [ ] infrastructure: Spring Data JPA 저장소와, 그것을 감싸 domain 인터페이스를 구현하는 어댑터
-- [ ] application: 장르 조회 서비스. 읽기 전용 트랜잭션. 엔터티를 `MusicGenreView.from`으로 바꿔 돌려준다
-- [ ] presentation: 컨트롤러. View를 `GenreResponse.from`으로 바꾼다. OpenAPI 애너테이션은 `HealthController`의 모양을 따른다
-- [ ] 테스트: 저장소(Testcontainers. 장르 15개가 들어 있는 DB에서 활성 장르만 순서대로 나오는지), 서비스, 컨트롤러. PostgreSQL 컨테이너 설정은 `MusicSchemaMigrationTest`와 같이 쓰도록 한곳으로 뺀다
-- [ ] 게이트웨이 라우트 `content-music-route`: `/music/**`, `/admin/music/**`. `/internal/music/**`은 넣지 않는다. 기존 `content-route`에 덧붙이지 않고 새로 만든다(2026-12-25 결정)
-- [ ] 서버를 띄워 8082와 8080에서 응답을 보고, `/swagger-ui.html`에 보이는지 확인한다
+- [x] domain: `MusicGenreRepository.findActiveInDisplayOrder`(`ad2f172`)
+- [x] infrastructure: `infrastructure.persistence`의 `MusicGenreJpaRepository`와 `MusicGenreRepositoryAdapter`. 두 타입은 패키지 안에서만 보인다
+- [x] application: `MusicGenreQueryService.findActiveGenres`. 읽기 전용 트랜잭션에서 엔터티를 `MusicGenreView.from`으로 바꾼다
+- [x] presentation: `MusicGenreController`. View를 `GenreResponse.from`으로 바꾼다. OpenAPI 애너테이션은 `HealthController`의 모양을 따랐다
+- [x] 테스트: `MusicGenreApiTest` 하나로 컨트롤러에서 DB까지 본다. 저장소, 서비스, 컨트롤러를 따로 두지 않았다. PostgreSQL 컨테이너 설정은 한곳으로 빼지 않았다("정할 것"의 직접 18번)
+- [x] 게이트웨이 라우트 `content-music-route`: `/music/**`, `/admin/music/**`. `/internal/music/**`은 넣지 않았다. 기존 `content-route`에 덧붙이지 않고 새로 만들었다(`f5a1d2e`)
+- [ ] 서버를 띄워 8082와 8080에서 응답을 보고, `/swagger-ui.html`에 보이는지 확인한다(직접)
+- [ ] CI에서 `MusicGenreApiTest`가 통과하는지 본다. 이 테스트는 만든 곳에서 컴파일하지 못했다
 
-저장소의 틀(2026-12-26 결정). 뒤의 기능이 같은 모양을 따른다. 이름은 초안이다.
+구현하면서 정한 것(2026-12-26 검토):
+
+- 저장소 구현은 `infrastructure` 바로 아래가 아니라 `infrastructure.persistence`에 둔다. 메시징, 파일 저장소 같은 다른 어댑터와 섞이지 않게 한다.
+- 쿼리는 JPQL로 적는다. 필드 이름이 `isActive`라서 메서드 이름으로 만들면 `findByIsActiveTrueOrderBySortOrderAscCodeAsc`가 된다.
+- 표시 순서가 같으면 코드 순서로 돌려준다. 결과가 늘 같게 하려는 것이다.
+- 활성 장르가 없으면 404가 아니라 빈 배열이다.
+
+확인한 것: 본 코드를 실제 Spring Boot 4.2.0 컨텍스트로 띄워 PostgreSQL 16에 붙이고 `GET /music/genres`를 HTTP로 불러 11가지를 봤다. 마이그레이션은 `psql`로 적용했고 Lombok과 swagger 애너테이션은 대역을 썼다.
+
+저장소의 틀(2026-12-26 결정). 뒤의 기능이 같은 모양을 따른다. 장르 조회에서 이 이름대로 만들었다.
 
 | 위치 | 타입 | 역할 |
 | --- | --- | --- |
 | domain | `MusicGenreRepository`(인터페이스) | application이 쓰는 조회·저장 메서드. application은 이것만 안다. 쪽을 나눌 때는 필요하면 `Page`, `Pageable`을 쓴다 |
-| infrastructure | `MusicGenreJpaRepository`(Spring Data JPA 인터페이스) | 쿼리 |
-| infrastructure | `MusicGenreRepositoryAdapter` | domain 인터페이스를 구현하고 JPA 저장소에 넘긴다 |
+| infrastructure.persistence | `MusicGenreJpaRepository`(Spring Data JPA 인터페이스) | 쿼리 |
+| infrastructure.persistence | `MusicGenreRepositoryAdapter` | domain 인터페이스를 구현하고 JPA 저장소에 넘긴다 |
 
 - 이유: 의존 방향(presentation → application → domain)을 지키고, domain과 application이 infrastructure의 기술(Spring Data JPA)에 묶이지 않게 한다. infrastructure의 `package-info.java`도 "application·domain이 정의한 인터페이스를 구현한다"고 적고 있다. 테스트에서는 인터페이스의 대역을 쓸 수 있다.
 - 치르는 값: 기능마다 타입이 하나씩 더 생긴다.
@@ -219,12 +224,12 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 | ResponseDto | presentation | HTTP 응답. presentation이 Info나 View에서 만든다 |
 
 - 쓰기에서는 Command와 저장소 메서드 사이에서 domain의 팩토리와 행위 메서드가 규칙을 검사한다.
-- Info와 View를 나누는 기준은 "정할 것"의 직접 1번에 있다.
-- 장르 조회는 입력이 없어 Command를 두지 않는다(초안). 저장소가 돌려준 `MusicGenre` 목록을 서비스가 View로 바꾸고, 컨트롤러가 응답 DTO(`code`, `name`, `sortOrder`)로 바꾼다.
+- Info와 View를 나누는 기준은 초안대로다. 쓰기의 결과는 Info, 조회의 결과는 View다(API 모델을 초안대로 병합했다).
+- 장르 조회는 입력이 없어 Command를 두지 않는다. 저장소가 돌려준 `MusicGenre` 목록을 서비스가 View로 바꾸고, 컨트롤러가 응답 DTO(`code`, `name`, `sortOrder`)로 바꾼다.
 
 ### API 모델의 기본 틀
 
-지금 있는 음악 테이블 13개에서 요청·응답 DTO, Command, Info, View를 한 번에 만들었다(2026-12-26 결정). 기능을 만들 때마다 같은 모양을 다시 정하지 않으려는 것이다. 타입만 있고, 이것을 쓰는 서비스, 저장소, 컨트롤러는 각 단계에서 만든다. 이슈 #35, PR #36이고 브랜치는 `contents/feature/35-music-api-models`다.
+지금 있는 음악 테이블 13개에서 요청·응답 DTO, Command, Info, View를 한 번에 만들었다(2026-12-26 결정). 기능을 만들 때마다 같은 모양을 다시 정하지 않으려는 것이다. 타입만 있고, 이것을 쓰는 서비스, 저장소, 컨트롤러는 각 단계에서 만든다. 이슈 #35, PR #36으로 `dev`에 병합했다(`d20d4b3`).
 
 | 종류 | 패키지 | 수 | 만드는 방법 |
 | --- | --- | --- | --- |
@@ -365,7 +370,7 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 샘플레이트, 채널 수 | 보지 않는다 | 워커가 본다 | `UNSUPPORTED_AUDIO_SPEC` |
 
 - 화면이 길이를 읽지 못하는 파일이면 길이와 미리듣기 구간의 검사는 건너뛰고 서버에 맡긴다.
-- 미리듣기 구간의 반려 사유는 `PREVIEW_OUT_OF_RANGE`다. `MusicAudioRejectionReason`과 `ck_music_audio_version_rejection_reason`을 같이 바꿨다(커밋 `a20192f`, `V20261226_1__music_audio_preview_rejection.sql`). 브랜치는 `contents/feature/<이슈 번호>-music-preview-rejection`이고 PR #34의 브랜치 위에 쌓았다. 기준 마이그레이션이 #34에 있어서다.
+- 미리듣기 구간의 반려 사유는 `PREVIEW_OUT_OF_RANGE`다. `MusicAudioRejectionReason`과 `ck_music_audio_version_rejection_reason`을 같이 바꿨다(커밋 `a20192f`, `V20261226_1__music_audio_preview_rejection.sql`). 이슈 #37, PR #38로 `dev`에 병합했다(`6008327`).
 - 지금은 그 사유를 저장할 수 있게만 했다. 실제로 반려하는 코드는 워커와 `MusicAudioVersion.reject`가 생길 때 들어간다.
 - 워커가 구간을 보려면 변환 요청 메시지에 미리듣기 구간이 들어 있어야 한다.
 
@@ -425,6 +430,10 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 12-26 | 업로드는 단일 PUT으로 하고 크기는 도착한 뒤에 확인한다 | 이 문서 "음원 업로드와 변환의 틀", 이슈 #23 |
 | 12-26 | 화면의 검사는 서버의 검사와 별개인 1차 방어다. 화면이 올리기 전에 먼저 막고, 서버가 같은 규칙을 다시 본다. 어느 한쪽이 다른 쪽을 대신하지 않는다 | 이 문서 "음원 업로드와 변환의 틀"의 화면의 1차 방어, 이슈 #23 |
 | 12-26 | 미리듣기 구간의 반려 사유는 `PREVIEW_OUT_OF_RANGE`다. enum과 CHECK를 새 마이그레이션으로 같이 바꾼다 | 커밋 `a20192f` |
+| 12-26 | PR #34, #38, #36, #33을 이 순서로 `dev`에 병합한다(PO 결정) | 병합 커밋 `f11fb22`, `6008327`, `d20d4b3`, `d45a371` |
+| 12-26 | API 모델은 초안대로 병합한다. 쓰기의 결과는 Info, 조회의 결과는 View다. 패키지는 종류별로 나눈다. DTO는 domain의 enum을 직접 쓴다 | PR #36 |
+| 12-26 | 장르 조회의 코드는 검토한 대로 넣는다. 저장소 구현은 `infrastructure.persistence`에 두고 쿼리는 JPQL로 적는다. 테스트는 컨트롤러에서 DB까지 잇는 것 하나다 | 이슈 #24, 커밋 `ad2f172` |
+| 12-26 | 팀에 알릴 것과 팀이 함께 정할 것을 이슈로 올린다. 로그인 헤더와 리뷰 규칙은 정하지 않은 채로 둔다 | 이슈 #39 |
 
 ## 지나온 일
 
