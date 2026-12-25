@@ -39,6 +39,12 @@ spring:
               predicates:
                 - Path=/series/**,/seasons/**,/units/**,/feedback/**,/admin/content-reports/**
 
+            # 음악 API (content-service). /internal/music/** 은 서비스 사이에서만 부르므로 넣지 않는다.
+            - id: content-music-route
+              uri: lb://content-service
+              predicates:
+                - Path=/music/**,/admin/music/**
+
             - id: order-route
               uri: lb://order-service
               predicates:
