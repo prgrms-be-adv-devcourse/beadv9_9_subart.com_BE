@@ -8,6 +8,15 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/subart_content
     username: ${DB_USERNAME:subart}
     password: ${DB_PASSWORD:subart}
+  # 테이블은 Flyway 마이그레이션(content-service의 src/main/resources/db/migration)이 만든다.
+  # JPA는 테이블을 만들거나 고치지 않고, 엔터티와 맞는지만 시작할 때 검사한다.
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  # 마이그레이션 파일 이름이 V<버전>__<설명>.sql 규칙에 맞지 않으면 시작을 멈춘다.
+  # 기본값(false)에서는 Flyway가 그런 파일을 오류 없이 건너뛴다.
+  flyway:
+    validate-migration-naming: true
 
 # OpenAPI 문서. JSON은 /v3/api-docs, 화면은 /swagger-ui.html에서 본다.
 springdoc:
