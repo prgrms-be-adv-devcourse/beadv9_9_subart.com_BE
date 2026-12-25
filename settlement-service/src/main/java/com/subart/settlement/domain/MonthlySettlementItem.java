@@ -29,4 +29,14 @@ public class MonthlySettlementItem {
 
     @Column(nullable = false, updatable = false)
     private long creatorAmount;             // 편입 시점 금액
+
+    // 정산서(MonthlySettlement.addItem)를 거쳐서만 만든다
+    static MonthlySettlementItem of(MonthlySettlement monthlySettlement, UUID allocationId, long creatorAmount) {
+        MonthlySettlementItem item = new MonthlySettlementItem();
+        item.id = UuidV7.generate();
+        item.monthlySettlement = monthlySettlement;
+        item.allocationId = allocationId;
+        item.creatorAmount = creatorAmount;
+        return item;
+    }
 }

@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 // 배분. 주문 항목 한 건의 매출을 창작자 몫과 플랫폼 몫으로 나눈 기록
@@ -57,4 +58,79 @@ public class Allocation extends AssignedIdEntity<UUID> {
     @Version
     @Column(nullable = false)
     private long version;                   // 낙관적 잠금
+
+    private static final int BPS_DENOMINATOR = 10_000;   // 10000bps = 100%
+
+    // 배분 계산. 비율은 매출 유형이 정한다. 창작자 몫은 원 단위로 반올림하고, 플랫폼 몫은 기준액에서 창작자 몫을 뺀 나머지다
+    public static Allocation calculate(UUID orderItemId, UUID creatorId, RevenueSourceType revenueSourceType,
+                                       long basisAmount, Instant recognizedAt, Instant now) {
+        Objects.requireNonNull(orderItemId, "orderItemId");
+        Objects.requireNonNull(creatorId, "creatorId");
+        Objects.requireNonNull(revenueSourceType, "revenueSourceType");
+        Objects.requireNonNull(recognizedAt, "recognizedAt");
+        Objects.requireNonNull(now, "now");
+        if (basisAmount <= 0) {
+            throw new IllegalArgumentException("기준액은 0보다 커야 한다: " + basisAmount);
+        }
+
+        Allocation allocation = new Allocation();
+        allocation.id = UuidV7.generate();
+        allocation.orderItemId = orderItemId;
+        allocation.creatorId = creatorId;
+        allocation.revenueSourceType = revenueSourceType;
+        allocation.basisAmount = basisAmount;
+        allocation.creatorRateBps = revenueSourceType.getCreatorRateBps();
+        allocation.creatorAmount = roundHalfUp(basisAmount, allocation.creatorRateBps);
+        allocation.platformAmount = basisAmount - allocation.creatorAmount;
+        allocation.status = AllocationStatus.CALCULATED;
+        allocation.recognizedAt = recognizedAt;
+        allocation.calculatedAt = now;
+        return allocation;
+    }
+
+    // 지급 보류. 아직 지급되지 않은 배분(CALCULATED, BATCHED)만 보류할 수 있다
+    public void hold() {
+        if (status != AllocationStatus.CALCULATED && status != AllocationStatus.BATCHED) {
+            throw new IllegalStateException("보류할 수 없는 상태: " + status);
+        }
+        status = AllocationStatus.HELD;
+    }
+
+    // 보류 해제(환불 실패). 정산서에서 빠진 상태이므로 다시 월 정산 편입 대상이 된다
+    public void release() {
+        if (status != AllocationStatus.HELD) {
+            throw new IllegalStateException("보류를 해제할 수 없는 상태: " + status);
+        }
+        status = AllocationStatus.CALCULATED;
+    }
+
+    // 월 정산서 편입
+    public void batch() {
+        if (status != AllocationStatus.CALCULATED) {
+            throw new IllegalStateException("정산서에 편입할 수 없는 상태: " + status);
+        }
+        status = AllocationStatus.BATCHED;
+    }
+
+    // 지급 완료
+    public void settle() {
+        if (status != AllocationStatus.BATCHED) {
+            throw new IllegalStateException("지급 완료로 바꿀 수 없는 상태: " + status);
+        }
+        status = AllocationStatus.SETTLED;
+    }
+
+    // 환불 성공으로 무효. 지급 전 보류(HELD) 상태에서만 가능하다.
+    // 지급이 끝난 배분(SETTLED)은 상태를 바꾸지 않고 음수 조정(Adjustment)으로 되돌린다
+    public void markVoid() {
+        if (status != AllocationStatus.HELD) {
+            throw new IllegalStateException("무효로 바꿀 수 없는 상태: " + status);
+        }
+        status = AllocationStatus.VOID;
+    }
+
+    // 기준액 × 비율(bps)을 원 단위로 반올림한다. 0.5원은 올린다
+    private static long roundHalfUp(long basisAmount, int rateBps) {
+        return Math.addExact(Math.multiplyExact(basisAmount, rateBps), BPS_DENOMINATOR / 2) / BPS_DENOMINATOR;
+    }
 }
