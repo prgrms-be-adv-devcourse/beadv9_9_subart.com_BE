@@ -130,14 +130,14 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 | --- | --- |
 | 파일 위치 | `content-service/src/main/resources/db/migration/` |
 | 파일 이름 | `V<YYYYMMDD>_<순번>__<도메인>_<설명>.sql`. 설명 앞은 밑줄 두 개다. 예: `V20261225_1__music_baseline.sql` |
-| 설정 | `config-repo/content-service.yml`의 `spring.jpa.hibernate.ddl-auto: validate` |
+| 설정 | `config-repo/content-service.yml`의 `spring.jpa.hibernate.ddl-auto: validate`, `spring.flyway.validate-migration-naming: true` |
 | 적용 기록 | DB의 `flyway_schema_history` 테이블 |
 
 테이블을 바꿀 때 지킬 것:
 
 - 적용된 파일은 고치지 않는다. 바꿀 것은 새 파일로 더한다. Flyway는 적용한 파일의 체크섬을 기록해 두고 시작할 때마다 비교하며, 다르면 서비스가 뜨지 않는다.
 - 엔터티를 바꾸면 같은 PR에 마이그레이션 파일을 넣는다. 빠뜨리면 validate에 걸려 서비스가 뜨지 않는다.
-- 파일 이름이 규칙에 맞지 않으면 Flyway는 오류 없이 그 파일을 건너뛴다.
+- 파일 이름은 규칙대로 짓는다. Flyway는 기본 설정에서 이름이 맞지 않는 파일을 오류 없이 건너뛴다. content-service는 이름 검사(`validate-migration-naming`)를 켜서, 그런 파일이 있으면 서비스가 뜨지 않는다.
 - enum 컬럼은 `varchar`와 `CHECK`로 만든다. 값의 기준은 Java enum이고 `CHECK`의 목록을 거기에 맞춘다.
 
 `MusicSchemaMigrationTest`가 PostgreSQL 17 컨테이너에 마이그레이션을 적용해 엔터티와 테이블이 맞는지, 건너뛴 파일이 없는지, `CHECK`의 값이 Java enum과 같은지 검사한다. 이 테스트가 컨테이너를 띄우므로 `./gradlew build`를 돌릴 때 Docker가 실행 중이어야 한다.
