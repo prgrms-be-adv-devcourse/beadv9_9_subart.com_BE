@@ -1,0 +1,43 @@
+package com.subart.content.music.application.view;
+
+import com.subart.content.music.domain.AiDisclosure;
+import com.subart.content.music.domain.MusicPublicationStatus;
+import com.subart.content.music.domain.MusicTrack;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+// 트랙 조회 결과.
+public record MusicTrackView(
+    UUID id,
+    UUID primaryArtistId,
+    String title,
+    String isrc,
+    String language,
+    String genreCode,
+    String lyrics,
+    boolean explicit,
+    AiDisclosure aiDisclosure,
+    MusicPublicationStatus status,
+    Instant publishedAt,
+    List<MusicTrackCreditView> credits
+) {
+
+    public static MusicTrackView from(MusicTrack track) {
+        return new MusicTrackView(
+            track.getId(),
+            track.getPrimaryArtistId(),
+            track.getTitle(),
+            track.getIsrc() == null ? null : track.getIsrc().getValue(),
+            track.getLanguage(),
+            track.getGenre() == null ? null : track.getGenre().getValue(),
+            track.getLyrics(),
+            track.isExplicit(),
+            track.getAiDisclosure(),
+            track.getStatus(),
+            track.getPublishedAt(),
+            track.getCredits().stream().map(MusicTrackCreditView::from).toList()
+        );
+    }
+}
