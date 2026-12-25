@@ -8,6 +8,7 @@
 --
 -- 규칙
 --   * 적용된 마이그레이션 파일은 고치지 않는다. 바꿀 것은 새 버전 파일로 더한다.
+--   * 테이블과 컬럼의 모양은 엔터티 매핑을 기준으로 한다. 길이를 정하지 않은 문자열은 varchar(255)다.
 --   * enum 컬럼은 varchar(255)와 CHECK다. 허용값의 기준은 Java enum이고, CHECK 이름은 ck_<테이블>_<컬럼>이다.
 --   * 다른 서비스의 테이블을 가리키는 컬럼(owner_creator_id, user_id, policy_version_id 등)에는 FK를 두지 않는다.
 --   * FK는 모두 DEFERRABLE INITIALLY IMMEDIATE다. 기본은 문장마다 검사하고, 필요한 트랜잭션에서만 미룰 수 있다.
@@ -38,7 +39,7 @@ CREATE TABLE music_artist (
     owner_creator_id  uuid NOT NULL,
     name              varchar(100) NOT NULL,
     bio               text,
-    profile_image_key varchar,
+    profile_image_key varchar(255),
     created_at        timestamptz NOT NULL,
     updated_at        timestamptz NOT NULL,
     CONSTRAINT pk_music_artist PRIMARY KEY (id)
@@ -46,10 +47,11 @@ CREATE TABLE music_artist (
 
 CREATE UNIQUE INDEX uq_music_artist_owner_name ON music_artist (owner_creator_id, name);
 
+-- 아티스트의 장르 목록(@ElementCollection). 엔터티 매핑과 같게 PK 없이 UNIQUE로 둔다.
 CREATE TABLE music_artist_genre (
     artist_id  uuid NOT NULL,
     genre_code varchar(40) NOT NULL,
-    CONSTRAINT pk_music_artist_genre PRIMARY KEY (artist_id, genre_code)
+    CONSTRAINT uq_music_artist_genre_artist_genre UNIQUE (artist_id, genre_code)
 );
 
 CREATE INDEX ix_music_artist_genre_genre_code ON music_artist_genre (genre_code);
@@ -66,7 +68,7 @@ CREATE TABLE music_release (
     release_type          varchar(255) NOT NULL,
     genre_code            varchar(40),
     description           text,
-    cover_object_key      varchar,
+    cover_object_key      varchar(255),
     cover_checksum_sha256 char(64),
     is_explicit           boolean NOT NULL DEFAULT false,
     status                varchar(255) NOT NULL,
@@ -171,10 +173,10 @@ CREATE TABLE music_audio_version (
     track_id                   uuid NOT NULL,
     version_no                 integer NOT NULL,
     status                     varchar(255) NOT NULL,
-    upload_object_key          varchar NOT NULL,
+    upload_object_key          varchar(255) NOT NULL,
     upload_expires_at          timestamptz NOT NULL,
     declared_size_bytes        bigint NOT NULL,
-    source_object_key          varchar,
+    source_object_key          varchar(255),
     source_checksum_sha256     char(64),
     detected_format            varchar(16),
     sample_rate_hz             integer,
@@ -186,7 +188,7 @@ CREATE TABLE music_audio_version (
     playback_gain_db           numeric(5,2),
     preview_start_ms           integer NOT NULL,
     preview_duration_ms        integer NOT NULL,
-    waveform_object_key        varchar,
+    waveform_object_key        varchar(255),
     fingerprint                integer[],
     duplicate_of_track_id      uuid,
     duplicate_review_status    varchar(255),
@@ -225,10 +227,10 @@ CREATE TABLE music_audio_rendition (
     kind                varchar(255) NOT NULL,
     codec               varchar(16) NOT NULL,
     bitrate_kbps        integer NOT NULL,
-    manifest_object_key varchar NOT NULL,
-    path_prefix         varchar NOT NULL,
+    manifest_object_key varchar(255) NOT NULL,
+    path_prefix         varchar(255) NOT NULL,
     encrypted           boolean NOT NULL,
-    key_object_key      varchar,
+    key_object_key      varchar(255),
     segment_duration_ms integer NOT NULL,
     total_bytes         bigint NOT NULL,
     created_at          timestamptz NOT NULL,
@@ -297,7 +299,7 @@ CREATE TABLE music_playback_grant (
     track_id         uuid NOT NULL,
     audio_version_id uuid NOT NULL,
     scope            varchar(255) NOT NULL,
-    resource_path    varchar NOT NULL,
+    resource_path    varchar(255) NOT NULL,
     issued_at        timestamptz NOT NULL,
     expires_at       timestamptz NOT NULL,
     CONSTRAINT pk_music_playback_grant PRIMARY KEY (id),
