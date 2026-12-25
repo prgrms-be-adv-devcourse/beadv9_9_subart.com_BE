@@ -56,7 +56,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | --- | --- | --- |
 | `dev`로 가는 PR의 리뷰 규칙. CONTRIBUTING은 "리뷰어 1명 이상의 승인 뒤 병합"인데 리뷰가 달린 PR이 아직 없다(#29에 남은 것) | 다음 팀 회의 | 팀 |
 | 금액 타입을 각 서비스 코드에 언제 반영할지. 결정은 `BigDecimal`, `numeric(19,2)`다(2026-12-25). `dev`의 정산 엔터티는 금액 필드 8개가 `long`이다 | 주문·정산과 값을 주고받기 전 | 정산·주문 담당자 |
-| 로그인 사용자 헤더 이름과 게이트웨이의 세션 확인. 넘기는 값이 회원 식별자인지 창작자 식별자인지도 정해야 한다. 음악은 소유 창작자(user-service의 `creators.id`)가 필요하다. 정해질 때까지 음악은 임시 헤더를 쓴다 | 정해지는 대로 | user-service 담당자 |
+| 로그인 사용자 헤더 이름과 게이트웨이의 세션 확인. 넘기는 값이 회원 식별자인지 창작자 식별자인지도 정해야 한다. 음악은 소유 창작자(user-service의 `creators.id`)가 필요하다. 정해질 때까지 음악은 임시 헤더(`creatorId`)를 쓴다 | 정해지는 대로 | user-service 담당자 |
 | user-service의 창작자 확인 API. 아티스트 등록은 요청자가 창작자인지 알아야 한다. 제공될 때까지 음악은 임시 구현을 쓰고, 제공되면 그 계약에 맞춘다 | 정해지는 대로(회의에서 요청한다) | user-service 담당자 |
 | 공통 오류 응답(`common`)과 Flyway 규칙을 다른 서비스에도 쓸지. 정산은 #31에서 #20의 방식(Flyway, `validate`, Testcontainers, enum은 `varchar(255)`와 CHECK)을 따르기로 했다. 오류 응답은 아직 content-service만 쓴다 | 다른 서비스가 첫 API나 테이블을 만들기 전 | 팀 |
 | 목록 응답의 모양(쪽 번호, 전체 개수). 저장소 인터페이스에서 `Page`, `Pageable`은 필요하면 쓰기로 했다(2026-12-26). 응답으로 내보내는 모양은 정하지 않았다 | 쪽을 나누는 첫 목록 API 전 | 팀 |
@@ -288,7 +288,7 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 | 조각 | API | 로그인 | 직접 쓸 것 | 맡길 것 | 먼저 필요한 것 |
 | --- | --- | --- | --- | --- | --- |
 | 3-1 조회 | `GET /music/artists/{artistId}` | 필요 없다 | 없음(오류 코드의 이름은 정했다) | `MusicErrorCode`의 틀, `MusicArtistRepository`와 어댑터, 조회 서비스, 컨트롤러, 테스트 | 없음 |
-| 3-2 등록 | `POST /music/artists` | 창작자(임시 헤더) | `MusicArtist.create`, `changeGenres`와 단위 테스트 | 등록 서비스, 컨트롤러, 테스트. 활동명 중복과 활성 장르의 확인. 헤더를 읽는 곳, 창작자 확인 포트와 임시 어댑터 | 없음. 임시 방식으로 만든다 |
+| 3-2 등록 | `POST /music/artists` | 창작자(임시 헤더) | `MusicArtist.create`, `changeGenres`와 단위 테스트 | 등록 서비스, 컨트롤러, 테스트. 활동명 중복과 활성 장르의 확인. 헤더가 없을 때 401로 바꾸는 처리, `common`의 `LOGIN_REQUIRED`, 창작자 확인 포트와 임시 어댑터 | 없음. 임시 방식으로 만든다 |
 | 3-3 수정 | `PATCH /music/artists/{artistId}` | 소유 창작자(임시 헤더) | `rename`, `updateProfile`과 단위 테스트 | 수정 서비스, 컨트롤러, 테스트. 소유자 확인 | 3-2 |
 
 요청과 응답의 타입은 API 모델에 이미 있다. `CreateArtistRequest`, `UpdateArtistRequest`, `CreateArtistCommand`, `UpdateArtistCommand`, `MusicArtistInfo`, `MusicArtistView`, `ArtistResponse`다. 조회는 View를, 등록과 수정은 Info를 돌려준다.
@@ -312,36 +312,50 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 
 오류 코드. 이름은 아래대로 쓰고 `MUSIC_` 같은 접두사는 붙이지 않는다(2026-12-26 결정). 응답의 `code`로 나가므로 한 번 내보낸 이름은 바꾸지 않는다. `MusicErrorCode`는 `CommonErrorCode`와 같은 모양으로 만든다.
 
-| 코드 | 종류 | 상태 코드 | 언제 | 조각 |
-| --- | --- | --- | --- | --- |
-| `ARTIST_NOT_FOUND` | `NOT_FOUND` | 404 | 그 식별자의 아티스트가 없다 | 3-1 |
-| `ARTIST_NAME_DUPLICATED` | `CONFLICT` | 409 | 같은 창작자에게 같은 활동명이 이미 있다 | 3-2, 3-3 |
-| `ARTIST_GENRE_LIMIT_EXCEEDED` | `INVALID` | 400 | 장르가 3개를 넘거나 같은 장르가 두 번 들어 있다 | 3-2, 3-3 |
-| `GENRE_NOT_SELECTABLE` | `INVALID` | 400 | 없는 장르 코드이거나 꺼 둔 장르다 | 3-2, 3-3 |
-| `ARTIST_NOT_OWNED` | `FORBIDDEN` | 403 | 요청한 창작자가 소유자가 아니다 | 3-3 |
+| 코드 | 두는 곳 | 종류 | 상태 코드 | 언제 | 조각 |
+| --- | --- | --- | --- | --- | --- |
+| `ARTIST_NOT_FOUND` | `MusicErrorCode` | `NOT_FOUND` | 404 | 그 식별자의 아티스트가 없다 | 3-1 |
+| `ARTIST_NAME_DUPLICATED` | `MusicErrorCode` | `CONFLICT` | 409 | 같은 창작자에게 같은 활동명이 이미 있다 | 3-2, 3-3 |
+| `ARTIST_GENRE_LIMIT_EXCEEDED` | `MusicErrorCode` | `INVALID` | 400 | 장르가 3개를 넘거나 같은 장르가 두 번 들어 있다 | 3-2, 3-3 |
+| `GENRE_NOT_SELECTABLE` | `MusicErrorCode` | `INVALID` | 400 | 없는 장르 코드이거나 꺼 둔 장르다 | 3-2, 3-3 |
+| `ARTIST_NOT_OWNED` | `MusicErrorCode` | `FORBIDDEN` | 403 | 요청한 창작자가 소유자가 아니다 | 3-3 |
+| `CREATOR_REQUIRED` | `MusicErrorCode` | `FORBIDDEN` | 403 | 요청자가 창작자가 아니다 | 3-2 |
+| `LOGIN_REQUIRED` | `CommonErrorCode`(`common`) | `UNAUTHENTICATED` | 401 | 요청한 사람을 알리는 헤더가 없다 | 3-2, 3-3 |
 
-3-2의 코드 검토에서 더 정할 오류가 둘 있다.
-
-- 창작자가 아닌 요청자의 등록. 코드가 하나 더 필요하다.
-- 헤더가 없는 요청. Spring의 기본 처리는 400이다. 401로 하려면 `common`에 "로그인이 필요하다"는 오류 코드가 있어야 한다. 지금 `CommonErrorCode`에는 `VALIDATION_FAILED`뿐이다.
+- 아래 둘은 2026-12-26에 더 정했다. 창작자가 아닌 요청은 `CREATOR_REQUIRED`다. 헤더가 없는 요청은 400이 아니라 401로 답하고 코드는 `LOGIN_REQUIRED`다.
+- `LOGIN_REQUIRED`는 음악만의 오류가 아니어서 `common`에 둔다. 지금 `CommonErrorCode`에는 `VALIDATION_FAILED`뿐이다. `common`을 바꾸는 일이므로 3-2에서 커밋을 따로 둔다.
+- 헤더의 값이 UUID가 아니면 400 그대로다.
 
 요청한 창작자를 받는 방법. 임시 방식으로 먼저 만들고, 정해지면 거기에 맞춘다(2026-12-26 결정).
 
-로그인이 붙으면 게이트웨이가 세션을 확인하고, 누가 요청했는지를 요청 헤더에 적어 서비스로 넘기게 된다. 서비스는 세션을 보지 않고 그 헤더만 읽는다. 지금은 그 헤더의 이름도, 값이 회원 식별자인지 창작자 식별자인지도 정해지지 않았고, 게이트웨이의 세션 확인도 없다("팀과 정할 것").
+로그인이 붙으면 게이트웨이가 세션을 확인하고, 누가 요청했는지를 요청 헤더에 적어 서비스로 넘기게 된다. 서비스는 세션을 보지 않고 그 헤더만 읽는다. 지금은 그 헤더의 이름도, 값이 회원 식별자인지 창작자 식별자인지도 정해지지 않았고, 게이트웨이의 세션 확인도 없다("팀과 정할 것"). `dev`의 gateway-server에는 필터가 없고 user-service는 골격만 있다.
 
-- 임시 헤더: 팀 결정이 나올 때까지 content-service가 이름을 정해 둔 헤더에서 요청한 창작자의 식별자를 읽는다. 이름의 초안은 `X-Creator-Id`이고 3-2의 코드 검토에서 정한다. 게이트웨이가 채워 주지 않으므로 부르는 쪽(Swagger, curl, 화면)이 값을 직접 넣는다.
-- 헤더는 presentation의 한 곳에서만 읽는다. 컨트롤러는 그 값을 인자로 받아 `toCommand(creatorId)`에 넘긴다. application과 domain은 헤더를 모른다.
+- 임시 헤더의 이름은 `creatorId`다(2026-12-26 결정). 값은 요청한 창작자의 식별자(UUID)다. 게이트웨이가 채워 주지 않으므로 부르는 쪽(Swagger, curl, 화면)이 값을 직접 넣는다.
+- 쓰기 API의 컨트롤러 메서드가 `@RequestHeader UUID creatorId`로 받아 `toCommand(creatorId)`에 넘긴다. 헤더 이름을 따로 적지 않으면 Spring이 매개변수 이름을 헤더 이름으로 쓴다. application과 domain은 헤더를 모른다.
+- 헤더가 없을 때 401로 바꾸는 처리는 presentation의 한 곳에 둔다. 모양은 3-2의 코드 검토에서 정한다.
 - 창작자 확인: 등록할 때 요청자가 창작자인지 묻는 포트를 application에 둔다. user-service에 그 API가 없으므로 구현은 infrastructure의 임시 어댑터다. 초안은 모든 요청자를 창작자로 보는 것이고, 정해 둔 목록(mock 데이터)만 통과시키는 안도 있다. 3-2의 코드 검토에서 고른다. 거절되는 경우는 테스트에서 포트를 바꿔 끼워 본다.
 - 임시인 동안의 한계: 헤더의 값을 확인하는 곳이 없어서 누구나 아무 창작자의 이름으로 요청할 수 있다. 개발 단계에서만 쓴다. 로그인이 붙으면 게이트웨이가 밖에서 들어온 이 헤더를 지우고 자기가 채워야 한다.
+
+헤더가 어떻게 묶이는지 확인한 것(2026-12-26, Spring Boot 4.2.0과 `common`의 오류 처리로 띄운 시험 서버. 저장소의 코드는 아니다):
+
+| 보낸 것 | 결과 |
+| --- | --- |
+| `creatorId: <UUID>` | 받는다 |
+| `CreatorId`, `creatorid`처럼 대소문자만 다른 이름 | 받는다. 헤더 이름은 대소문자를 가리지 않는다 |
+| `X-Creator-Id`, `creator-id` | 받지 않는다. 헤더가 없는 것과 같다 |
+| 헤더가 없거나 값이 비었다 | 기본은 400 `BAD_REQUEST`다. 처리를 하나 더하면 401 `LOGIN_REQUIRED`가 되고, 다른 헤더가 없을 때는 400 그대로다 |
+| 값이 UUID가 아니다 | 400 `BAD_REQUEST` |
+
+매개변수 이름이 헤더 이름이 되려면 `-parameters`로 컴파일해야 한다. Spring Boot의 Gradle 플러그인이 이 옵션을 켠다.
 
 나중에 바꿀 것:
 
 | 정해지는 것 | 바꾸는 곳 |
 | --- | --- |
-| 헤더의 이름 | presentation에서 헤더를 읽는 한 곳 |
+| 헤더의 이름 | 쓰기 API 컨트롤러의 `@RequestHeader`와, 헤더가 없을 때 401로 바꾸는 곳 |
 | 헤더의 값이 회원 식별자로 정해지면 | 창작자 확인 포트에 "회원 식별자로 창작자 찾기"를 더한다. 부르는 자리는 그때 정한다 |
 | user-service의 창작자 확인 API | 임시 어댑터를 WebClient 어댑터로 바꾼다. 포트와 서비스는 그대로다 |
-| 게이트웨이의 세션 확인 | 게이트웨이의 설정. 밖에서 온 헤더를 지우고 게이트웨이가 채운다 |
+| 게이트웨이의 세션 확인 | 게이트웨이의 필터. 밖에서 온 헤더를 지우고 게이트웨이가 채운다 |
 
 테스트:
 
@@ -516,6 +530,9 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 12-26 | 음악 오류 코드의 이름은 초안의 다섯 개를 그대로 쓴다. `MUSIC_` 같은 접두사는 붙이지 않는다 | 이 문서 "단계 3", PR #42 |
 | 12-26 | 로그인 헤더가 정해지기 전에는 임시 헤더로 요청한 창작자를 받아 등록과 수정을 먼저 만든다. 정해지면 거기에 맞춘다 | 이 문서 "단계 3", PR #42 |
 | 12-26 | 창작자 확인은 포트를 두고 임시 구현으로 먼저 만든다. user-service의 API는 팀 회의에서 요청하고, 제공되면 그 API에 맞춘다 | 이 문서 "단계 3", 이슈 #39 |
+| 12-26 | 임시 헤더의 이름은 `creatorId`다. `@RequestHeader UUID creatorId`처럼 매개변수 이름으로 묶는다 | 이 문서 "단계 3", PR #42 |
+| 12-26 | 창작자가 아닌 요청의 오류 코드는 `CREATOR_REQUIRED`(403)다 | 이 문서 "단계 3", PR #42 |
+| 12-26 | 요청한 사람을 알리는 헤더가 없으면 401로 답한다. 코드는 `LOGIN_REQUIRED`이고 `common`의 `CommonErrorCode`에 둔다 | 이 문서 "단계 3", PR #42 |
 
 ## 지나온 일
 
