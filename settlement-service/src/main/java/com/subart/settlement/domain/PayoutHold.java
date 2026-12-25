@@ -5,7 +5,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -19,11 +18,10 @@ import java.util.UUID;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PayoutHold {
+public class PayoutHold extends AssignedIdEntity<UUID> {
 
     @Id
-    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
-    private UUID id;
+    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(nullable = false, updatable = false)
     private UUID paymentId;                 // 보류 원천. 결제 도메인 payments.id
