@@ -19,15 +19,16 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 1. **로컬에서 한 번 확인한다**(직접). Docker를 켜고 `./gradlew build`를 돌린다. config-server와 content-service를 다시 띄워 `flyway_schema_history`에 두 줄, `music_genre`에 15줄이 있는지 본다. 명령은 README "DB 테이블"에 있다. 이름 검사는 config-server를 다시 띄워야 적용된다.
 2. **PR #34를 `dev`에 병합한다**(직접). #20이 닫힌다. 이 문서의 PR #33도 병합한다.
-3. **단계 2를 시작한다**(#24). #34가 병합된 `dev`에서 `contents/feature/24-music-genres` 브랜치를 만든다. 저장소는 어댑터 형태로 만든다(2026-12-26 결정, 단계 2에 틀이 있다).
-   - 초안(맡김): 저장소 인터페이스와 어댑터, 조회 서비스와 View, 컨트롤러와 응답 DTO, 테스트, 게이트웨이 라우트
+3. **API 모델의 기본 틀을 검토하고 병합한다**(직접). 브랜치는 `contents/feature/<이슈 번호>-music-api-models`다. 이슈와 PR은 올릴 때 만든다. 병합하기 전에 "정할 것"의 직접 1번(Info와 View), 5번(패키지), 8번(enum)을 본다. 병합한 뒤에 바꾸면 파일을 옮기거나 지우는 일이 커진다.
+4. **단계 2를 시작한다**(#24). #34와 API 모델이 병합된 `dev`에서 `contents/feature/24-music-genres` 브랜치를 만든다. 저장소는 어댑터 형태로 만든다(2026-12-26 결정, 단계 2에 틀이 있다). 장르의 View와 응답 DTO는 API 모델에 이미 있다.
+   - 초안(맡김): 저장소 인터페이스와 어댑터, 조회 서비스, 컨트롤러, 테스트, 게이트웨이 라우트
    - 직접: 검토, 빌드, 8082와 8080에서 응답 확인, 푸시와 PR
-4. **팀에 알린다**(직접). 다음 회의에 "정할 것"의 팀 항목과 함께 올린다.
+5. **팀에 알린다**(직접). 다음 회의에 "정할 것"의 팀 항목과 함께 올린다.
    - #34가 병합되면 `./gradlew build`에 Docker가 필요하다. 모든 팀원에게 해당한다
    - 금액 타입(`BigDecimal`, `numeric(19,2)`)과 공통 오류 응답 형식
    - Flyway 규칙: 파일 이름, `validate`, 이름 검사, enum은 `varchar(255)`와 CHECK. 정산 담당자(#31)에게는 PR #34를 알려 준다
-5. **단계 2가 끝나면** `dev` → `main` PR을 올릴지 정한다("정할 것"의 직접 3번).
-6. **단계 3을 시작하기 전에** 로그인 사용자 헤더 계약을 user-service 담당자와 정한다. 첫 쓰기 API라서 Info와 View를 나누는 기준도 이때 정한다("정할 것"의 직접 1번).
+6. **단계 2가 끝나면** `dev` → `main` PR을 올릴지 정한다("정할 것"의 직접 3번).
+7. **단계 3을 시작하기 전에** 로그인 사용자 헤더 계약을 user-service 담당자와 정한다. 요청한 사람의 식별자를 Command에 어떻게 넣을지가 여기서 정해진다.
 
 ## 정할 것
 
@@ -35,10 +36,15 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 | 번호 | 항목 | 언제까지 | 정하지 않으면 |
 | --- | --- | --- | --- |
-| 1 | Info와 View를 나누는 기준. application이 돌려주는 것을 Info 또는 View로 하기로 했다(2026-12-26). 초안은 쓰기의 결과를 Info, 조회의 결과를 View로 부르는 것이다 | 단계 3의 첫 쓰기 API 전 | 초안대로 간다 |
+| 1 | Info와 View를 나누는 기준. application이 돌려주는 것을 Info 또는 View로 하기로 했다(2026-12-26). 초안은 쓰기의 결과를 Info, 조회의 결과를 View로 부르는 것이고 API 모델을 이대로 만들었다. 그래서 묶음마다 Info와 View가 비슷한 필드를 두 번 갖는다. 다른 안은 Info를 쓰기와 단건 조회에 같이 쓰고, View는 여러 테이블을 엮는 조회에만 두는 것이다. 이 안이면 지금의 View 7개를 지운다 | API 모델 PR을 병합하기 전 | 초안대로 간다 |
 | 2 | 이슈 #14(기본 API 상위)를 닫을지. 하위 이슈 #15, #21은 닫혔고 완료 조건의 `/swagger-ui.html` 확인이 남았다 | 정해지는 대로 | 열어 둔다 |
 | 3 | 이번 목표(단계 2)가 끝나면 `dev` → `main` PR을 올릴지. 올리는 주기와 사람은 팀에서 정하지 않기로 했다(#29) | 단계 2가 끝날 때 | 올리지 않고 둔다 |
 | 4 | `music_playback_grant` 파티션을 넣을지 다시 본다 | 재생 기능 전 | 넣지 않은 채로 간다 |
+| 5 | API 모델의 패키지 배치. 지금은 종류별이다(`presentation.dto`, `application.command`·`info`·`view`). 다른 안은 묶음별이다(`application.artist`, `presentation.artist`) | API 모델 PR을 병합하기 전 | 종류별로 간다 |
+| 6 | 수정 요청에서 값을 비우는 방법. 지금은 null이 "바꾸지 않음"이라 소개, 가사, 장르, ISRC를 지울 수 없다 | 단계 3의 수정 API 전 | 비우기 없이 간다 |
+| 7 | 이미지를 응답에서 객체 키로 줄지 URL로 줄지. 지금은 저장된 키를 그대로 싣는다. ERD의 설명은 CDN 주소와 키로 URL을 만든다는 것이다. 요청에서는 키를 받지 않게 했다 | 이미지 업로드 기능 전 | 키를 그대로 준다 |
+| 8 | presentation의 DTO가 domain의 enum을 직접 쓰는 것. 다른 안은 DTO에서 문자열로 받고 application에서 바꾸는 것이다 | API 모델 PR을 병합하기 전 | 직접 쓴다 |
+| 9 | 가격의 시행 시각을 요청에서 받을지. 지금은 선택 입력이고 비우면 바로 시행한다 | 단계 4의 가격 설정 전 | 선택 입력으로 둔다 |
 
 ### 팀과 정할 것
 
@@ -60,6 +66,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | 이슈 #20 | 테이블 생성 방식(단계 1). 결정과 이유를 본문에 적었다. 구현은 PR #34에 있고 병합되면 닫힌다 |
 | PR #34 | 단계 1. 브랜치 `contents/feature/20-music-flyway`. 기준 마이그레이션, 장르 15개, Flyway와 `validate` 설정, 이름 검사, 매핑 테스트, README. `e000776`까지 CI 빌드가 통과했다. 병합 전 |
 | PR #33 | 이 문서의 갱신. 병합 전 |
+| API 모델 | 브랜치 `contents/feature/<이슈 번호>-music-api-models`(`dev`에서 만들었다). 타입 61개와 변환 테스트. 이슈와 PR은 올릴 때 만든다 |
 | 이슈 #24 | 장르 조회(단계 2). 상위는 #23이다. 응답 모양과 게이트웨이 라우트를 정했다 |
 | 이슈 #3 | 음악 엔터티 상위 이슈. 하위에 #20이 남아 있다 |
 | 이슈 #14 | 기본 API 상위 이슈. 하위 이슈가 모두 닫혔다. 닫을지는 "정할 것"에 있다 |
@@ -173,8 +180,8 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 - [x] 저장소의 모양을 정했다(2026-12-26). 어댑터 형태다. 틀은 아래에 있다
 - [ ] domain: 저장소 인터페이스. 활성 장르를 순서대로 읽는 조회 하나면 된다
 - [ ] infrastructure: Spring Data JPA 저장소와, 그것을 감싸 domain 인터페이스를 구현하는 어댑터
-- [ ] application: 장르 조회 서비스. 읽기 전용 트랜잭션. 엔터티를 View로 바꿔 돌려준다
-- [ ] presentation: 컨트롤러와 응답 DTO. View를 응답 DTO로 바꾼다. OpenAPI 애너테이션은 `HealthController`의 모양을 따른다
+- [ ] application: 장르 조회 서비스. 읽기 전용 트랜잭션. 엔터티를 `MusicGenreView.from`으로 바꿔 돌려준다
+- [ ] presentation: 컨트롤러. View를 `GenreResponse.from`으로 바꾼다. OpenAPI 애너테이션은 `HealthController`의 모양을 따른다
 - [ ] 테스트: 저장소(Testcontainers. 장르 15개가 들어 있는 DB에서 활성 장르만 순서대로 나오는지), 서비스, 컨트롤러. PostgreSQL 컨테이너 설정은 `MusicSchemaMigrationTest`와 같이 쓰도록 한곳으로 뺀다
 - [ ] 게이트웨이 라우트 `content-music-route`: `/music/**`, `/admin/music/**`. `/internal/music/**`은 넣지 않는다. 기존 `content-route`에 덧붙이지 않고 새로 만든다(2026-12-25 결정)
 - [ ] 서버를 띄워 8082와 8080에서 응답을 보고, `/swagger-ui.html`에 보이는지 확인한다
@@ -206,6 +213,51 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 - 쓰기에서는 Command와 저장소 메서드 사이에서 domain의 팩토리와 행위 메서드가 규칙을 검사한다.
 - Info와 View를 나누는 기준은 "정할 것"의 직접 1번에 있다.
 - 장르 조회는 입력이 없어 Command를 두지 않는다(초안). 저장소가 돌려준 `MusicGenre` 목록을 서비스가 View로 바꾸고, 컨트롤러가 응답 DTO(`code`, `name`, `sortOrder`)로 바꾼다.
+
+### API 모델의 기본 틀
+
+지금 있는 음악 테이블 13개에서 요청·응답 DTO, Command, Info, View를 한 번에 만들었다(2026-12-26 결정). 기능을 만들 때마다 같은 모양을 다시 정하지 않으려는 것이다. 타입만 있고, 이것을 쓰는 서비스, 저장소, 컨트롤러는 각 단계에서 만든다. 브랜치는 `contents/feature/<이슈 번호>-music-api-models`이고 `dev`에서 만들었다.
+
+| 종류 | 패키지 | 수 | 만드는 방법 |
+| --- | --- | --- | --- |
+| 요청 DTO | `presentation.dto` | 15 | 요청 본문. `toCommand(...)`로 Command를 만든다. 경로의 식별자와 요청한 창작자는 인자로 받는다 |
+| Command | `application.command` | 17 | 유스케이스의 입력 |
+| Info | `application.info` | 12 | 쓰기의 결과. 테이블마다 하나씩이고 `from(엔터티)`로 만든다 |
+| View | `application.view` | 7 | 조회의 결과. `from(엔터티)`로 만든다 |
+| 응답 DTO | `presentation.dto` | 10 | `from(Info)`, `from(View)`로 만든다 |
+
+| 묶음 | 요청 DTO | Command | Info | View | 응답 DTO |
+| --- | --- | --- | --- | --- | --- |
+| 장르 | `RegisterGenreRequest`, `UpdateGenreRequest` | `RegisterGenreCommand`, `UpdateGenreCommand` | `MusicGenreInfo` | `MusicGenreView` | `GenreResponse`, `GenreAdminResponse` |
+| 아티스트 | `CreateArtistRequest`, `UpdateArtistRequest` | `CreateArtistCommand`, `UpdateArtistCommand` | `MusicArtistInfo` | `MusicArtistView` | `ArtistResponse` |
+| 트랙 | `CreateTrackRequest`, `UpdateTrackRequest`, `TrackCreditRequest`, `AddTrackPriceRequest` | `CreateTrackCommand`, `UpdateTrackCommand`, `TrackCreditCommand`, `AddTrackPriceCommand` | `MusicTrackInfo`, `MusicTrackCreditInfo`, `MusicTrackPriceInfo` | `MusicTrackView`, `MusicTrackCreditView` | `TrackResponse`, `TrackCreditResponse`, `TrackPriceResponse` |
+| 릴리스 | `CreateReleaseRequest`, `UpdateReleaseRequest`, `ReplaceTracklistRequest`, `TracklistEntryRequest`, `PublishReleaseRequest` | `CreateReleaseCommand`, `UpdateReleaseCommand`, `ReplaceTracklistCommand`, `TracklistEntryCommand`, `PublishReleaseCommand` | `MusicReleaseInfo`, `MusicReleaseTrackInfo` | `MusicReleaseView`, `MusicReleaseTrackView` | `ReleaseResponse`, `ReleaseTrackResponse` |
+| 음원 버전 | `CreateAudioVersionRequest`, `RightsDeclarationRequest` | `CreateAudioVersionCommand`, `DeclareRightsCommand`, `RightsDeclarationCommand` | `MusicAudioVersionInfo`, `MusicAudioRenditionInfo`, `MusicRightsDeclarationInfo` | `MusicAudioVersionView` | `AudioVersionResponse`, `RightsDeclarationResponse` |
+| 재생 | 없음 | `IssuePlaybackCommand` | `MusicPlaybackEligibilityInfo`, `MusicPlaybackGrantInfo` | 없음 | 없음 |
+
+만든 규칙:
+
+- 모두 record다. 값 객체는 풀어서 담는다(장르 코드와 ISRC는 문자열, 금액은 `BigDecimal`과 통화). domain의 enum은 그대로 쓴다.
+- 요청의 검증은 필수 여부와 컬럼 길이만 본다. 장르 개수, 가격 하한, 미리듣기 길이 같은 업무 규칙은 domain이 검사한다.
+- 수정 요청과 수정용 Command에서 null은 "바꾸지 않는다"는 뜻이다.
+- Command에는 요청한 창작자의 식별자가 들어간다(`ownerCreatorId`, `requesterCreatorId`). 소유자 확인은 application이 한다.
+- 선택 항목인 임베디드 값(장르, ISRC, 커버, 원본, 형식, 음량)은 없으면 null로 옮긴다.
+- 응답 DTO의 필드 설명은 `HealthController`의 모양대로 `@Schema`에 적는다.
+
+만들지 않은 것:
+
+- 재생 허가의 응답과 View. `manifestUrl`과 `gainDb`는 테이블에 없는 값이라 재생 기능에서 만든다.
+- 보관함, 검색처럼 여러 테이블을 엮는 조회의 View.
+- 이벤트로 들어오는 재생 자격 반영의 Command. 이벤트 계약이 정해지지 않았다.
+- 이미지와 음원의 업로드 URL 응답, 관리자의 테이크다운과 중복 검토 요청.
+- 음원 버전 Info의 음향 지문. 크고 내부에서만 쓴다.
+
+검증:
+
+- `dev`(`9ced651`)의 엔터티와 프로젝트의 jar로 컴파일했다. Lombok은 내려받을 수 없어 게터를 손으로 편 엔터티 사본을 썼다.
+- 엔터티를 채워 `from()`의 결과를 필드 경로와 대조했고(Info·View 19개), 변환 메서드 32개를 이름으로 대조했다. 모두 맞았다.
+- 요청 record에 Hibernate Validator 9.1.6을 돌려 20가지 입력에서 위반이 기대한 경로에 나오는 것을 봤다.
+- `./gradlew build`와 실제 JUnit으로 돌린 테스트는 CI에서 확인한다.
 
 ### 단계 3 이후
 
@@ -259,6 +311,7 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 12-26 | 어댑터는 엔터티를 받고 돌려준다. 영속용 모델을 따로 두지 않는다 | 이 문서 단계 2, 이슈 #23 |
 | 12-26 | 저장소 인터페이스에서 `Page`, `Pageable`은 필요하면 쓴다 | 이 문서 단계 2, 이슈 #23 |
 | 12-26 | 요청에서 응답까지는 RequestDto → Command → 저장소 메서드 → Info 또는 View → ResponseDto로 잇는다 | 이 문서 단계 2, 이슈 #23 |
+| 12-26 | 지금 있는 테이블 13개에서 DTO, Command, Info, View의 기본 틀을 한 번에 만든다. 서비스와 저장소는 기능마다 만든다 | 이 문서 "API 모델의 기본 틀", 커밋 `8a0b522`, `3c8744e` |
 
 ## 지나온 일
 
