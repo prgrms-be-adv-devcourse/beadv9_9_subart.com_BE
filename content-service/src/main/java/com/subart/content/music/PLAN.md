@@ -15,20 +15,19 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 ## 다음에 할 일
 
-위에서부터 한다. 괄호 안은 맡는 쪽이다. 단계 1의 구현은 PR #34로 올렸고 병합이 남았다.
+위에서부터 한다. 괄호 안은 맡는 쪽이다. 단계 1의 구현은 PR #34로 올렸고 CI는 `e000776`까지 통과했다(2026-12-26). 병합이 남았다.
 
-1. **PR #34의 마지막 커밋을 푸시하고 CI를 본다**(직접). `83609f2`까지는 CI 빌드가 통과했다(2026-12-26). `MusicSchemaMigrationTest`가 처음 실행된 곳이다. 이름 검사를 켠 `e000776`은 푸시하면 CI가 다시 돈다.
-2. **로컬에서 한 번 확인한다**(직접). Docker를 켜고 `./gradlew build`를 돌린다. config-server와 content-service를 다시 띄워 `flyway_schema_history`에 두 줄, `music_genre`에 15줄이 있는지 본다. 명령은 README "DB 테이블"에 있다. 이름 검사는 config-server를 다시 띄워야 적용된다.
-3. **PR #34를 `dev`에 병합한다**(직접). #20이 닫힌다. 이 문서의 PR #33도 병합한다.
-4. **단계 2를 시작한다**(#24). #34가 병합된 `dev`에서 `contents/feature/24-music-genres` 브랜치를 만든다. 시작하기 전에 "정할 것"의 직접 1번(저장소의 모양)을 정한다.
-   - 초안(맡김): 저장소, 조회 서비스, 컨트롤러와 응답 DTO, 테스트, 게이트웨이 라우트
-   - 직접: 저장소의 모양 결정, 검토, 빌드, 8082와 8080에서 응답 확인, 푸시와 PR
-5. **팀에 알린다**(직접). 다음 회의에 "정할 것"의 팀 항목과 함께 올린다.
+1. **로컬에서 한 번 확인한다**(직접). Docker를 켜고 `./gradlew build`를 돌린다. config-server와 content-service를 다시 띄워 `flyway_schema_history`에 두 줄, `music_genre`에 15줄이 있는지 본다. 명령은 README "DB 테이블"에 있다. 이름 검사는 config-server를 다시 띄워야 적용된다.
+2. **PR #34를 `dev`에 병합한다**(직접). #20이 닫힌다. 이 문서의 PR #33도 병합한다.
+3. **단계 2를 시작한다**(#24). #34가 병합된 `dev`에서 `contents/feature/24-music-genres` 브랜치를 만든다. 저장소는 어댑터 형태로 만든다(2026-12-26 결정, 단계 2에 틀이 있다).
+   - 초안(맡김): 저장소 인터페이스와 어댑터, 조회 서비스, 컨트롤러와 응답 DTO, 테스트, 게이트웨이 라우트
+   - 직접: 검토, 빌드, 8082와 8080에서 응답 확인, 푸시와 PR
+4. **팀에 알린다**(직접). 다음 회의에 "정할 것"의 팀 항목과 함께 올린다.
    - #34가 병합되면 `./gradlew build`에 Docker가 필요하다. 모든 팀원에게 해당한다
    - 금액 타입(`BigDecimal`, `numeric(19,2)`)과 공통 오류 응답 형식
    - Flyway 규칙: 파일 이름, `validate`, 이름 검사, enum은 `varchar(255)`와 CHECK. 정산 담당자(#31)에게는 PR #34를 알려 준다
-6. **단계 2가 끝나면** `dev` → `main` PR을 올릴지 정한다("정할 것"의 직접 3번).
-7. **단계 3을 시작하기 전에** 로그인 사용자 헤더 계약을 user-service 담당자와 정한다.
+5. **단계 2가 끝나면** `dev` → `main` PR을 올릴지 정한다("정할 것"의 직접 3번).
+6. **단계 3을 시작하기 전에** 로그인 사용자 헤더 계약을 user-service 담당자와 정하고, 다른 서비스를 부르는 포트의 위치와 모양을 정한다("정할 것"의 직접 1번).
 
 ## 정할 것
 
@@ -36,7 +35,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 | 번호 | 항목 | 언제까지 | 정하지 않으면 |
 | --- | --- | --- | --- |
-| 1 | 저장소의 모양. domain에 인터페이스를 두고 infrastructure에서 Spring Data JPA 저장소를 감싸 구현할지, Spring Data 인터페이스를 그대로 쓸지. 제안은 앞쪽이다(`package-info.java`의 계층 규칙). 단계 2에서 잡은 모양을 뒤의 기능이 따른다 | 단계 2의 저장소를 쓰기 전 | 제안대로 간다 |
+| 1 | 다른 서비스를 부르는 포트의 위치와 모양. 포트를 거친다는 것은 정했다(2026-12-26). 제안은 그 포트를 쓰는 계층(대개 application)에 두고, 메서드는 우리 타입(식별자, record)만 주고받는 것이다. `Mono`나 HTTP 응답 타입은 어댑터 밖으로 내보내지 않는다 | 단계 3의 첫 외부 호출(창작자 확인)을 쓰기 전 | 제안대로 간다 |
 | 2 | 이슈 #14(기본 API 상위)를 닫을지. 하위 이슈 #15, #21은 닫혔고 완료 조건의 `/swagger-ui.html` 확인이 남았다 | 정해지는 대로 | 열어 둔다 |
 | 3 | 이번 목표(단계 2)가 끝나면 `dev` → `main` PR을 올릴지. 올리는 주기와 사람은 팀에서 정하지 않기로 했다(#29) | 단계 2가 끝날 때 | 올리지 않고 둔다 |
 | 4 | `music_playback_grant` 파티션을 넣을지 다시 본다 | 재생 기능 전 | 넣지 않은 채로 간다 |
@@ -49,7 +48,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | 금액 타입을 각 서비스 코드에 언제 반영할지. 결정은 `BigDecimal`, `numeric(19,2)`다(2026-12-25). `dev`의 정산 엔터티는 금액 필드 8개가 `long`이다 | 주문·정산과 값을 주고받기 전 | 정산·주문 담당자 |
 | 로그인 사용자 헤더 이름과 게이트웨이의 세션 확인 | 단계 3 시작 전 | user-service 담당자 |
 | 공통 오류 응답(`common`)과 Flyway 규칙을 다른 서비스에도 쓸지. 정산은 #31에서 #20의 방식(Flyway, `validate`, Testcontainers, enum은 `varchar(255)`와 CHECK)을 따르기로 했다. 오류 응답은 아직 content-service만 쓴다 | 다른 서비스가 첫 API나 테이블을 만들기 전 | 팀 |
-| 목록 응답의 모양(쪽 번호, 전체 개수) | 쪽을 나누는 첫 목록 API 전 | 팀 |
+| 목록 응답의 모양(쪽 번호, 전체 개수). 저장소 인터페이스가 domain에 있으므로 `Page`, `Pageable` 같은 Spring Data 타입을 거기에 쓸지도 함께 정한다 | 쪽을 나누는 첫 목록 API 전 | 팀 |
 | domain 엔터티의 JPA 애노테이션 범위(PR #8, #13의 리뷰 항목) | 정해지는 대로 | 팀 |
 
 ## 지금 상태
@@ -59,7 +58,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | `dev` | 기본 브랜치. `9ced651`(2026-12-25 22시). 음악 엔터티 12개, OpenAPI 설정, 공통 오류 응답(`common`), 이 문서가 있다. 정산 엔터티와 주문·결제 골격도 들어와 있다. 음악 테이블은 아직 없다. 이 커밋의 CI 빌드는 통과했다 |
 | `main` | `6d6c779`. `dev` → `main` PR로만 바뀐다. 강사 리뷰는 그 PR에서만 받는다 |
 | 이슈 #20 | 테이블 생성 방식(단계 1). 결정과 이유를 본문에 적었다. 구현은 PR #34에 있고 병합되면 닫힌다 |
-| PR #34 | 단계 1. 브랜치 `contents/feature/20-music-flyway`. 기준 마이그레이션, 장르 15개, Flyway와 `validate` 설정, 이름 검사, 매핑 테스트, README. `83609f2`까지 CI 빌드가 통과했다. 병합 전 |
+| PR #34 | 단계 1. 브랜치 `contents/feature/20-music-flyway`. 기준 마이그레이션, 장르 15개, Flyway와 `validate` 설정, 이름 검사, 매핑 테스트, README. `e000776`까지 CI 빌드가 통과했다. 병합 전 |
 | PR #33 | 이 문서의 갱신. 병합 전 |
 | 이슈 #24 | 장르 조회(단계 2). 상위는 #23이다. 응답 모양과 게이트웨이 라우트를 정했다 |
 | 이슈 #3 | 음악 엔터티 상위 이슈. 하위에 #20이 남아 있다 |
@@ -84,8 +83,8 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | --- | --- | --- | --- |
 | 0 | 올려 둔 것 마무리 | #21, #25(둘 다 닫힘) | 없음 |
 | 1 | 테이블 만들기 | #20 | 없음. PR #34로 올렸고 병합이 남았다 |
-| 2 | 장르 조회 `GET /music/genres` | #24 (상위 #23) | 단계 1의 병합, 저장소의 모양 결정 |
-| 3 | 아티스트 등록·조회 | 시작할 때 만든다 | 로그인 사용자 헤더 계약 |
+| 2 | 장르 조회 `GET /music/genres` | #24 (상위 #23) | 단계 1의 병합 |
+| 3 | 아티스트 등록·조회 | 시작할 때 만든다 | 로그인 사용자 헤더 계약, 외부 호출 포트의 위치와 모양 |
 | 4 | 트랙 등록·가격 | 시작할 때 만든다 | 단계 3 |
 | 5 이후 | 장르 관리(관리자), 릴리스·발매, 음원 업로드, 재생, 구매 연동 | 시작할 때 만든다 | 외부 저장소, 주문 서비스 계약 |
 
@@ -113,8 +112,7 @@ PR #34로 올렸다(2026-12-26). 브랜치는 `contents/feature/20-music-flyway`
 - [x] `V20261225_2__music_genre_seed.sql`: 장르 15개(`9331d95`)
 - [x] 매핑 테스트 `MusicSchemaMigrationTest`(`9e0d143`): Testcontainers PostgreSQL 17에 Flyway를 적용하고 `validate`로 뜨는지, 폴더의 SQL 파일이 모두 적용됐는지, CHECK 허용값과 Java enum 값이 같은지, 장르 15개가 들어 있는지 본다. 루트 7개의 저장·조회는 넣지 않았다. 엔터티에 팩토리가 없어 테스트에서 객체를 만들 수 없기 때문이다. 기능마다 저장소를 만들 때 넣는다
 - [x] README에 "DB 테이블" 절을 더하고 "첫 엔터티를 만들기 전에 정할 것"을 고쳤다. 로컬 DB를 다시 만드는 방법도 적었다(`83609f2`)
-- [x] CI 빌드 통과(`83609f2`, 2026-12-26). 매핑 테스트가 처음 실행된 곳이다
-- [ ] `e000776`(이름 검사)을 푸시하고 CI를 본다
+- [x] CI 빌드 통과(`83609f2`, `e000776`. 2026-12-26). 매핑 테스트가 처음 실행된 곳이다
 - [ ] Docker를 켠 로컬 `./gradlew build`. 서버를 다시 띄워 `flyway_schema_history` 두 줄과 장르 15줄을 본다
 - [ ] `dev`에 병합한다
 - [ ] 다른 서비스 담당자에게 규칙(파일 이름, `validate`를 켜는 곳, 이름 검사, 테스트용 DB, 빌드에 Docker가 필요한 것)을 알린다
@@ -160,7 +158,7 @@ enum 컬럼의 CHECK에 대해 적어 둔다. 엔터티의 enum(Java)과 DB의 C
 
 - SQL 두 파일은 PostgreSQL 16에 적용했고, 프로젝트와 같은 Hibernate 7.4.15 jar로 돌린 `validate`가 통과했다.
 - 기준 파일까지는 로컬에서 서버를 띄워 Flyway가 적용하는 것을 확인했다(2026-12-26).
-- Flyway와 Testcontainers가 실제로 도는 것은 CI 빌드(`83609f2`)로 확인했다. 로컬에서는 Docker를 켜고 `./gradlew build`로 본다.
+- Flyway와 Testcontainers가 실제로 도는 것은 CI 빌드(`83609f2`, `e000776`)로 확인했다. 로컬에서는 Docker를 켜고 `./gradlew build`로 본다.
 - 장르 파일과 이름 검사 설정은 아직 서버로 띄워 보지 않았다.
 
 ### 단계 2. 장르 조회 `GET /music/genres`
@@ -172,14 +170,26 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 위에서부터 한다.
 
 - [x] 응답 모양을 정했다(2026-12-25). 감싸지 않은 JSON 배열이고 필드는 `code`, `name`, `sortOrder`다. 엔터티의 `displayName`을 `name`으로 내보낸다
-- [ ] 저장소의 모양을 정한다("정할 것"의 직접 1번)
-- [ ] domain: 저장소 인터페이스. 활성 장르를 순서대로 읽는 조회 하나면 된다. 구현은 infrastructure에 둔다(`package-info.java`의 계층 규칙)
-- [ ] infrastructure: Spring Data JPA 저장소와, 정한 모양에 따라 그것을 감싸는 구현
+- [x] 저장소의 모양을 정했다(2026-12-26). 어댑터 형태다. 틀은 아래에 있다
+- [ ] domain: 저장소 인터페이스. 활성 장르를 순서대로 읽는 조회 하나면 된다
+- [ ] infrastructure: Spring Data JPA 저장소와, 그것을 감싸 domain 인터페이스를 구현하는 어댑터
 - [ ] application: 장르 조회 서비스. 읽기 전용 트랜잭션
 - [ ] presentation: 컨트롤러, 응답 DTO, OpenAPI 애너테이션(`HealthController`의 모양을 따른다)
 - [ ] 테스트: 저장소(Testcontainers. 장르 15개가 들어 있는 DB에서 활성 장르만 순서대로 나오는지), 서비스, 컨트롤러. PostgreSQL 컨테이너 설정은 `MusicSchemaMigrationTest`와 같이 쓰도록 한곳으로 뺀다
 - [ ] 게이트웨이 라우트 `content-music-route`: `/music/**`, `/admin/music/**`. `/internal/music/**`은 넣지 않는다. 기존 `content-route`에 덧붙이지 않고 새로 만든다(2026-12-25 결정)
 - [ ] 서버를 띄워 8082와 8080에서 응답을 보고, `/swagger-ui.html`에 보이는지 확인한다
+
+저장소의 틀(2026-12-26 결정). 뒤의 기능이 같은 모양을 따른다. 이름은 초안이다.
+
+| 위치 | 타입 | 역할 |
+| --- | --- | --- |
+| domain | `MusicGenreRepository`(인터페이스) | application이 쓰는 조회·저장 메서드. application은 이것만 안다 |
+| infrastructure | `MusicGenreJpaRepository`(Spring Data JPA 인터페이스) | 쿼리 |
+| infrastructure | `MusicGenreRepositoryAdapter` | domain 인터페이스를 구현하고 JPA 저장소에 넘긴다 |
+
+- 이유: 의존 방향(presentation → application → domain)을 지키고, domain과 application이 infrastructure의 기술(Spring Data JPA)에 묶이지 않게 한다. infrastructure의 `package-info.java`도 "application·domain이 정의한 인터페이스를 구현한다"고 적고 있다. 테스트에서는 인터페이스의 대역을 쓸 수 있다.
+- 치르는 값: 기능마다 타입이 하나씩 더 생긴다.
+- 엔터티가 이미 JPA 매핑을 갖고 있으므로 어댑터는 엔터티를 그대로 주고받는다. 영속용 모델을 따로 두지 않는다.
 
 ### 단계 3 이후
 
@@ -191,6 +201,8 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 | 릴리스·발매 (F-M02, F-M07) | `POST /music/releases`, `PUT /music/releases/{releaseId}/tracklist`, `POST /music/releases/{releaseId}/publish` | Release의 행위와 게시 상태 전이, 발매 조건 | 트랙, 음원 버전 |
 | 음원 업로드 (F-M03, F-M05) | `POST /music/tracks/{trackId}/audio-versions` | AudioVersion의 처리 상태 전이, 미리듣기 구간 | 외부 저장소, 변환 워커 |
 | 재생 (F-M09, F-M11) | `POST /music/tracks/{trackId}/playback` | 재생 자격, 재생 허가 | 주문 서비스의 이용권 이벤트 |
+
+다른 서비스를 부르는 곳도 포트를 거친다(2026-12-26 결정). 쓰는 쪽은 포트(인터페이스)만 알고, WebClient를 쓰는 구현은 infrastructure의 어댑터에 둔다. 저장소와 같은 이유다. 처음 쓰는 곳은 아티스트 등록의 창작자 확인(user-service)이다. 포트를 어느 계층에 두고 메서드를 어떤 모양으로 할지는 "정할 것"의 직접 1번에 있다. content-service의 `build.gradle`에는 아직 WebClient용 의존성이 없고, 저장소에 서비스 사이를 부르는 코드도 없다. 처음 쓸 때 좌표를 확인해 넣는다.
 
 API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식의 목록은 아래 "애그리거트별 불변식 목록"에 있다.
 
@@ -225,6 +237,8 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 12-26 | 엔터티의 enum(Java)과 DB의 CHECK는 다른 것이다. Java enum은 애플리케이션 코드의 타입이고, CHECK는 애플리케이션 밖에서 들어오는 쓰기를 DB가 막으려고 따로 둔다 | 이 문서 단계 1, PR #34 본문, 설계 문서 원칙 11 |
 | 12-26 | 매핑 테스트는 실제 PostgreSQL(Testcontainers)로 돌린다. 그래서 `./gradlew build`에 Docker가 필요하다 | 커밋 `9e0d143` |
 | 12-26 | Flyway 이름 검사(`validate-migration-naming`)를 켠다. content-service에만 | 커밋 `e000776` |
+| 12-26 | 저장소는 어댑터 형태로 만든다. domain에 인터페이스를 두고 infrastructure의 어댑터가 Spring Data JPA 저장소를 감싸 구현한다 | 이 문서 단계 2, 이슈 #23 |
+| 12-26 | 다른 서비스 호출도 포트(인터페이스)를 거친다. WebClient를 쓰는 구현은 infrastructure에 두고, 쓰는 쪽은 인터페이스만 안다 | 이 문서 단계 3 이후, 이슈 #23 |
 
 ## 지나온 일
 
