@@ -1,0 +1,329 @@
+# 음악 도메인 계획
+
+content-service 음악 도메인을 기능 단위로 만들어 가는 계획이다. 2026-12-25 기준이며 단계가 끝날 때마다 고친다.
+
+## 이번 목표
+
+단계 2까지다. 음악 테이블이 만들어지고, 첫 API인 장르 조회가 DB에서 읽어 응답한다.
+
+끝났다고 보는 기준:
+
+1. 빈 DB에서 content-service를 띄우면 Flyway가 음악 테이블 13개를 만들고 `validate`가 통과한다.
+2. `GET /music/genres`가 활성 장르 목록을 돌려준다. 게이트웨이(8080)로도 불린다.
+3. 오류가 공통 형식(Problem Details)으로 나간다.
+4. `./gradlew build`와 CI가 통과한다. 매핑 테스트가 Flyway 적용, `validate`, CHECK 목록과 Java enum의 일치를 본다.
+
+## 진행 방식
+
+기능 하나마다 팩토리·불변식, 저장소, 서비스, 컨트롤러, 테스트를 끝낸다(2026-12-25 결정). 처음에는 domain 계층을 모두 끝낸 뒤 API로 가려 했다. 바꾼 이유는 둘이다.
+
+- 엔터티에 공개 생성자, 팩토리, 세터가 없어서 쓰기 API는 그 애그리거트의 팩토리가 있어야 만들 수 있다.
+- 애그리거트 7개의 규칙을 한꺼번에 쓰면 실제 요청과 저장으로 확인하지 못한 채 쌓이고, 다른 서비스는 그동안 API 계약을 기다린다.
+
+역할은 그대로다. 팩토리, 행위 메서드, 불변식 검증은 직접 작성한다. 테이블 SQL, 저장소, 서비스, 컨트롤러, 테스트의 초안은 맡기고 직접 검토한다.
+
+## 지금 상태
+
+| 항목 | 상태 |
+| --- | --- |
+| `main` | `6d6c779`. 음악 엔터티 12개와 OpenAPI 설정이 있다. 테이블은 아직 없다 |
+| PR #22 (이슈 #21) | 공통 오류 응답. 브랜치 `common/feature/21-error-response`. CI 통과, 리뷰 대기 |
+| 이슈 #20 | 테이블 생성 방식. 결정과 이유를 본문에 적었다. 구현은 시작 전 |
+| 이슈 #6 | Genre·Artist·Track 불변식. 닫았다. 불변식 목록은 #23 본문으로 옮겼고 기능별 이슈에서 다룬다 |
+| 이슈 #3 | 음악 엔터티 상위 이슈. 하위에 #20이 남아 있다 |
+| 이슈 #14 | 기본 API 상위 이슈. 하위에 #21이 남아 있다 |
+| 이슈 #23 | 음악 API 상위 이슈. 기능마다 하위 이슈를 둔다. 첫 하위 이슈는 #24(장르 조회)다 |
+| PR #26 (이슈 #25) | 이 문서를 `main`에 올린다. 브랜치 `contents/docs/25-music-plan`. 리뷰 대기 |
+| 설계 문서 | docs v1.17. 2026-12-25에 음악 enum 컬럼을 `varchar(255)`와 CHECK로 바꾸고, 모든 서비스의 금액 컬럼을 `numeric(19,2)`로 맞췄다. 개인 노션에 반영했다 |
+
+## 단계
+
+| 단계 | 할 일 | 이슈 | 먼저 필요한 것 |
+| --- | --- | --- | --- |
+| 0 | 올려 둔 것 마무리 | #21, #25 | 없음 |
+| 1 | 테이블 만들기 | #20 | 장르 초기 목록 확정 |
+| 2 | 장르 조회 `GET /music/genres` | #24 (상위 #23) | 단계 1, PR #22 병합 |
+| 3 | 아티스트 등록·조회 | 시작할 때 만든다 | 로그인 사용자 헤더 계약 |
+| 4 | 트랙 등록·가격 | 시작할 때 만든다 | 단계 3 |
+| 5 이후 | 장르 관리(관리자), 릴리스·발매, 음원 업로드, 재생, 구매 연동 | 시작할 때 만든다 | 외부 저장소, 주문 서비스 계약 |
+
+이번 목표는 단계 2까지다. 단계 3 이후는 순서만 적어 둔다.
+
+### 단계 0. 올려 둔 것 마무리
+
+- [x] 공통 오류 응답 브랜치를 푸시하고 PR #22를 열었다. `./gradlew build`와 CI가 통과했다
+- [x] 병합된 원격 브랜치 3개를 지웠다
+- [ ] PR #22 리뷰와 병합
+- [ ] 금액 타입(`BigDecimal`, `numeric(19,2)`)을 팀에 알린다. 정산 PR #19는 금액 필드 8개가 `long`이다
+- [ ] 이 문서를 `main`에 올린다(PR #26, 이슈 #25). 리뷰와 병합이 남았다
+- [x] 이슈 정리: #6을 닫았고, 음악 API 상위 이슈 #23과 장르 조회 이슈 #24를 만들었다
+- [ ] 불변식 브랜치(`contents/feature/6-music-invariants`)를 지운다. 로컬 브랜치는 지웠다(2026-12-25). 원격 브랜치는 `main`에 들어 있는 커밋 `87a94c5`를 가리키고 있어 지워도 잃는 커밋이 없다. 이 문서의 이전 커밋은 문서 브랜치로 옮겼다
+
+### 단계 1. 테이블 만들기 (#20)
+
+브랜치는 `main`에서 만든다. 결정과 이유는 이슈 #20 본문에 있다.
+
+먼저 하는 이유: `validate`를 켜면 서버가 뜰 때 엔터티 12개의 테이블이 모두 있어야 한다. 테이블을 기능마다 나눠 만들 수 없으므로 첫 마이그레이션에 음악 테이블 13개를 한 번에 넣는다. 저장하거나 조회하는 모든 기능이 이 단계를 기다린다.
+
+- [ ] 의존성: `spring-boot-starter-flyway`, `flyway-database-postgresql`. 테스트에 `spring-boot-testcontainers`, `testcontainers-junit-jupiter`, `testcontainers-postgresql`. 좌표와 버전은 넣을 때 다시 확인한다
+- [ ] `config-repo/content-service.yml`에 `spring.jpa.hibernate.ddl-auto: validate`
+- [ ] `V20261225_1__music_baseline.sql`: 음악 테이블 13개. 출발점은 docs v1.17의 DDL 초안이다. 초안과 엔터티가 다른 곳을 맞춘다(아래 "메모"의 테이블 생성 방식)
+- [ ] `V20261225_2__music_genre_seed.sql`: 장르 초기 목록
+- [ ] 매핑 테스트: Testcontainers PostgreSQL에 Flyway를 적용하고 `validate` 통과, 루트 7개의 저장·조회, CHECK 허용값과 Java enum 값의 일치를 본다
+- [ ] README의 "첫 엔터티를 만들기 전에 정할 것"을 결정 내용으로 고치고, 로컬 DB를 다시 만드는 방법을 적는다
+- [ ] 다른 서비스 담당자에게 규칙(파일 이름, `validate`를 켜는 곳, 테스트용 DB)을 알린다
+
+제안대로 간다. 다르게 하려면 SQL을 쓰기 전에 정한다.
+
+- `music_playback_grant`의 월 단위 파티션은 넣지 않는다. 재생 기능을 만들기 전에 다시 정한다.
+- `outOfOrder`는 켜지 않는다. 파일 번호의 순서가 뒤바뀌면 로컬 DB를 다시 만든다.
+- `music_track.current_price_version_id` FK는 DDL 초안대로 `DEFERRABLE INITIALLY IMMEDIATE`로 둔다. 기본이 즉시 검사라서 "저장한 뒤에 가리킨다"는 순서 규칙을 그대로 지킨다.
+- 범위는 음악 테이블 13개다. 웹소설 테이블은 담당자가 자기 파일로 추가한다.
+
+장르 초기 목록은 마이그레이션으로 넣는다(2026-12-25 결정). 마이그레이션으로 넣는 것은 처음 한 번뿐이다. 그 뒤의 추가, 이름 변경, 순서 변경, 활성 전환은 관리자 API(F-M19의 `POST /admin/music/genres`, `PATCH /admin/music/genres/{code}`)로 해야 하므로, 이 API를 단계 5 이후에 만든다. 그때까지 목록을 바꿀 일이 생기면 새 마이그레이션 파일을 추가한다.
+
+장르 초기 목록(초안, 확정 전):
+
+| 코드 | 이름 | 순서 |
+| --- | --- | --- |
+| `indie_rock` | 인디 록 | 10 |
+| `indie_pop` | 인디 팝 | 20 |
+| `folk` | 포크 | 30 |
+| `rock` | 록 | 40 |
+| `pop` | 팝 | 50 |
+| `ballad` | 발라드 | 60 |
+| `rnb_soul` | R&B·소울 | 70 |
+| `hiphop` | 힙합 | 80 |
+| `electronic` | 일렉트로닉 | 90 |
+| `ambient` | 앰비언트 | 100 |
+| `jazz` | 재즈 | 110 |
+| `classical` | 클래식 | 120 |
+| `gugak` | 국악 | 130 |
+| `ost` | OST | 140 |
+| `etc` | 기타 | 990 |
+
+검증:
+
+- SQL은 PostgreSQL에 적용해 보고, 프로젝트의 실제 jar로 Hibernate `validate`를 돌려 엔터티와 맞는지 본다.
+- Flyway와 Testcontainers가 실제로 도는지는 `./gradlew build`로 확인한다. Docker가 떠 있어야 한다.
+- 빈 DB에서 서버를 띄워 테이블 13개와 `flyway_schema_history`를 확인한다.
+
+### 단계 2. 장르 조회 `GET /music/genres`
+
+이슈는 #24(상위 #23)다. 단계 1이 병합된 `main`에서 브랜치를 만든다. 조회만 있어서 팩토리가 필요 없다. 뒤의 기능이 따를 저장소, 서비스, 컨트롤러, 테스트의 틀을 여기서 잡는다.
+
+API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순서대로 돌려준다(F-M19).
+
+- [ ] 응답 필드 이름을 정한다. 초안은 코드, 이름, 순서다
+- [ ] domain: 저장소 인터페이스. 구현은 infrastructure에 둔다(`package-info.java`의 계층 규칙)
+- [ ] infrastructure: Spring Data JPA 저장소
+- [ ] application: 장르 조회 서비스. 읽기 전용 트랜잭션
+- [ ] presentation: 컨트롤러, 응답 DTO, OpenAPI 애너테이션(`HealthController`의 모양을 따른다)
+- [ ] 테스트: 저장소(Testcontainers), 서비스, 컨트롤러
+- [ ] 게이트웨이 라우트 `content-music-route`: `/music/**`, `/admin/music/**`. `/internal/music/**`은 넣지 않는다
+- [ ] 서버를 띄워 8082와 8080에서 응답을 보고, `/swagger-ui.html`에 보이는지 확인한다
+
+### 단계 3 이후
+
+| 기능 | API 초안 | 직접 쓸 것 | 먼저 필요한 것 |
+| --- | --- | --- | --- |
+| 아티스트 등록·조회 (F-M01, F-M08) | `POST /music/artists`, `PATCH /music/artists/{artistId}`, `GET /music/artists/{artistId}` | Artist의 `create`, `rename`, `updateProfile`, `changeGenres`와 음악 오류 코드 | 로그인 사용자 헤더 계약 |
+| 트랙 등록·가격 (F-M04, F-M06) | `POST /music/tracks`, `PATCH /music/tracks/{trackId}`, `POST /music/tracks/{trackId}/prices` | Track의 생성 규칙, `updateInfo`, `replaceCredits`, `addPrice` | 아티스트 |
+| 장르 관리 (F-M19, 관리자) | `POST /admin/music/genres`, `PATCH /admin/music/genres/{code}` | 장르의 `register`, `rename`, `reorder`, `deactivate`, `activate` | 관리자 권한 확인 |
+| 릴리스·발매 (F-M02, F-M07) | `POST /music/releases`, `PUT /music/releases/{releaseId}/tracklist`, `POST /music/releases/{releaseId}/publish` | Release의 행위와 게시 상태 전이, 발매 조건 | 트랙, 음원 버전 |
+| 음원 업로드 (F-M03, F-M05) | `POST /music/tracks/{trackId}/audio-versions` | AudioVersion의 처리 상태 전이, 미리듣기 구간 | 외부 저장소, 변환 워커 |
+| 재생 (F-M09, F-M11) | `POST /music/tracks/{trackId}/playback` | 재생 자격, 재생 허가 | 주문 서비스의 이용권 이벤트 |
+
+API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식의 목록은 아래 "애그리거트별 불변식 목록"에 있다.
+
+## 정한 것
+
+| 날짜 | 결정 | 기록 |
+| --- | --- | --- |
+| 12-22 | 음악 테이블 이름은 단수형 | 설계 문서 원칙 7 |
+| 12-23 | 장르는 기준 정보 테이블. 아티스트 장르는 최대 3개 | BR-M22 |
+| 12-24 | 식별자는 객체를 만들 때 넣는다(`UuidV7`, `AssignedIdEntity`) | PR #13, 커밋 `95e57a7` |
+| 12-24 | 금액은 `BigDecimal`, 컬럼은 `numeric(19,2)`. 자릿수는 12-25에 확정했다 | PR #13, 커밋 `3f1bd0a` |
+| 12-25 | 기능 단위로 진행한다 | 이 문서 "진행 방식" |
+| 12-25 | 테이블은 Flyway로 만들고 JPA는 `validate`. 파일 이름은 `V<YYYYMMDD>_<순번>__<도메인>_<설명>.sql`. 테스트용 DB는 Testcontainers | 이슈 #20 |
+| 12-25 | enum 컬럼은 `varchar(255)`와 CHECK. 값의 기준은 Java enum | 이슈 #20, 설계 문서 원칙 10 |
+| 12-25 | 장르 초기 목록은 마이그레이션으로 넣고, 이후의 변경은 관리자 API로 한다 | 이 문서 단계 1, 이슈 #20 |
+| 12-25 | 오류 응답은 RFC 9457 Problem Details에 `code`와 `errors`를 붙이고 `common` 모듈이 낸다 | 이슈 #21, PR #22 |
+| 12-25 | 성공 응답은 감싸지 않는다. DTO를 그대로 돌려준다 | 이슈 #21, 커밋 `2c58a73` |
+| 12-25 | 규칙 위반은 domain이 `common`의 `BusinessException`을 직접 던져 알린다 | 이슈 #21, 커밋 `2c58a73` |
+| 12-25 | 로그인한 사용자는 Redis 세션으로 확인한다 | POL-25 |
+| 12-25 | 금액 타입은 모든 서비스가 `BigDecimal`, 컬럼은 `numeric(19,2)`로 맞춘다(PO 결정). 팀에는 알릴 예정이다 | 이 문서의 커밋, 설계 문서 전체 ERD 구성 원칙 10 |
+| 12-25 | 이슈는 기능별로 만든다. #6은 닫았다 | 이슈 #23, #6의 닫는 댓글 |
+| 12-25 | 이 문서는 `main`에 둔다 | 이슈 #25, PR #26 |
+
+## 정할 것
+
+| 항목 | 언제까지 | 누구와 |
+| --- | --- | --- |
+| 장르 초기 목록 확정 | 단계 1의 SQL을 쓰기 전 | 직접 |
+| 장르 조회 응답의 필드 이름 | 단계 2 시작 전 | 직접 |
+| 리뷰 없이 병합하는 규칙. CONTRIBUTING은 승인 뒤 병합인데 PR #8, #13, #16을 승인 없이 병합했다 | 다음 병합 전 | 팀 |
+| 로그인 사용자 헤더 이름과 게이트웨이의 세션 확인 | 단계 3 시작 전 | user-service 담당자 |
+| 오류 형식과 Flyway 규칙을 다른 서비스에도 쓸지 | PR #22 병합 뒤 | 팀 |
+| 목록 응답의 모양(쪽 번호, 전체 개수) | 쪽을 나누는 첫 목록 API 전 | 팀 |
+| domain 엔터티의 JPA 애노테이션 범위(PR #8, #13의 리뷰 항목) | 정해지는 대로 | 팀 |
+| `music_playback_grant` 파티션 | 재생 기능 전 | 직접 |
+
+## 지나온 일
+
+- PR #5를 리뷰어 승인 없이 병합했다가 PR #7로 되돌렸고, 같은 변경을 PR #8로 다시 올렸다.
+- PR #8은 2026-12-24에, PR #13과 #16은 2026-12-25에 리뷰어 승인 없이 병합했다(PO 결정). 병합 커밋은 `3b84181`, `f8edb17`, `6d6c779`다.
+- 이 문서는 2026-12-25까지 `contents/feature/6-music-invariants` 브랜치에만 있었다. domain을 먼저 끝내는 계획이었고, 같은 날 기능 단위 계획으로 다시 썼다.
+
+## 작업 규칙
+
+- **리뷰어**: `main`으로 가는 PR에는 반드시 리뷰어를 지정하고, 승인 뒤에 병합한다(2026-12-23). 리뷰어는 upswp다. PR #8, #13, #16은 승인 없이 병합했다. 규칙을 그대로 둘지는 "정할 것"에 있다.
+- **단위**: 이슈 하나를 브랜치 하나, PR 하나로 처리한다. 음악 엔터티의 하위 이슈는 #3 아래에, 기본 API의 하위 이슈는 #14 아래에, 음악 기능의 하위 이슈는 #23 아래에 둔다.
+- **역할**: 팩토리, 행위 메서드, 불변식 검증은 직접 작성한다. ERD를 엔터티·enum·값 객체 필드로 옮기는 구조 매핑은 맡겨도 된다.
+- **리뷰를 기다리는 동안**: 다음 작업 브랜치를 `main`이 아니라 앞 작업 브랜치에서 만든다. PR은 앞 PR이 병합된 뒤에 올리고, 올리기 전에 `git merge origin/main`으로 맞춘다. 푸시한 브랜치는 rebase하지 않는다.
+- **검증**: `./gradlew build --offline`, 단위 테스트, 구조를 바꿨으면 DDL 대조.
+- **기록**: 결정과 이유는 이슈나 커밋 메시지에 상세히 남긴다(2026-12-25).
+
+## 팩토리와 저장에서 지킬 규칙
+
+식별자를 객체를 만들 때 넣기로 하면서(2026-12-24) 정한 규칙이다.
+
+- 팩토리와 내부 엔터티의 생성자에서 `UuidV7.generate()`로 채운다. 넣지 않고 저장하면 `IdentifierGenerationException`이 난다.
+- 저장소로 직접 저장하는 루트 7개는 `AssignedIdEntity`를 상속한다. Spring Data `save()`가 `isNew()`를 보고 `persist`로 간다. 상속하지 않으면 ID가 있는 새 객체를 `merge`해서 SELECT가 먼저 나가고 복사본이 관리된다.
+- 읽어 온 엔터티에 자식을 추가한 뒤에는 `save()`를 다시 부르지 않는다. 다시 부르면 새 자식마다 SELECT가 나가고 복사본이 관리된다.
+- `addPrice`는 새 가격 버전을 목록에 넣고 `currentPriceVersionId`를 같은 메서드에서 바꾼다. 새 트랙과 첫 가격 버전을 한 트랜잭션에서 만들 때는 저장한 뒤에 가리킨다. ERD의 `current_price_version_id` FK가 즉시 검사라서, 가리킨 채로 저장하면 FK 위반이 난다.
+- 복합 키 엔터티(`MusicPlaybackEligibility`, `MusicReleaseTrack`)와 `MusicGenre`는 UUID를 만들지 않는다.
+
+## 애그리거트별 불변식 목록
+
+기능을 만들 때 해당 애그리거트의 목록을 가져다 쓴다. 팩토리, 행위 메서드, 불변식은 직접 작성하고, 불변식마다 위반 입력을 거부하는 단위 테스트를 둔다.
+
+의존 방향은 이렇다. Track은 음원 버전을 가리키고, 발매 검사는 음원 버전을 읽고, 재생 허가는 트랙과 음원 버전을 읽는다.
+
+### Genre·Artist·Track
+
+길이 같은 자세한 조건은 음악 API 상위 이슈의 본문에 있다(이슈 #6에서 옮겼다).
+
+- [x] ID를 어디서 만들지 정한다(만들 때 넣는다)
+- [ ] 장르: `register`, `rename`, `reorder`, `deactivate`, `activate`
+- [ ] Artist: `create`, `rename`, `updateProfile`, `changeGenres`
+- [ ] Track: 생성 규칙, `updateInfo`, `replaceCredits`, `addPrice`, `hide`, `unhide`, `takeDown`, `restore`, 상태 불변식
+- [ ] 컬렉션을 읽기 전용으로 내준다
+
+만들 때 살필 점:
+
+- `replaceCredits`: Hibernate는 flush할 때 INSERT를 DELETE보다 먼저 내보낸다. 크레딧을 지우고 같은 `(role, displayName)`으로 다시 넣으면 유니크 제약에 걸린다. 남길 것은 남기고 바뀐 것만 넣고 빼는 방식이 안전하다.
+- `@Getter`가 `credits`, `priceVersions`, `genres`를 수정 가능한 채로 내준다.
+- 팩토리와 내부 엔터티의 생성자는 `id`부터 채운다.
+
+### AudioVersion
+
+설계 원고 5.4, 상태 전이는 `음악_기능_및_흐름_정의` 6.1.
+
+- [x] 구조: `music_audio_version`(30), `music_audio_rendition`(12), `music_rights_declaration`(13)
+- [x] enum 5개: `MusicAudioVersionStatus`, `MusicAudioRejectionReason`, `MusicRenditionKind`, `MusicTrustSociety`, `MusicDuplicateReviewStatus`
+- [x] 값 객체 5개의 필드: `PreviewWindow`, `AudioSpec`, `LoudnessProfile`, `StoredObject`, `Fingerprint`
+- [ ] 값 객체 5개의 검증하는 생성자와 단위 테스트
+- [ ] 처리 상태 전이: `requestUpload`, `markUploaded`, `startValidation`, `reject`, `startTranscoding`, `complete`, `fail`
+- [ ] READY 뒤에는 원본·측정값·재생본을 바꾸지 않는다. 재생본은 TRANSCODING에서만 추가한다
+- [ ] 미리듣기 구간: 트랙 안, 15~60초, 길이의 절반 이하
+- [ ] 권리 확인과 중복 검토: `declareRights`, `flagDuplicate`, `flagSelfDuplicate`, `resolveDuplicate`, `isReleasable`
+
+만들 때 살필 점:
+
+- `AudioSpec`은 컬럼이 nullable이라 필드를 `Integer`, `Short`로 두었다. 값 객체의 컬럼이 모두 NULL이면 Hibernate는 값 객체 자체를 null로 읽는다(`source`, `spec`, `loudness`, `fingerprint`).
+- `Fingerprint`는 `@Getter`가 `int[]`를 그대로 내준다.
+- 재생본은 `cascade ALL`이고 `orphanRemoval`은 없다. `MusicAudioRendition`에는 `@Immutable`을 붙이지 않았다. 권리 확인만 `@Immutable`이다.
+
+### Release
+
+설계 원고 5.2, 상태 전이는 6.2.
+
+- [x] 구조: `music_release`(16), `music_release_track`(4). `music_release_track`은 복합 PK `(release, disc, track_no)`다
+- [x] enum `MusicReleaseType`, 값 객체 `TrackNumber`의 필드. 커버는 `StoredObject`를 다시 쓴다
+- [ ] `TrackNumber`의 검증하는 생성자와 단위 테스트
+- [ ] 트랙리스트: 번호는 디스크별 1부터 연속, 같은 트랙 중복 금지, 유형별 곡 수(MP-07), DRAFT·SCHEDULED에서만 편집
+- [ ] 행위: `editTracklist`, `changeCover`, `schedule`, `cancelSchedule`, `publish`, `takeDown`, `restore`. SCHEDULED면 발매 일시가 있어야 한다
+
+만들 때 살필 점:
+
+- 수록곡의 키는 `MusicReleaseTrackId`(`releaseId` + `TrackNumber`)이고 `@MapsId`로 릴리스에 묶었다.
+- 번호가 PK라서 순서를 바꾸면 행을 지우고 새로 넣게 된다. Hibernate가 INSERT를 먼저 내보내므로 같은 트랙을 다른 번호로 옮기면 유니크 `(release_id, track_id)`에 걸린다. `replaceCredits`와 같은 문제다.
+
+### 재생 자격과 재생 허가
+
+설계 원고 5.5, 5.6, 상태 전이는 6.3.
+
+- [x] 구조: `music_playback_eligibility`(12), `music_playback_grant`(8). 재생 자격은 복합 PK `(user, track)`이다
+- [x] enum 3개: `MusicEligibilityStatus`, `MusicEligibilitySource`, `MusicPlaybackScope`. 값 객체 `PlaybackResource`의 필드
+- [ ] 재생 자격: `grant`, `issueFullPlayback`. 이벤트 순번이 마지막 반영값보다 작으면 무시, ACTIVE에서만 전곡 허가, 제공 개시는 한 번만 기록
+- [ ] 재생 허가: 만료는 발급보다 뒤이고 발급 + 3시간 이하
+
+만들 때 살필 점:
+
+- 재생 자격의 키는 `MusicPlaybackEligibilityId`(`userId`, `trackId`)다. 키가 처음부터 채워져 있지만 `AssignedIdEntity`를 상속해서 `save()`가 `persist`로 간다.
+- `PlaybackResource`는 설계 원고대로 `resource_path`와 `expires_at`을 묶었고 `issued_at`은 엔터티에 있다. "만료는 발급보다 뒤이고 발급 + 3시간 이하"는 값 객체 혼자서는 검사할 수 없으므로 재생 허가를 만드는 쪽에 둔다.
+
+환불에 걸린 `suspendForRefund`, `revoke`, `restore`는 넣지 않는다. 환불 규칙이 보류 상태다(BR-M10).
+
+### 애그리거트를 잇는 규칙
+
+앞 단계의 엔터티가 모두 있어야 한다.
+
+- [ ] `Track.switchAudioVersion(version)`: 같은 트랙의 READY 버전만 받는다
+- [ ] `Track.publishWith(release)`와 DRAFT·SCHEDULED에서 나가는 상태 전이
+- [ ] `ReleasePublishingPolicy`: 발매 조건(BR-M02)
+- [ ] `OwnerCheckPolicy`: 창작자 확인 재생(BR-M19)
+- [ ] `AdminReviewPolicy`: 관리자 검토 재생(BR-M21)
+
+### 도메인 이벤트 타입
+
+- [ ] 이벤트 타입만 정의한다: Track 5개, Release 1개, AudioVersion 2개, 재생 자격 2개
+
+발행은 outbox가 있어야 하므로 domain 밖의 일이다.
+
+## 규모
+
+| 묶음 | 테이블 | 컬럼 | enum | 값 객체 | 구조 |
+| --- | --- | --- | --- | --- | --- |
+| Genre·Artist·Track | 6 | 45 | 4 | 3 | `main`에 있다(PR #8) |
+| AudioVersion | 3 | 55 | 5 | 5 | `main`에 있다(PR #13) |
+| Release | 2 | 20 | 1 | 1 | `main`에 있다(PR #13) |
+| 재생 자격·허가 | 2 | 20 | 3 | 1 | `main`에 있다(PR #13) |
+
+2026-12-24에 엔터티 12개에서 PostgreSQL DDL을 뽑아 `erd/services/content-service.dbml`과 대조했다. 13개 테이블 140개 컬럼의 이름과 NULL 여부, PK와 유니크의 컬럼 구성이 `music_artist_genre`만 빼고 일치한다. 타입과 PK 컬럼 순서의 차이는 "테이블 생성 방식"에 적었다. `price_amount`는 같은 날 엔터티와 ERD를 모두 `numeric(19,2)`로 바꿨다.
+
+## 구조를 옮길 때의 기준
+
+- 값 객체는 `@Embeddable`에 검증하는 생성자를 둔다: `Isrc.java`, `MusicGenreCode.java`, `Money.java`
+- 식별자는 UUID v7이고 만들 때 `UuidV7.generate()`로 넣는다. 저장소로 직접 저장하는 루트는 `AssignedIdEntity`를 상속한다. 다른 애그리거트와 다른 서비스는 ID로만 참조한다: `MusicArtist.java`, `MusicTrack.java`
+- 금액은 `BigDecimal`이고 컬럼은 `numeric(19,2)`다. `Money`가 소수 자릿수를 2로 맞춘다: `Money.java`
+- enum은 `@Enumerated(EnumType.STRING)`으로 두고 DB에서는 `varchar(255)`와 CHECK다. PostgreSQL enum 타입은 쓰지 않는다. 값의 기준은 Java enum이다(2026-12-25): `MusicPublicationStatus.java`
+- 내부 엔터티는 `@ManyToOne(fetch = LAZY)`와 `mappedBy`로 잇는다. 지우는 것까지 전파할지는 ERD의 `[delete: cascade]`를 따른다
+- nullable은 `erd/services/content-service.dbml`로 확인한다. `erd/09-music.dbml`에 잘못 붙어 있던 `not null` 12곳은 2026-12-24에 되돌렸다. 이 파일에서 다른 서비스의 테이블은 관계 컬럼만 둔 stub이므로 nullable은 소유 서비스의 DBML에서 본다
+- DDL은 DB 없이 뽑을 수 있다. Hibernate `SchemaManagementToolCoordinator`에 PostgreSQL dialect와 `hibernate.boot.allow_jdbc_metadata_access=false`를 준다
+- 복합 키는 `@EmbeddedId`로 두고 키 클래스는 `Serializable`과 `@EqualsAndHashCode`를 갖는다: `MusicReleaseTrackId.java`, `MusicPlaybackEligibilityId.java`. Jakarta Persistence 3.2부터 `Serializable`은 필수가 아니고 `equals`·`hashCode`는 필수다
+- 같은 값 객체를 컬럼 이름만 바꿔 다시 쓸 때는 `@AttributeOverride`를 쓴다: `MusicRelease.cover`, `MusicAudioVersion.source`
+- 고치지 않는 기록에는 `@Immutable`을 붙인다: `MusicTrackPriceVersion.java`, `MusicRightsDeclaration.java`, `MusicPlaybackGrant.java`
+
+## 메모
+
+단계를 진행하면서 참고할 것을 모았다.
+
+- **테이블 생성 방식**: 정했다(2026-12-25, #20). Flyway로 SQL 파일을 적용하고 JPA는 `ddl-auto: validate`로 둔다. 파일 이름은 `V<YYYYMMDD>_<순번>__<도메인>_<설명>.sql`이고, `validate`는 `config-repo/content-service.yml`에만 켠다. 구현은 시작 전이다. 인덱스, CHECK, `music_artist_genre` PK, 재생 허가의 월 단위 파티션은 기준 SQL을 쓸 때 정한다. enum 컬럼은 `varchar(255)`와 CHECK로 둔다(2026-12-25). 값의 기준은 Java enum이고 엔터티(`@Enumerated(EnumType.STRING)` 14곳)는 그대로다. ERD의 음악 enum 컬럼 14개를 이 모양으로 바꿨고 DDL 초안에서 음악 enum의 `CREATE TYPE`이 빠졌다. 기준 SQL의 CHECK 목록이 Java enum과 같은지는 매핑 테스트에서 비교한다. DDL 초안의 FK는 `DEFERRABLE INITIALLY IMMEDIATE`다. 2026-12-24 DDL 대조에서 나온 차이도 여기서 정한다. 길이 없는 `varchar` 9개(객체 키와 경로)가 `varchar(255)`로 나오고, 복합 PK의 컬럼 순서가 ERD와 다르다(`music_release_track`은 `disc_no, track_no, release_id`, `music_playback_eligibility`는 `track_id, user_id`). 금액 자릿수 `numeric(19,2)`는 2026-12-25에 모든 서비스 공통으로 확정했다. `current_price_version_id` FK를 즉시 검사로 둘지 `DEFERRABLE`로 둘지도 여기서 정한다.
+- **DB 매핑 테스트**: 2026-12-24에 PostgreSQL 16에서 손으로 돌려, 루트 7개의 `save()`가 SELECT 없이 INSERT만 내보내는 것과 cascade INSERT, 낙관적 잠금 증가를 확인했다. 테스트 코드는 아직 없다. `orphanRemoval`과 유니크 제약은 확인하지 않았다. 저장소를 만들 때 함께 넣는다. 테스트용 DB는 Testcontainers의 PostgreSQL로 정했다(2026-12-25, #20).
+- **저장소, application, API**: 활성 장르 코드 확인(BR-M22), 활동명 중복, 소유자 일치처럼 조회가 필요한 검증이 여기에 온다. API 초안은 `음악_기능_및_흐름_정의` 3장에 있다. OpenAPI 문서(springdoc 3.3.0, `/swagger-ui.html`)는 PR #16으로 들어갔다. 공통 오류 응답은 #21에서 진행한다.
+- **이벤트 발행**: outbox, inbox.
+- **domain과 JPA 애노테이션**: `package-info.java`의 "ORM 저장 세부에 종속되지 않는다"를 어디까지로 볼지. PR #8 리뷰에 물어 두었다. 2026-12-24부터 `AssignedIdEntity`가 Spring Data의 `Persistable`을 import한다.
+- **README 모듈 표**: v1.17 전체(서비스 8개, 테이블 74개) 반영.
+- **브랜치 이름 규칙**: CONTRIBUTING(`<type>/<이슈번호>-<설명>`), 설계 원고의 2차 회의 규칙(`subart/content/music/feature/...`), 실제 브랜치(`contents/feature/...`)가 서로 다르다.
+
+## 참고
+
+- ERD: `../docs/versions/v1.17/erd/services/content-service.dbml`
+- 애그리거트, 값 객체, enum: `../docs/versions/v1.17/source/설계자료/음악_ERD_애그리거트_정의.md` 5, 6, 7장
+- 업무 규칙과 상태 전이: `../docs/versions/v1.17/source/설계자료/음악_기능_및_흐름_정의.md` 2장, 6장
+- Money 규칙: `../docs/versions/v1.16/source/설계자료/Enum_VO_명세.md` V-08, V-09
+- API 초안: `../docs/versions/v1.17/source/설계자료/음악_기능_및_흐름_정의.md` 3장
+- 공통 오류 응답: `common/src/main/java/com/subart/common`(브랜치 `common/feature/21-error-response`), 이슈 #21, PR #22
+- 테이블 생성 방식: 이슈 #20, DDL 초안 `../docs/versions/v1.17/config-docs/ERD/02_content-service/content-service.postgres.sql`
