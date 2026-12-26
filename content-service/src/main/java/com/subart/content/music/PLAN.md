@@ -6,7 +6,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 단계 3이다. 아티스트를 등록하고 고치고 조회한다. 음악의 첫 쓰기 API이고, 오류 코드와 소유자 확인의 틀을 여기서 잡았다.
 
-구현은 마쳤다(2026-12-27). PR이 병합되고 직접 확인이 끝나면 단계 3이 끝난다. 그다음 목표는 단계 4(트랙 등록·가격)다.
+구현은 마쳤고 PR #44로 올렸다(2026-12-27). 같은 날 아티스트의 불변식을 보강하고, 불변식마다 위반 입력을 거부하는 테스트를 붙였다("단계 3"의 "불변식"). PR이 병합되고 직접 확인이 끝나면 단계 3이 끝난다. 그다음 목표는 단계 4(트랙 등록·가격)다.
 
 끝났다고 보는 기준:
 
@@ -15,20 +15,22 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | `GET /music/artists/{artistId}`가 아티스트를 돌려주고, 없으면 404를 공통 오류 형식과 음악 오류 코드로 낸다 | 구현했다 |
 | `POST /music/artists`가 요청한 창작자의 아티스트를 만든다. 활동명 중복, 장르 4개 이상, 고를 수 없는 장르는 정해진 오류 코드로 거절한다 | 구현했다 |
 | `PATCH /music/artists/{artistId}`가 소유자의 요청만 받고, 보낸 항목만 바꾼다 | 구현했다 |
-| `./gradlew build`와 CI가 통과한다 | 아직. 저장소 밖에서만 컴파일하고 테스트했다("단계 3"의 "확인한 것") |
+| 아티스트의 불변식마다 위반 입력을 거부하는 테스트가 있다 | 구현했다. 표는 "단계 3"의 "불변식"에 있다 |
+| `./gradlew build`와 CI가 통과한다 | CI는 PR #44의 `2220b5a`에서 통과했다. 불변식 커밋은 푸시하면 다시 돈다. 로컬 `./gradlew build`는 아직이다 |
 
 요청한 창작자는 임시 헤더로 받고 창작자 확인은 임시 구현으로 둔다(2026-12-26 결정). 로그인 헤더와 user-service의 API가 정해지면 바꾼다. 바꿀 곳은 "단계 3"의 "나중에 바꿀 것"에 있다.
 
 ## 다음에 할 일
 
-위에서부터 한다. 괄호 안은 맡는 쪽이다. 단계 3의 코드는 브랜치에 있다(2026-12-27).
+위에서부터 한다. 괄호 안은 맡는 쪽이다. 단계 3의 코드는 PR #44에 있다(2026-12-27).
 
-1. **PR #42를 병합하고 단계 3의 PR을 올린다**(직접). 이 브랜치는 PR #42의 브랜치 위에서 만들었다.
+1. **불변식 커밋을 PR #44에 푸시하고 CI를 본다**(직접). PR #42는 병합됐고 PR #44는 `2220b5a`까지 CI가 통과했다. 불변식 커밋은 그 위에 더했다.
 2. **로컬에서 확인한다**(직접). Docker를 켠 `./gradlew build`, 그리고 서버를 띄워 `/swagger-ui.html`에서 세 API를 문서의 예시로 불러 본다(8082, 8080).
-3. **초안대로 넣은 것을 검토한다**(직접). "단계 3"의 "초안대로 넣은 것"에 있다. 직접 쓰기로 한 `MusicArtist`의 `create`, `rename`, `updateProfile`, `changeGenres`가 그 안에 있다.
-4. **팀 회의에 올린다**(직접). 이슈 #39에 있다. 단계 3과 닿는 것은 둘이다. 로그인 헤더(이름과 값의 뜻)와 user-service의 창작자 확인 API.
-5. **단계 4(트랙 등록·가격)를 시작하기 전에 정한다**(직접). "정할 것"의 직접 6번(값을 비우는 방법. 트랙의 가사와 ISRC), 9번(가격의 시행 시각).
-6. **`dev` → `main` PR을 올릴지 정한다**("정할 것"의 직접 3번). 단계 2까지가 `dev`에 있다.
+3. **불변식에서 바꾼 것을 PR에서 보고 병합한다**(직접). 초안은 그대로 가기로 했다(2026-12-27). 그 뒤에 바꾼 것은 "단계 3"의 "불변식"에 있다. 직접 쓴 `MusicGenreCode`의 예외를 오류 코드로 바꾼 것이 그 안에 있고, 되돌리기 쉽게 커밋을 따로 두었다.
+4. **활동명에 받을 글자를 정한다**(직접). "정할 것"의 직접 23번. 지금은 보이지 않는 글자만으로 된 활동명이 등록된다.
+5. **팀 회의에 올린다**(직접). 이슈 #39에 있다. 단계 3과 닿는 것은 둘이다. 로그인 헤더(이름과 값의 뜻)와 user-service의 창작자 확인 API.
+6. **단계 4(트랙 등록·가격)를 시작하기 전에 정한다**(직접). "정할 것"의 직접 6번(값을 비우는 방법. 트랙의 가사와 ISRC), 9번(가격의 시행 시각).
+7. **`dev` → `main` PR을 올릴지 정한다**("정할 것"의 직접 3번). 단계 2까지가 `dev`에 있다.
 
 ## 정할 것
 
@@ -50,7 +52,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | 17 | `spring.jpa.open-in-view`를 끌지. 지금은 기본값(켜짐)이라 서버가 뜰 때 경고가 나온다. 켜 두면 응답을 다 만들 때까지 DB 연결을 붙잡는다. 조회 서비스는 트랜잭션 안에서 View로 바꿔 돌려주므로 꺼도 지금 코드에는 영향이 없다. 단계 3은 켠 채로 만들었다 | 정해지는 대로 | 켜 둔 채로 간다 |
 | 18 | 통합 테스트의 PostgreSQL 컨테이너를 한곳으로 뺄지. 지금은 `MusicSchemaMigrationTest`, `MusicGenreApiTest`, `MusicArtistApiTest`가 각자 띄운다. 테스트 클래스가 늘수록 빌드가 느려진다 | 통합 테스트가 하나 더 늘 때(단계 4) | 각자 띄운다 |
 | 22 | 장르만 바꾸면 `music_artist.updated_at`이 바뀌지 않는다(실제 DB에서 확인했다). `@UpdateTimestamp`는 아티스트의 줄이 바뀔 때만 움직인다. 지금 응답에는 이 값이 없다 | 수정 시각을 응답이나 정렬에 쓰기 전 | 그대로 둔다 |
-| 23 | 활동명의 앞뒤 공백을 자를지. 지금은 자르지 않아서 `"새벽 라디오"`와 `" 새벽 라디오"`가 다른 이름이다 | 정해지는 대로 | 자르지 않는다 |
+| 23 | 활동명에 받을 글자. 셋을 정한다. 앞뒤 공백을 자를지(지금은 자르지 않아서 `"새벽 라디오"`와 `" 새벽 라디오"`가 다른 이름이다). 줄바꿈이 든 이름을 받을지(지금은 등록과 수정이 모두 받는다). 보이지 않는 글자만으로 된 이름을 막을지. 지금은 줄바꿈 없는 공백(U+00A0)이나 폭 없는 공백(U+200B)만 보내도 등록된다(서버에 보내 확인했다, 2026-12-27). 요청 검증과 Java의 `isBlank()`가 이 글자들을 공백으로 보지 않는다 | 활동명이 화면에 나가기 전 | 지금대로 받는다 |
 
 ### 팀과 정할 것
 
@@ -73,7 +75,7 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 
 | 항목 | 상태 |
 | --- | --- |
-| `dev` | 기본 브랜치. `d3148dd`(2026-12-26 04시). 음악 엔터티, 마이그레이션 세 개와 Flyway 설정, 매핑 테스트, API 모델 61개, 장르 조회 API와 게이트웨이 라우트, OpenAPI 설정, 공통 오류 응답(`common`), 이 문서가 있다. 정산 엔터티와 주문·결제 골격도 들어와 있다 |
+| `dev` | 기본 브랜치. `b466a59`(2026-12-27, PR #42 병합). 음악 엔터티, 마이그레이션 세 개와 Flyway 설정, 매핑 테스트, API 모델 61개, 장르 조회 API와 게이트웨이 라우트, OpenAPI 설정, 공통 오류 응답(`common`), 이 문서가 있다. 정산 엔터티와 주문·결제 골격도 들어와 있다 |
 | `main` | `6d6c779`. `dev` → `main` PR로만 바뀐다. 강사 리뷰는 그 PR에서만 받는다 |
 | 이슈 #20 | 닫힘. 테이블 생성 방식(단계 1). PR #34로 병합했다 |
 | PR #34 | 병합(`f11fb22`). 단계 1. 기준 마이그레이션, 장르 15개, Flyway와 `validate` 설정, 이름 검사, 매핑 테스트, README |
@@ -81,12 +83,12 @@ content-service 음악 도메인을 기능 단위로 만들어 가는 계획이�
 | PR #36 | 병합(`d20d4b3`). API 모델의 기본 틀(#35). 타입 61개와 변환 테스트 |
 | PR #38 | 병합(`6008327`). 미리듣기 구간의 반려 사유(#37) |
 | PR #40 | 병합(`d3148dd`). 장르 조회(#24). 8082, 8080, `/swagger-ui.html`에서 직접 확인했다 |
-| PR #42 | 이 문서의 갱신(#41). 단계 2 완료, 단계 3의 계획과 결정. 단계 3의 브랜치는 이 브랜치 위에서 만들었다 |
-| 단계 3의 이슈와 PR | 아티스트 등록·수정·조회. 이슈 하나, PR 하나다. 번호는 이슈 #23의 댓글에 남긴다 |
+| PR #42 | 병합(`b466a59`). 이 문서의 갱신(#41). 단계 2 완료, 단계 3의 계획과 결정 |
+| 이슈 #43, PR #44 | 열림. 아티스트 등록·수정·조회(단계 3). `2220b5a`까지 CI가 통과했다. 불변식 커밋을 그 위에 더했다. 번호는 이슈 #23의 댓글에 남겼다 |
 | 이슈 #39 | 팀 공유. 알릴 것과 팀이 함께 정할 것을 적었다 |
 | 이슈 #3 | 음악 엔터티 상위 이슈. 하위 이슈 #20이 닫혔다 |
 | 이슈 #14 | 기본 API 상위 이슈. 하위 이슈가 모두 닫혔다. 닫을지는 "정할 것"에 있다 |
-| 닫힌 이슈 | #21(공통 오류 응답, PR #22), #25(이 문서, PR #26), #6(불변식. 목록은 #23 본문으로 옮겼다), #20, #24, #32, #35, #37(2026-12-26의 병합으로 닫혔다) |
+| 닫힌 이슈 | #21(공통 오류 응답, PR #22), #25(이 문서, PR #26), #6(불변식. 목록은 #23 본문으로 옮겼다), #20, #24, #32, #35, #37(2026-12-26의 병합으로 닫혔다), #41(PR #42의 병합으로 닫혔다) |
 | 설계 문서 | docs v1.17. 2026-12-25에 음악 enum 컬럼을 `varchar(255)`와 CHECK로 바꾸고, 모든 서비스의 금액 컬럼을 `numeric(19,2)`로 맞췄다. 2026-12-26에 ERD를 엔터티 매핑에 맞추고(객체 키·경로 컬럼 9개 `varchar(255)`, `music_artist_genre`는 유니크), 엔터티의 enum과 DB의 CHECK가 다른 것이라는 설명을 원칙에 적었다. 개인 노션에 반영했다 |
 
 ## 진행 방식
@@ -305,7 +307,7 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 
 | 규칙 | 두는 곳 | 어긋나면 |
 | --- | --- | --- |
-| 활동명은 비어 있지 않고 100자 이하다 | 요청 검증과 domain(`create`, `rename`) | `VALIDATION_FAILED` |
+| 활동명은 공백뿐이 아니고 100자 이하다 | 요청 검증과 domain(`create`, `rename`) | 요청 검증에서 `VALIDATION_FAILED`. 요청 검증을 지난 값을 domain이 거절하면 `ARTIST_NAME_INVALID` |
 | 장르는 최대 3개이고 중복이 없다 | domain(`changeGenres`) | 장르 개수 오류 |
 | 소유 창작자는 바뀌지 않는다 | domain. 바꾸는 메서드를 두지 않는다 | 해당 없음 |
 | 새로 고르는 장르는 활성 코드여야 한다(BR-M22) | application. 장르 저장소를 읽는다 | 고를 수 없는 장르 |
@@ -317,7 +319,51 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 | 응답의 장르는 코드 순서다. 테이블에 순서가 없어서 등록 응답과 조회 응답이 달라지지 않게 맞춘다 | application(Info, View) | 해당 없음 |
 
 - 프로필 이미지는 이 단계에서 받지 않는다. 업로드 방식이 정해진 뒤에 한다. `updateProfile`은 소개만 바꾼다.
-- 지금 `IllegalArgumentException`을 던지는 `Money`, `Isrc`, `MusicGenreCode`를 `BusinessException`으로 바꾸는 것(이슈 #23 본문)은 아직 하지 않았다(직접). 형식이 틀린 장르 코드는 활성 코드인지를 먼저 봐서 400 `GENRE_NOT_SELECTABLE`로 나가게 했다.
+- `IllegalArgumentException`을 던지는 값 객체를 `BusinessException`으로 바꾸는 것(이슈 #23 본문)은 `MusicGenreCode`만 했다(2026-12-27). `Money`, `Isrc`는 트랙에서 쓰므로 단계 4에서 한다(직접).
+- 형식이 틀린 장르 코드를 요청으로 보내면 활성 코드인지를 먼저 봐서 400 `GENRE_NOT_SELECTABLE`로 나간다. `GENRE_CODE_INVALID`는 그 확인을 거치지 않고 장르 코드를 만드는 코드가 생겼을 때의 마지막 방어다.
+
+불변식(2026-12-27). 위의 규칙 가운데 아티스트가 어떤 경로로 바뀌든 지켜져야 하는 것이다. 지키는 곳을 겹으로 두고, 불변식마다 위반 입력을 거부하는 테스트를 붙였다. 지키는 곳은 바깥부터 요청 검증, application, domain, DB다. domain은 요청 검증이 걸러 줬다고 믿지 않고 스스로 거절한다.
+
+| 불변식 | 지키는 곳 | 어긋나면 | 위반을 거부하는지 보는 테스트 |
+| --- | --- | --- | --- |
+| 식별자는 만들 때 UUID v7로 채운다 | domain(`create`) | 해당 없음 | `MusicArtistTest` 2개 |
+| 소유 창작자가 있다 | domain(`create`), DB의 NOT NULL | `IllegalArgumentException`. 헤더가 없으면 401이 먼저라 요청으로는 생기지 않는다 | `MusicArtistTest` 1개, `MusicArtistApiTest` 2개(헤더 없음) |
+| 소유 창작자는 바뀌지 않는다 | domain(바꾸는 메서드가 없다), 컬럼의 `updatable = false` | 해당 없음 | `MusicArtistTest` 1개(공개 메서드의 이름을 본다), `MusicArtistApiTest` 1개(코드가 값을 바꿔도 DB의 값은 그대로다) |
+| 활동명은 공백뿐이 아니고 100자 이하다 | 요청 검증, domain(`create`, `rename`), DB의 NOT NULL과 `varchar(100)` | 요청 검증은 `VALIDATION_FAILED`, domain은 `ARTIST_NAME_INVALID` | `MusicArtistTest` 4개(12번 실행), `MusicArtistApiTest` 5개와 DB에 직접 넣어 보는 2개 |
+| 장르는 최대 3개다 | domain(`changeGenres`) | `ARTIST_GENRE_LIMIT_EXCEEDED` | `MusicArtistTest` 2개, `MusicArtistApiTest` 2개 |
+| 같은 장르가 두 번 들어가지 않는다 | domain(`changeGenres`), DB의 `uq_music_artist_genre_artist_genre` | `ARTIST_GENRE_LIMIT_EXCEEDED` | `MusicArtistTest` 2개, `MusicArtistApiTest` 1개와 DB에 직접 넣어 보는 1개 |
+| 장르는 `changeGenres`로만 바뀐다 | domain. `getGenres()`는 읽기 전용이고, 넘겨받은 목록은 복사해서 쓴다 | `UnsupportedOperationException` | `MusicArtistTest` 2개 |
+| 거절된 변경은 아무것도 남기지 않는다 | domain(검사한 뒤에 바꾼다), application(저장소를 읽는 확인을 끝낸 뒤에 바꾼다), 트랜잭션 | 해당 없음 | `MusicArtistTest` 3개, `MusicArtistCommandServiceTest` 3개, `MusicArtistApiTest` 3개 |
+| 장르 코드는 형식에 맞다. 소문자로 시작하고 소문자, 숫자, 밑줄만 쓰며 2~40자다 | `MusicGenreCode` | `GENRE_CODE_INVALID` | `MusicGenreCodeTest` 4개(21번 실행) |
+| 붙이는 장르는 등록된 장르이고, 새로 고르는 장르는 활성이다(BR-M22) | application, DB의 `fk_music_artist_genre_genre_code` | `GENRE_NOT_SELECTABLE` | `MusicArtistCommandServiceTest` 3개, `MusicArtistApiTest` 2개와 저장소로 직접 넣어 보는 1개 |
+| 같은 창작자 안에서 활동명이 겹치지 않는다 | application, DB의 `uq_music_artist_owner_name` | `ARTIST_NAME_DUPLICATED` | `MusicArtistCommandServiceTest` 2개, `MusicArtistApiTest` 3개 |
+| 등록은 창작자만, 수정은 소유 창작자만 한다 | application | `CREATOR_REQUIRED`, `ARTIST_NOT_OWNED` | `MusicArtistCommandServiceTest` 2개, `MusicArtistApiTest` 2개 |
+
+어긴 것을 알리는 방법은 둘로 나눴다.
+
+- 요청으로 어길 수 있는 규칙(활동명, 장르 개수, 장르 코드의 형식)은 `BusinessException`과 오류 코드로 알린다. 400이 나간다.
+- 부르는 코드의 잘못(소유 창작자가 null, 장르 목록이 null)은 `IllegalArgumentException`이다. 요청으로는 생기지 않고, 생기면 공통 처리가 500 `INTERNAL_ERROR`로 답한다.
+
+불변식을 붙이면서 바꾼 것:
+
+| 곳 | 바꾼 것 | 이유 |
+| --- | --- | --- |
+| `MusicArtist.rename` | 활동명 위반을 `IllegalArgumentException`에서 `ARTIST_NAME_INVALID`로 | 수정 API에 전각 공백(U+3000)뿐인 활동명을 보내면 요청 검증을 지나 여기서 거절되는데, 바꾸기 전에는 500이 나갔다(테스트로 확인했다). 지금은 400이다 |
+| `MusicArtist.changeGenres` | 목록이 null이거나 null이 들어 있으면 `IllegalArgumentException` | 전에는 `NullPointerException`이었다 |
+| `MusicArtist.getGenres` | 읽기 전용으로 내준다 | `@Getter`가 내준 목록에 넣고 빼면 개수와 중복 규칙을 지나칠 수 있었다 |
+| `MusicArtistCommandService.update` | 저장소를 읽는 확인(활동명 중복, 활성 장르)을 모두 끝낸 뒤에 바꾼다 | 거절할 요청이면 아티스트를 건드리기 전에 끝난다. 아티스트가 거절하는 경우는 예외로 트랜잭션이 되돌려진다 |
+| `UpdateArtistRequest` | 활동명 패턴에 `(?s)`를 더했다 | 줄바꿈이 든 활동명을 등록은 받고 수정은 "공백일 수 없습니다"로 거절했다. 검증하다 찾았다 |
+| `MusicGenreCode` | 형식 위반을 `IllegalArgumentException`에서 `GENRE_CODE_INVALID`로 | 이슈 #23의 할 일이다. 직접 쓴 파일의 한 줄이라 커밋을 따로 두었다 |
+| OpenAPI 문서 | 수정의 400에 `ARTIST_NAME_INVALID`의 설명과 예시 본문 | 새 `code`를 부르는 쪽이 알 수 있게 |
+
+같은 입력에 등록과 수정의 `code`가 다른 곳이 하나 남아 있다. 전각 공백뿐인 활동명은 등록에서 `VALIDATION_FAILED`, 수정에서 `ARTIST_NAME_INVALID`다. 둘 다 400이다. 등록의 `@NotBlank`는 전각 공백을 공백으로 보고, 수정의 패턴(`\S`)은 보지 않아서다. 탭과 줄바꿈뿐인 이름은 둘 다 `VALIDATION_FAILED`다.
+
+테스트가 불변식을 실제로 지키는지는 규칙을 하나씩 일부러 깨서 확인했다. 22가지를 깼고 22가지 모두 테스트가 실패했다.
+
+- domain과 서비스 18가지: 소유 창작자·활동명·장르 목록의 null 검사, 공백 검사, 공백 판단을 `trim()`으로 바꾸기, 길이 100과 101, 장르 개수 2와 4, 중복 검사, 지운 뒤에 검사하기, 교체하지 않고 더하기, 목록을 그대로 내주기, 소유 창작자를 바꾸는 메서드 두기, 장르 코드에 대문자 허용, 오류 코드를 `IllegalArgumentException`으로 되돌리기, 서비스가 확인 전에 바꾸기.
+- 저장까지 가는 4가지: `updatable = false` 빼기, 수정 요청의 패턴에서 `(?s)` 빼기, 유일 조건 위반을 오류 코드로 바꾸는 처리 빼기, 활동명 위반을 `IllegalArgumentException`으로 되돌리기(수정 API가 500을 낸다).
+
+불변식으로 막지 않은 것: 보이지 않는 글자만으로 된 활동명("정할 것"의 직접 23번), 소개의 길이(ERD가 `text`이고 정한 규칙이 없다), 장르만 바꿨을 때의 `updated_at`(직접 22번).
 
 오류 코드. 이름은 아래대로 쓰고 `MUSIC_` 같은 접두사는 붙이지 않는다(2026-12-26 결정). 응답의 `code`로 나가므로 한 번 내보낸 이름은 바꾸지 않는다. `MusicErrorCode`는 `CommonErrorCode`와 같은 모양으로 만든다.
 
@@ -325,8 +371,10 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 | --- | --- | --- | --- | --- | --- |
 | `ARTIST_NOT_FOUND` | `MusicErrorCode` | `NOT_FOUND` | 404 | 그 식별자의 아티스트가 없다 | 3-1 |
 | `ARTIST_NAME_DUPLICATED` | `MusicErrorCode` | `CONFLICT` | 409 | 같은 창작자에게 같은 활동명이 이미 있다 | 3-2, 3-3 |
+| `ARTIST_NAME_INVALID` | `MusicErrorCode` | `INVALID` | 400 | 활동명이 공백뿐이거나 100자를 넘는데 요청 검증을 지났다. 지금은 수정에 전각 공백뿐인 이름을 보낼 때다(2026-12-27 추가) | 3-3 |
 | `ARTIST_GENRE_LIMIT_EXCEEDED` | `MusicErrorCode` | `INVALID` | 400 | 장르가 3개를 넘거나 같은 장르가 두 번 들어 있다 | 3-2, 3-3 |
 | `GENRE_NOT_SELECTABLE` | `MusicErrorCode` | `INVALID` | 400 | 없는 장르 코드이거나 꺼 둔 장르다 | 3-2, 3-3 |
+| `GENRE_CODE_INVALID` | `MusicErrorCode` | `INVALID` | 400 | 장르 코드의 형식이 틀렸다. 지금의 API로는 나가지 않는다. `GENRE_NOT_SELECTABLE`이 먼저다(2026-12-27 추가) | 해당 없음 |
 | `ARTIST_NOT_OWNED` | `MusicErrorCode` | `FORBIDDEN` | 403 | 요청한 창작자가 소유자가 아니다 | 3-3 |
 | `CREATOR_REQUIRED` | `ContentErrorCode`(content 공통) | `FORBIDDEN` | 403 | 요청자가 창작자가 아니다 | 3-2 |
 | `LOGIN_REQUIRED` | `CommonErrorCode`(`common`) | `UNAUTHENTICATED` | 401 | 요청한 사람을 알리는 헤더가 없다 | 3-2, 3-3 |
@@ -382,7 +430,7 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 | --- | --- |
 | 루트 `common` | `CommonErrorCode.LOGIN_REQUIRED` |
 | `content.common` | `ContentErrorCode`, `CreatorVerifier`와 임시 어댑터, `RequesterHeader`, `RequesterHeaderExceptionHandler`, OpenAPI 문서용 `ProblemResponse` |
-| `music.domain` | `MusicErrorCode`, `MusicArtistRepository`, `MusicArtist`의 `create`·`rename`·`updateProfile`·`changeGenres`, `MusicGenreRepository.findActiveByCodes` |
+| `music.domain` | `MusicErrorCode`, `MusicArtistRepository`, `MusicArtist`의 `create`·`rename`·`updateProfile`·`changeGenres`와 읽기 전용 `getGenres`, `MusicGenreRepository.findActiveByCodes`, `MusicGenreCode`의 오류 코드 |
 | `music.infrastructure` | `MusicArtistJpaRepository`, `MusicArtistRepositoryAdapter`. 유일 조건 위반을 `ARTIST_NAME_DUPLICATED`로 바꾼다 |
 | `music.application` | `MusicArtistQueryService`, `MusicArtistCommandService`(등록, 수정) |
 | `music.presentation` | `MusicArtistController`, `ArtistApiDocs`, 요청·응답 DTO의 설명과 예시 |
@@ -395,15 +443,16 @@ OpenAPI 문서. 다른 서비스 담당자가 보고 요청할 수 있게 적었
 - 누가 부르는지, 요청한 사람을 어떻게 알리는지, 규칙, 오류는 `code`로 분기한다는 것을 설명에 적었다.
 - `creatorId`는 헤더 입력란으로 나온다. 필수, UUID, 예시 값, 임시 헤더라는 설명이 붙는다.
 - 요청과 응답의 필드마다 설명과 예시가 있다.
-- 상태 코드마다 언제 나는지와 `code`를 적었고, 오류 본문의 모양(`ProblemResponse`)과 `code`별 예시 본문 15개가 있다.
+- 상태 코드마다 언제 나는지와 `code`를 적었고, 오류 본문의 모양(`ProblemResponse`)과 `code`별 예시 본문 16개가 있다.
 
 테스트. 창작자는 목 데이터다. user-service가 없으므로 고정한 식별자를 쓰고, 창작자 확인 포트를 목으로 바꿔 답하게 한다.
 
 | 테스트 | 보는 것 | 목 데이터 | 수 |
 | --- | --- | --- | --- |
-| `MusicArtistTest` | domain의 규칙. 만들기, 이름, 소개, 장르 | 고정한 창작자 식별자와 장르 코드 | 12개(14번 실행) |
-| `MusicArtistCommandServiceTest` | 등록과 수정의 확인 순서와 규칙. DB와 Docker가 필요 없다 | 저장소 둘과 창작자 확인 포트를 Mockito로 바꾼다 | 13개 |
-| `MusicArtistApiTest` | 컨트롤러에서 DB까지. PostgreSQL 17 컨테이너 | 창작자, 다른 창작자, 창작자가 아닌 사람. 창작자 확인 포트를 `@MockitoBean`으로 바꾼다 | 24개 |
+| `MusicArtistTest` | domain의 불변식. 만들기, 소유 창작자, 이름, 소개, 장르 | 고정한 창작자 식별자와 장르 코드 | 19개(27번 실행) |
+| `MusicGenreCodeTest` | 장르 코드의 형식 | 없음 | 4개(21번 실행) |
+| `MusicArtistCommandServiceTest` | 등록과 수정의 확인 순서와 규칙. DB와 Docker가 필요 없다 | 저장소 둘과 창작자 확인 포트를 Mockito로 바꾼다 | 14개 |
+| `MusicArtistApiTest` | 컨트롤러에서 DB까지, 그리고 DB의 제약. PostgreSQL 17 컨테이너 | 창작자, 다른 창작자, 창작자가 아닌 사람. 창작자 확인 포트를 `@MockitoBean`으로 바꾼다 | 33개 |
 
 확인한 것(2026-12-27). 저장소 밖에서 했다. `dev`의 소스에 이 변경을 얹어 실제 jar로 컴파일하고 실행했다(Spring Boot 4.2.0, Lombok, Flyway 12.11.0, springdoc 3.3.0, JUnit 6.1.3, Mockito).
 
@@ -414,18 +463,28 @@ OpenAPI 문서. 다른 서비스 담당자가 보고 요청할 수 있게 적었
 - `common`의 테스트 17개 통과(`CommonErrorCode`를 바꿨다).
 - OpenAPI: springdoc이 만든 `/v3/api-docs`에서 위 내용을 확인했고 `/swagger-ui.html`이 열린다.
 
+불변식을 붙인 뒤에 확인한 것(2026-12-27). 같은 방법으로 저장소 밖에서 했다. 위의 수는 불변식을 붙이기 전의 것이다.
+
+- 컴파일: 본 코드와 테스트 전체. `-Xlint:all`에서 경고가 없다.
+- 단위 테스트 93개 통과. `MusicArtistTest` 27번, `MusicGenreCodeTest` 21번, `MusicArtistCommandServiceTest` 14개, 기존 31개다.
+- `MusicArtistApiTest` 33개와 `MusicGenreApiTest` 5개 통과. PostgreSQL 16에 붙였다.
+- 서버를 띄워 보낸 요청 확인 91개 통과. 불변식을 깨려는 요청 28개를 더했다. 거절된 수정 뒤에 조회와 DB가 그대로인지, 끝난 뒤 DB 전체에 장르가 4개 이상인 아티스트나 공백뿐인 활동명, 겹치는 활동명이 없는지를 본다. 서버 로그에 ERROR가 없다.
+- 규칙을 일부러 깬 22가지를 테스트가 모두 잡았다(위의 "불변식").
+- CI: PR #44의 `2220b5a`(불변식을 붙이기 전)에서 통과했다. PostgreSQL 17과 Testcontainers로 돌린 첫 결과다.
+
 확인하지 못한 것:
 
 - [ ] Docker를 켠 로컬 `./gradlew build`(직접)
 - [ ] 서버를 띄워 `/swagger-ui.html`에서 세 API를 문서의 예시로 불러 본다. 8082와 8080(직접)
-- [ ] CI 통과. PostgreSQL 17과 Testcontainers로는 CI가 처음 돌린다
+- [x] CI 통과. PR #44의 `2220b5a`에서 통과했다(2026-12-27)
+- [ ] 불변식 커밋의 CI. 푸시하면 돈다
 
-초안대로 넣은 것. 검토에서 답을 받기 전에 마무리를 먼저 하기로 해서(2026-12-27) 초안의 안을 그대로 넣었다. 바꾸려면 PR에서 고친다.
+초안대로 넣은 것. 검토에서 답을 받기 전에 마무리를 먼저 하기로 해서(2026-12-27) 초안의 안을 그대로 넣었다. 같은 날 그대로 가기로 정했다.
 
 | 항목 | 넣은 것 | 다른 안 |
 | --- | --- | --- |
 | 오류 코드의 위치 | 위의 세 범위. `CREATOR_REQUIRED`는 content 공통 | `MusicErrorCode`에 둔다 |
-| `MusicArtist`의 팩토리와 행위 메서드 | 직접 쓰기로 한 부분이다. 초안을 넣었다. 활동명은 `IllegalArgumentException`, 장르 개수는 오류 코드로 던진다 | 직접 다시 쓴다 |
+| `MusicArtist`의 팩토리와 행위 메서드 | 직접 쓰기로 한 부분이다. 초안을 넣었다. 활동명과 장르 개수는 오류 코드로 던진다(활동명은 불변식을 붙이면서 바꿨다) | 직접 다시 쓴다 |
 | 장르의 순서 | 응답에서 코드 순서로 정렬한다 | 순서 컬럼을 둔다(ERD와 마이그레이션 변경) |
 | 401로 바꾸는 곳 | content 공통의 예외 처리 하나 | 인자를 풀어 주는 클래스(argument resolver)를 둔다 |
 | 창작자 확인의 임시 구현 | 모든 요청자를 창작자로 본다 | 정해 둔 목록만 통과시킨다 |
@@ -605,7 +664,9 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 | 12-26 | 요청한 사람을 알리는 헤더가 없으면 401로 답한다. 코드는 `LOGIN_REQUIRED`이고 `common`의 `CommonErrorCode`에 둔다 | 이 문서 "단계 3", PR #42 |
 | 12-26 | 로그인 세션은 Redis에 두지 않는다(팀 회의 결정). 12-25의 "Redis 세션으로 확인한다"를 대신한다. content-service는 헤더만 읽고 세션 저장소에 붙지 않는다 | 팀 회의. 이 문서 "단계 3", PR #42. POL-25와 README는 아직 고치지 않았다 |
 | 12-26 | 로그인 방식은 JWT가 유력하지만 정해지지 않았다. content-service는 바뀌는 것이 없어서 Redis로 적힌 문서를 고치는 일은 미룬다 | 이 문서 "팀과 정할 것" |
-| 12-27 | 단계 3을 마무리한다. 조회, 등록, 수정을 함께 만들고 목 데이터를 쓰는 테스트, OpenAPI 문서, 문서 갱신까지 한다 | 이 문서 "단계 3", 단계 3의 PR |
+| 12-27 | 단계 3을 마무리한다. 조회, 등록, 수정을 함께 만들고 목 데이터를 쓰는 테스트, OpenAPI 문서, 문서 갱신까지 한다 | 이 문서 "단계 3", 이슈 #43, PR #44 |
+| 12-27 | 단계 3의 초안은 그대로 간다 | 이 문서 "단계 3"의 "초안대로 넣은 것" |
+| 12-27 | 기능을 만들 때 그 기능의 불변식을 함께 만들고 검증한다. 아티스트부터 그렇게 했다 | 이 문서 "단계 3"의 "불변식", PR #44 |
 
 ## 지나온 일
 
@@ -646,14 +707,15 @@ API 초안 전체는 `음악_기능_및_흐름_정의` 3장에 있다. 불변식
 
 - [x] ID를 어디서 만들지 정한다(만들 때 넣는다)
 - [ ] 장르: `register`, `rename`, `reorder`, `deactivate`, `activate`
-- [x] Artist: `create`, `rename`, `updateProfile`, `changeGenres`. 초안을 넣었다(2026-12-27). 직접 검토한다
+- [x] Artist: `create`, `rename`, `updateProfile`, `changeGenres`. 초안대로 가기로 했고 불변식을 보강해 검증했다(2026-12-27). 표는 "단계 3"의 "불변식"에 있다
+- [x] 장르 코드(`MusicGenreCode`)의 형식 위반을 오류 코드로 알린다(2026-12-27)
 - [ ] Track: 생성 규칙, `updateInfo`, `replaceCredits`, `addPrice`, `hide`, `unhide`, `takeDown`, `restore`, 상태 불변식
-- [ ] 컬렉션을 읽기 전용으로 내준다
+- [ ] 컬렉션을 읽기 전용으로 내준다. Artist의 `genres`는 했다(2026-12-27). Track의 `credits`, `priceVersions`가 남았다
 
 만들 때 살필 점:
 
 - `replaceCredits`: Hibernate는 flush할 때 INSERT를 DELETE보다 먼저 내보낸다. 크레딧을 지우고 같은 `(role, displayName)`으로 다시 넣으면 유니크 제약에 걸린다. 남길 것은 남기고 바뀐 것만 넣고 빼는 방식이 안전하다.
-- `@Getter`가 `credits`, `priceVersions`, `genres`를 수정 가능한 채로 내준다.
+- `@Getter`가 Track의 `credits`, `priceVersions`를 수정 가능한 채로 내준다. Artist는 `getGenres()`를 직접 써서 읽기 전용으로 바꿨다.
 - 팩토리와 내부 엔터티의 생성자는 `id`부터 채운다.
 
 ### AudioVersion
