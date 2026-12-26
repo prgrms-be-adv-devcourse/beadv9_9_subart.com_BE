@@ -1,0 +1,38 @@
+package com.subart.content.music.domain;
+
+import com.subart.common.error.ErrorCategory;
+import com.subart.common.error.ErrorCode;
+
+// 음악 도메인의 오류 코드. 응답의 code로 나가므로 한 번 내보낸 이름은 바꾸지 않는다.
+// 음악만 쓰는 것을 둔다. content-service의 도메인이 함께 쓰는 것은 ContentErrorCode에, 모든 서비스가 쓰는 것은 CommonErrorCode에 있다.
+public enum MusicErrorCode implements ErrorCode {
+
+    ARTIST_NOT_FOUND(ErrorCategory.NOT_FOUND, "아티스트를 찾을 수 없습니다."),
+    ARTIST_NAME_DUPLICATED(ErrorCategory.CONFLICT, "같은 활동명의 아티스트가 이미 있습니다."),
+    ARTIST_NOT_OWNED(ErrorCategory.FORBIDDEN, "이 아티스트의 소유자만 할 수 있습니다."),
+    ARTIST_GENRE_LIMIT_EXCEEDED(ErrorCategory.INVALID, "장르는 중복 없이 최대 3개까지 고를 수 있습니다."),
+    GENRE_NOT_SELECTABLE(ErrorCategory.INVALID, "고를 수 없는 장르입니다.");
+
+    private final ErrorCategory category;
+    private final String message;
+
+    MusicErrorCode(ErrorCategory category, String message) {
+        this.category = category;
+        this.message = message;
+    }
+
+    @Override
+    public String code() {
+        return name();
+    }
+
+    @Override
+    public ErrorCategory category() {
+        return category;
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
+}
