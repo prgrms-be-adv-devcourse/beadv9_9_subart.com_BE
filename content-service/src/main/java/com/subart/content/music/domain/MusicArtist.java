@@ -1,5 +1,6 @@
 package com.subart.content.music.domain;
 
+import com.subart.common.error.BusinessException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -10,6 +11,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -20,6 +22,9 @@ import java.util.UUID;
     name = "uq_music_artist_owner_name",
     columnNames = {"owner_creator_id", "name"}))
 public class MusicArtist extends AssignedIdEntity<UUID> {
+
+    private static final int MAX_NAME_LENGTH = 100;
+    private static final int MAX_GENRES = 3;     // BR-M22. 초기값
 
     @Id
     private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
@@ -48,4 +53,39 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
     @UpdateTimestamp // 수정 시간 자동 설정
     @Column(nullable = false)
     private Instant updatedAt;
+
+    // 아티스트를 만든다. 소유 창작자는 만든 뒤에 바뀌지 않는다(바꾸는 메서드를 두지 않는다).
+    public static MusicArtist create(UUID ownerCreatorId, String name, String bio, List<MusicGenreCode> genres) {
+        if (ownerCreatorId == null)
+            throw new IllegalArgumentException("소유 창작자가 없음");
+
+        MusicArtist artist = new MusicArtist();
+        artist.id = UuidV7.generate();
+        artist.ownerCreatorId = ownerCreatorId;
+        artist.rename(name);
+        artist.updateProfile(bio);
+        artist.changeGenres(genres);
+        return artist;
+    }
+
+    // 활동명을 바꾼다. 같은 창작자 안에서 겹치는지는 application이 저장소로 확인한다.
+    public void rename(String name) {
+        if (name == null || name.isBlank() || name.length() > MAX_NAME_LENGTH)
+            throw new IllegalArgumentException("활동명은 1~100자");
+        this.name = name;
+    }
+
+    // 소개를 바꾼다. 프로필 이미지는 업로드 방식이 정해진 뒤에 받는다.
+    public void updateProfile(String bio) {
+        this.bio = bio;
+    }
+
+    // 장르를 통째로 바꾼다. 비워 둘 수 있고, 최대 3개이며 같은 장르를 두 번 넣을 수 없다(BR-M22).
+    // 고를 수 있는(활성) 장르인지는 application이 저장소로 확인한다.
+    public void changeGenres(List<MusicGenreCode> genres) {
+        if (genres.size() > MAX_GENRES || Set.copyOf(genres).size() != genres.size())
+            throw new BusinessException(MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
+        this.genres.clear();
+        this.genres.addAll(genres);
+    }
 }

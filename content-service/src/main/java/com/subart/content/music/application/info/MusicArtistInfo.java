@@ -26,7 +26,7 @@ public record MusicArtistInfo(
             artist.getName(),
             artist.getBio(),
             artist.getProfileImageKey(),
-            artist.getGenres().stream().map(MusicGenreCode::getValue).toList(),
+            artist.getGenres().stream().map(MusicGenreCode::getValue).sorted().toList(),  // 저장할 때 순서를 두지 않으므로 코드 순서로 맞춘다
             artist.getCreatedAt(),
             artist.getUpdatedAt()
         );
