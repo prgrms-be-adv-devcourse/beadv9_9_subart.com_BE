@@ -62,6 +62,9 @@ final class ArtistApiDocs {
     static final String EXAMPLE_VALIDATION_FAILED = """
         {"detail": "요청 값이 올바르지 않습니다.", "instance": "/music/artists", "status": 400, "title": "Bad Request", "code": "VALIDATION_FAILED", "errors": [{"field": "name", "message": "공백일 수 없습니다"}]}""";
 
+    static final String EXAMPLE_NAME_INVALID = """
+        {"detail": "활동명은 공백이 아닌 1~100자여야 합니다.", "instance": "/music/artists/0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d", "status": 400, "title": "Bad Request", "code": "ARTIST_NAME_INVALID"}""";
+
     static final String EXAMPLE_GENRE_LIMIT_EXCEEDED = """
         {"detail": "장르는 중복 없이 최대 3개까지 고를 수 있습니다.", "instance": "/music/artists", "status": 400, "title": "Bad Request", "code": "ARTIST_GENRE_LIMIT_EXCEEDED"}""";
 

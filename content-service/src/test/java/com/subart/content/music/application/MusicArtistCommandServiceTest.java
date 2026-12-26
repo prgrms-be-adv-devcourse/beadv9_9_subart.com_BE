@@ -226,6 +226,23 @@ class MusicArtistCommandServiceTest {
     }
 
     @Test
+    @DisplayName("수정: 장르가 4개라 거절되면 함께 보낸 활동명과 소개도 바꾸지 않는다")
+    void updateChangesNothingWhenGenresAreRejected() {
+        MusicArtist artist = existingArtist("새벽 라디오", "늦은 밤의 포크", "folk");
+        List<MusicGenre> active = activeGenres("rock", "pop", "jazz");
+        given(artists.existsByOwnerAndName(CREATOR, "한낮 라디오")).willReturn(false);
+        given(genres.findActiveByCodes(List.of("rock", "pop", "jazz"))).willReturn(active);
+
+        assertErrorCode(() -> service.update(new UpdateArtistCommand(artist.getId(), CREATOR, "한낮 라디오", "새 소개",
+            List.of("folk", "rock", "pop", "jazz"))), MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
+
+        assertThat(artist.getName()).isEqualTo("새벽 라디오");
+        assertThat(artist.getBio()).isEqualTo("늦은 밤의 포크");
+        assertThat(artist.getGenres()).containsExactly(new MusicGenreCode("folk"));
+        verify(artists, never()).save(any());
+    }
+
+    @Test
     @DisplayName("수정: 빈 목록을 보내면 장르를 모두 지운다")
     void updateClearsGenresWithEmptyList() {
         MusicArtist artist = existingArtist("새벽 라디오", null, "folk", "rock");

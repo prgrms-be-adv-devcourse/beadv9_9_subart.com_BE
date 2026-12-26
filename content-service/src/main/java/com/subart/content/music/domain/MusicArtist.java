@@ -10,8 +10,10 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -54,6 +56,10 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    // 불변식을 어긴 것을 알리는 방법은 둘이다.
+    // 요청으로 어길 수 있는 규칙(활동명, 장르 개수)은 BusinessException과 오류 코드로 알린다. 응답은 400이 된다.
+    // 부르는 코드의 잘못(null)은 IllegalArgumentException으로 알린다. 요청으로는 생기지 않는다.
+
     // 아티스트를 만든다. 소유 창작자는 만든 뒤에 바뀌지 않는다(바꾸는 메서드를 두지 않는다).
     public static MusicArtist create(UUID ownerCreatorId, String name, String bio, List<MusicGenreCode> genres) {
         if (ownerCreatorId == null)
@@ -68,10 +74,11 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
         return artist;
     }
 
-    // 활동명을 바꾼다. 같은 창작자 안에서 겹치는지는 application이 저장소로 확인한다.
+    // 활동명을 바꾼다. 공백만으로는 안 되고(전각 공백 포함) 100자를 넘을 수 없다.
+    // 같은 창작자 안에서 겹치는지는 application이 저장소로 확인한다.
     public void rename(String name) {
         if (name == null || name.isBlank() || name.length() > MAX_NAME_LENGTH)
-            throw new IllegalArgumentException("활동명은 1~100자");
+            throw new BusinessException(MusicErrorCode.ARTIST_NAME_INVALID);
         this.name = name;
     }
 
@@ -82,10 +89,19 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
 
     // 장르를 통째로 바꾼다. 비워 둘 수 있고, 최대 3개이며 같은 장르를 두 번 넣을 수 없다(BR-M22).
     // 고를 수 있는(활성) 장르인지는 application이 저장소로 확인한다.
+    // 규칙에 맞지 않으면 아무것도 바꾸지 않는다.
     public void changeGenres(List<MusicGenreCode> genres) {
+        if (genres == null || genres.stream().anyMatch(Objects::isNull))
+            throw new IllegalArgumentException("장르 목록이 없거나 빈 값이 들어 있음");
         if (genres.size() > MAX_GENRES || Set.copyOf(genres).size() != genres.size())
             throw new BusinessException(MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
         this.genres.clear();
         this.genres.addAll(genres);
+    }
+
+    // 장르는 읽기 전용으로 내준다. 밖에서 넣고 빼면 개수와 중복 규칙을 지나치게 되므로 changeGenres로만 바꾼다.
+    // 클래스의 @Getter가 만드는 getGenres()를 대신한다.
+    public Set<MusicGenreCode> getGenres() {
+        return Collections.unmodifiableSet(genres);
     }
 }

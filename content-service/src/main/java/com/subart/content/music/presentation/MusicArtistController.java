@@ -105,12 +105,14 @@ public class MusicArtistController {
     @ApiResponse(responseCode = "400", description = """
         요청이 규칙에 맞지 않는다. `code`로 구분한다.
         - `VALIDATION_FAILED`: 활동명이 공백이거나 100자를 넘는다. 어떤 항목이 틀렸는지 `errors`에 있다
+        - `ARTIST_NAME_INVALID`: 활동명이 전각 공백(U+3000)뿐이다. 요청 검증은 지나지만 아티스트 규칙이 막는다
         - `ARTIST_GENRE_LIMIT_EXCEEDED`: 장르가 3개를 넘거나 같은 코드가 두 번 들어 있다
         - `GENRE_NOT_SELECTABLE`: 새로 넣은 코드가 없는 장르이거나 꺼 둔 장르다
         - `BAD_REQUEST`: 본문이 JSON이 아니거나 `artistId`, `creatorId`가 UUID 형식이 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = ArtistApiDocs.EXAMPLE_VALIDATION_FAILED),
+                @ExampleObject(name = "ARTIST_NAME_INVALID", value = ArtistApiDocs.EXAMPLE_NAME_INVALID),
                 @ExampleObject(name = "ARTIST_GENRE_LIMIT_EXCEEDED", value = ArtistApiDocs.EXAMPLE_GENRE_LIMIT_EXCEEDED),
                 @ExampleObject(name = "GENRE_NOT_SELECTABLE", value = ArtistApiDocs.EXAMPLE_GENRE_NOT_SELECTABLE)}))
     @ApiResponse(responseCode = "401", description = "`creatorId` 헤더가 없다. `code`는 `LOGIN_REQUIRED`",

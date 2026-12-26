@@ -59,18 +59,27 @@ public class MusicArtistCommandService {
             throw new BusinessException(MusicErrorCode.ARTIST_NOT_OWNED);
         }
 
-        if (command.name() != null && !command.name().equals(artist.getName())) {
-            if (artists.existsByOwnerAndName(artist.getOwnerCreatorId(), command.name())) {
-                throw new BusinessException(MusicErrorCode.ARTIST_NAME_DUPLICATED);
-            }
+        // 저장소를 읽는 확인을 먼저 끝낸다. 여기서 거절하면 아직 아무것도 바꾸지 않은 상태다.
+        boolean renaming = command.name() != null && !command.name().equals(artist.getName());
+        if (renaming && artists.existsByOwnerAndName(artist.getOwnerCreatorId(), command.name())) {
+            throw new BusinessException(MusicErrorCode.ARTIST_NAME_DUPLICATED);
+        }
+        List<MusicGenreCode> newGenres = null;
+        if (command.genreCodes() != null) {
+            Set<String> attached = artist.getGenres().stream().map(MusicGenreCode::getValue).collect(Collectors.toSet());
+            newGenres = selectableGenres(command.genreCodes(), attached);
+        }
+
+        // 바꾼다. 아티스트가 규칙 위반(장르 개수, 활동명)으로 거절하면 예외가 나가 저장하지 않고 트랜잭션이 되돌려진다.
+        // 바꾼 뒤에는 저장소를 읽지 않는다. 읽으면 바뀐 값이 그 조회보다 먼저 DB로 나갈 수 있다(자동 flush).
+        if (newGenres != null) {
+            artist.changeGenres(newGenres);
+        }
+        if (renaming) {
             artist.rename(command.name());
         }
         if (command.bio() != null) {
             artist.updateProfile(command.bio());
-        }
-        if (command.genreCodes() != null) {
-            Set<String> attached = artist.getGenres().stream().map(MusicGenreCode::getValue).collect(Collectors.toSet());
-            artist.changeGenres(selectableGenres(command.genreCodes(), attached));
         }
         return MusicArtistInfo.from(artists.save(artist));
     }

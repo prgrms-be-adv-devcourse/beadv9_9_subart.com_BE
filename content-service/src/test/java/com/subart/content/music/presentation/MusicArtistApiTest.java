@@ -5,6 +5,7 @@ import com.subart.content.common.application.CreatorVerifier;
 import com.subart.content.music.domain.MusicArtist;
 import com.subart.content.music.domain.MusicArtistRepository;
 import com.subart.content.music.domain.MusicErrorCode;
+import com.subart.content.music.domain.MusicGenreCode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,10 +14,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -155,8 +158,7 @@ class MusicArtistApiTest {
         assertThat(body.get("name").asString()).isEqualTo("새벽 라디오");
         assertThat(strings(body.get("genreCodes"))).containsExactly("folk", "indie_pop");
 
-        assertThat(jdbcTemplate.queryForObject(
-            "select owner_creator_id from music_artist where id = ?", UUID.class, UUID.fromString(artistId))).isEqualTo(CREATOR);
+        assertThat(ownerOf(UUID.fromString(artistId))).isEqualTo(CREATOR);
         assertThat(jdbcTemplate.queryForList(
             "select genre_code from music_artist_genre where artist_id = ? order by genre_code", String.class, UUID.fromString(artistId)))
             .containsExactly("folk", "indie_pop");
@@ -214,6 +216,16 @@ class MusicArtistApiTest {
 
         assertProblem(response, 400, "VALIDATION_FAILED");
         assertThat(fields(json(response).get("errors"))).containsExactly("name");
+    }
+
+    @Test
+    @DisplayName("등록: 활동명이 전각 공백뿐이어도 요청 검증이 400 VALIDATION_FAILED로 막는다")
+    void createRejectsFullWidthBlankName() throws Exception {
+        MockHttpServletResponse response = perform(post("/music/artists"), CREATOR, nameOnly("\\u3000"));
+
+        assertProblem(response, 400, "VALIDATION_FAILED");
+        assertThat(fields(json(response).get("errors"))).containsExactly("name");
+        assertThat(countArtists()).isZero();
     }
 
     @Test
@@ -289,6 +301,7 @@ class MusicArtistApiTest {
         assertThat(jdbcTemplate.queryForList(
             "select genre_code from music_artist_genre where artist_id = ? order by genre_code", String.class, artistId))
             .containsExactly("folk", "jazz");
+        assertThat(ownerOf(artistId)).isEqualTo(CREATOR);
     }
 
     @Test
@@ -363,6 +376,40 @@ class MusicArtistApiTest {
     }
 
     @Test
+    @DisplayName("수정: 활동명이 전각 공백뿐이면 요청 검증은 지나도 아티스트 규칙이 400 ARTIST_NAME_INVALID로 막고, 함께 보낸 것도 저장하지 않는다")
+    void updateRejectsFullWidthBlankName() throws Exception {
+        UUID artistId = register(CREATOR, DAWN_RADIO);
+
+        assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"name": "\\u3000", "bio": "바뀐 소개", "genreCodes": ["rock"]}"""), 400, "ARTIST_NAME_INVALID");
+
+        entityManager.clear();
+        assertThat(jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artistId)).isEqualTo("새벽 라디오");
+        assertThat(jdbcTemplate.queryForObject("select bio from music_artist where id = ?", String.class, artistId))
+            .isEqualTo("늦은 밤에 듣기 좋은 포크를 만듭니다.");
+        assertThat(jdbcTemplate.queryForList(
+            "select genre_code from music_artist_genre where artist_id = ? order by genre_code", String.class, artistId))
+            .containsExactly("folk", "indie_pop");
+    }
+
+    @Test
+    @DisplayName("수정: 한 항목이라도 거절되면 함께 보낸 다른 항목도 바뀌지 않는다")
+    void updateChangesNothingWhenRejected() throws Exception {
+        UUID artistId = register(CREATOR, DAWN_RADIO);
+
+        assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"name": "바뀐 이름", "bio": "바뀐 소개", "genreCodes": ["rock", "pop", "jazz", "folk"]}"""), 400, "ARTIST_GENRE_LIMIT_EXCEEDED");
+
+        entityManager.clear();      // 메모리에 남은 엔터티를 버린다. flush하지 않으므로 DB에는 요청이 남긴 것만 있다
+        assertThat(jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artistId)).isEqualTo("새벽 라디오");
+        assertThat(jdbcTemplate.queryForObject("select bio from music_artist where id = ?", String.class, artistId))
+            .isEqualTo("늦은 밤에 듣기 좋은 포크를 만듭니다.");
+        assertThat(jdbcTemplate.queryForList(
+            "select genre_code from music_artist_genre where artist_id = ? order by genre_code", String.class, artistId))
+            .containsExactly("folk", "indie_pop");
+    }
+
+    @Test
     @DisplayName("수정: 이미 붙은 장르는 꺼졌어도 둘 수 있고, 꺼 둔 장르를 새로 넣으면 400이다")
     void updateKeepsAttachedInactiveGenre() throws Exception {
         UUID artistId = register(CREATOR, """
@@ -387,6 +434,57 @@ class MusicArtistApiTest {
         assertThatThrownBy(() -> artistRepository.save(MusicArtist.create(CREATOR, "같은 이름", null, List.of())))
             .isInstanceOfSatisfying(BusinessException.class,
                 e -> assertThat(e.getErrorCode()).isEqualTo(MusicErrorCode.ARTIST_NAME_DUPLICATED));
+    }
+
+    @Test
+    @DisplayName("저장소: 서비스의 확인을 지나쳐도 등록되지 않은 장르 코드는 DB의 외래 키가 막는다")
+    void databaseRejectsUnknownGenre() {
+        MusicArtist artist = MusicArtist.create(CREATOR, "없는 장르", null, List.of(new MusicGenreCode("synthwave")));
+
+        assertThatThrownBy(() -> artistRepository.save(artist)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("DB: 코드를 거치지 않고 넣어도 같은 아티스트에 같은 장르를 두 번 넣을 수 없다")
+    void databaseRejectsDuplicatedGenreRow() throws Exception {
+        UUID artistId = register(CREATOR, DAWN_RADIO);       // folk, indie_pop
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+            "insert into music_artist_genre (artist_id, genre_code) values (?, 'folk')", artistId))
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("DB: 코드를 거치지 않고 넣어도 활동명 없이는 넣을 수 없다")
+    void databaseRejectsInvalidNameRow() {
+        String insert = "insert into music_artist (id, owner_creator_id, name, created_at, updated_at) values (?, ?, ?, now(), now())";
+
+        assertThatThrownBy(() -> jdbcTemplate.update(insert, UUID.randomUUID(), CREATOR, null))
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("DB: 코드를 거치지 않고 넣어도 101자 활동명은 넣을 수 없다")
+    void databaseRejectsTooLongNameRow() {
+        String insert = "insert into music_artist (id, owner_creator_id, name, created_at, updated_at) values (?, ?, ?, now(), now())";
+
+        assertThatThrownBy(() -> jdbcTemplate.update(insert, UUID.randomUUID(), CREATOR, "가".repeat(101)))
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("저장소: 코드가 소유 창작자를 바꾸더라도 DB에는 반영되지 않는다")
+    void ownerColumnIsNeverUpdated() {
+        MusicArtist artist = artistRepository.save(MusicArtist.create(CREATOR, "소유자 고정", null, List.of()));
+
+        ReflectionTestUtils.setField(artist, "ownerCreatorId", OTHER_CREATOR);     // 불변식을 일부러 어긴다
+        artist.rename("소유자 고정 2");
+        artistRepository.save(artist);
+        entityManager.clear();
+
+        assertThat(ownerOf(artist.getId())).isEqualTo(CREATOR);
+        assertThat(jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artist.getId()))
+            .isEqualTo("소유자 고정 2");
     }
 
     // 요청을 보낸다. creatorId가 null이면 헤더를 넣지 않고, json이 null이면 본문을 넣지 않는다.
@@ -421,6 +519,10 @@ class MusicArtistApiTest {
         assertThat(response.getStatus()).isEqualTo(status);
         assertThat(response.getContentType()).startsWith("application/problem+json");
         assertThat(json(response).get("code").asString()).isEqualTo(code);
+    }
+
+    private UUID ownerOf(UUID artistId) {
+        return jdbcTemplate.queryForObject("select owner_creator_id from music_artist where id = ?", UUID.class, artistId);
     }
 
     private int countArtists() {
