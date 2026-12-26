@@ -217,6 +217,19 @@ class MusicArtistApiTest {
     }
 
     @Test
+    @DisplayName("등록과 수정이 줄바꿈이 든 활동명을 똑같이 받는다")
+    void createAndUpdateTreatLineBreakInNameAlike() throws Exception {
+        MockHttpServletResponse created = perform(post("/music/artists"), CREATOR, nameOnly("새벽\\n라디오"));
+        assertThat(created.getStatus()).isEqualTo(201);
+        UUID artistId = UUID.fromString(json(created).get("id").asString());
+
+        MockHttpServletResponse updated = perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly("한낮\\n라디오"));
+
+        assertThat(updated.getStatus()).isEqualTo(200);
+        assertThat(json(updated).get("name").asString()).isEqualTo("한낮\n라디오");
+    }
+
+    @Test
     @DisplayName("등록: 활동명은 100자까지 받고 101자는 400이다")
     void createLimitsNameLength() throws Exception {
         assertThat(perform(post("/music/artists"), CREATOR, nameOnly("가".repeat(100))).getStatus()).isEqualTo(201);
