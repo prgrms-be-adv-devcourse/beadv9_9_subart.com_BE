@@ -1,4 +1,0 @@
-package com.subart.payment.domain.wallet;
-
-public class WalletLot {
-}
