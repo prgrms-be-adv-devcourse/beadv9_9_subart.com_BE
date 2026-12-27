@@ -192,6 +192,15 @@ class MusicArtistTest {
     }
 
     @Test
+    @DisplayName("소개는 1,000자까지 받고 1,001자는 받지 않는다")
+    void limitsBioLength() {
+        MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", "가".repeat(1000), List.of());
+
+        assertThrows(IllegalArgumentException.class, () -> artist.updateProfile("나".repeat(1001)));
+        assertEquals("가".repeat(1000), artist.getBio());
+    }
+
+    @Test
     @DisplayName("NUL 문자가 든 소개로는 만들 수도 바꿀 수도 없고 이전 소개가 남는다")
     void rejectsBioWithNul() {
         assertThrows(IllegalArgumentException.class, () -> MusicArtist.create(OWNER, "새벽 라디오", "늦은 밤\u0000", List.of()));

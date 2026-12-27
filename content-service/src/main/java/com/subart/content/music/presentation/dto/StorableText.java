@@ -16,7 +16,7 @@ import java.lang.annotation.Target;
 @Pattern(regexp = "[^\\x00]*")
 @ReportAsSingleViolation
 @Constraint(validatedBy = {})
-@Target({ElementType.FIELD, ElementType.TYPE_USE})
+@Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)
 @interface StorableText {
 
