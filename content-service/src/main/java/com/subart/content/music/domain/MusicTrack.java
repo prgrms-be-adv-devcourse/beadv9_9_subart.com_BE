@@ -86,10 +86,10 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     // 크레딧과 가격 버전은 읽기 전용으로 내준다. 넣고 빼는 것은 트랙의 메서드로만 한다.
     // 클래스의 @Getter가 만드는 getter를 대신한다.
     public List<MusicTrackCredit> getCredits() {
-        return Collections.unmodifiableList(credits);
+        return Collections.unmodifiableList(credits); // unmodifiableList(): 변경 불가 뷰. 복사본이 아니라 같은 목록을 읽기 전용으로 감싼 것
     }
 
     public List<MusicTrackPriceVersion> getPriceVersions() {
-        return Collections.unmodifiableList(priceVersions);
+        return Collections.unmodifiableList(priceVersions); // 동일
     }
 }
