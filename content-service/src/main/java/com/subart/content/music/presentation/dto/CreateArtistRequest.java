@@ -11,9 +11,15 @@ import java.util.UUID;
 // 아티스트 등록 요청(F-M01).
 @Schema(description = "아티스트 등록 요청")
 public record CreateArtistRequest(
-    @Schema(description = "활동명") @NotBlank @Size(max = 100) String name,
-    @Schema(description = "소개") String bio,
-    @Schema(description = "장르 코드 목록") List<@NotBlank @Size(max = 40) String> genreCodes
+    @Schema(description = "활동명. 1~100자. 같은 창작자 안에서 겹칠 수 없다", example = "새벽 라디오")
+    @NotBlank @Size(max = 100) String name,
+
+    @Schema(description = "소개. 보내지 않아도 된다", example = "늦은 밤에 듣기 좋은 포크를 만듭니다.", nullable = true)
+    String bio,
+
+    @Schema(description = "장르 코드 목록. 보내지 않아도 된다. 최대 3개이고 같은 코드를 두 번 넣을 수 없다. "
+        + "GET /music/genres가 돌려주는 code만 쓸 수 있다", example = "[\"folk\", \"indie_pop\"]", nullable = true)
+    List<@NotBlank @Size(max = 40) String> genreCodes
 ) {
 
     public CreateArtistCommand toCommand(UUID creatorId) {

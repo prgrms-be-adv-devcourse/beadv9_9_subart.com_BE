@@ -172,7 +172,7 @@ docker compose up -d
   "title": "Bad Request",
   "code": "VALIDATION_FAILED",
   "errors": [
-    { "field": "genreCodes", "message": "장르는 최대 3개까지 고를 수 있습니다." }
+    { "field": "name", "message": "공백일 수 없습니다" }
   ]
 }
 ```
@@ -201,6 +201,14 @@ docker compose up -d
 | `NOT_FOUND` | 404 | 대상이 없다 |
 | `CONFLICT` | 409 | 지금 상태에서는 할 수 없다 |
 | `RATE_LIMITED` | 429 | 한도를 넘었다 |
+
+오류 코드는 그 뜻을 함께 쓰는 범위 가운데 가장 좁은 곳에 둔다.
+
+| 함께 쓰는 범위 | 두는 곳 | 지금 있는 코드 |
+| --- | --- | --- |
+| 모든 서비스 | `common` 모듈의 `CommonErrorCode`. 바꾸면 모든 서비스가 영향을 받으므로 어디서나 같은 뜻인 것만 둔다 | `VALIDATION_FAILED`(400), `LOGIN_REQUIRED`(401, 요청한 사람을 알 수 없다) |
+| 한 서비스 안의 여러 도메인 | 그 서비스의 공통 패키지. content-service는 `ContentErrorCode` | `CREATOR_REQUIRED`(403, 창작자만 할 수 있다) |
+| 한 도메인 | 그 도메인의 `domain` 패키지. 음악은 `MusicErrorCode` | `ARTIST_NOT_FOUND`(404) 등 |
 
 성공 응답은 감싸지 않는다. DTO를 그대로 돌려주고, 상태 코드나 헤더를 바꿔야 할 때만 `ResponseEntity<T>`를 쓴다.
 

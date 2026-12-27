@@ -1,5 +1,6 @@
 package com.subart.content.music.domain;
 
+import com.subart.common.error.BusinessException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import lombok.AccessLevel;
@@ -17,7 +18,7 @@ public class MusicGenreCode {
 
     public MusicGenreCode(String value) {
         if (value == null || !value.matches("^[a-z][a-z0-9_]{1,39}$"))
-            throw new IllegalArgumentException("장르 코드 형식 오류");
+            throw new BusinessException(MusicErrorCode.GENRE_CODE_INVALID);
         this.value = value;
     }
 }
