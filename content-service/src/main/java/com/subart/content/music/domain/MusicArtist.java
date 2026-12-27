@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Entity
 @Getter
@@ -27,6 +28,12 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
 
     private static final int MAX_NAME_LENGTH = 100;
     private static final int MAX_GENRES = 3;     // BR-M22. 초기값
+
+    // 화면에 보이는 글자 하나. 문자(L), 숫자(N), 문장부호(P), 기호(S)만 보이는 글자로 친다.
+    // 공백, 제어 문자, 서식 문자(폭 없는 공백 U+200B 등), 결합 문자는 그것만으로는 보이지 않는다.
+    // 문자나 기호로 분류되지만 빈칸으로 보이는 다섯 개는 뺀다. 한글 채움 문자 넷(U+115F, U+1160, U+3164, U+FFA0)과 점자 빈칸(U+2800)이다.
+    private static final Pattern VISIBLE_CHARACTER =
+        Pattern.compile("[\\p{L}\\p{N}\\p{P}\\p{S}&&[^\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}\\x{2800}]]");
 
     @Id
     private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
@@ -74,10 +81,11 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
         return artist;
     }
 
-    // 활동명을 바꾼다. 공백만으로는 안 되고(전각 공백 포함) 100자를 넘을 수 없다.
+    // 활동명을 바꾼다. 보이는 글자가 하나는 있어야 하고 100자를 넘을 수 없다.
+    // 공백뿐인 이름, 폭 없는 공백이나 한글 채움 문자처럼 보이지 않는 글자뿐인 이름을 받지 않는다.
     // 같은 창작자 안에서 겹치는지는 application이 저장소로 확인한다.
     public void rename(String name) {
-        if (name == null || name.isBlank() || name.length() > MAX_NAME_LENGTH)
+        if (name == null || !VISIBLE_CHARACTER.matcher(name).find() || name.length() > MAX_NAME_LENGTH)
             throw new BusinessException(MusicErrorCode.ARTIST_NAME_INVALID);
         this.name = name;
     }

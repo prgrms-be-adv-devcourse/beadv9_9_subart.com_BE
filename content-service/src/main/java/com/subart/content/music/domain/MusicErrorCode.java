@@ -10,7 +10,7 @@ public enum MusicErrorCode implements ErrorCode {
     ARTIST_NOT_FOUND(ErrorCategory.NOT_FOUND, "아티스트를 찾을 수 없습니다."),
     ARTIST_NAME_DUPLICATED(ErrorCategory.CONFLICT, "같은 활동명의 아티스트가 이미 있습니다."),
     ARTIST_NOT_OWNED(ErrorCategory.FORBIDDEN, "이 아티스트의 소유자만 할 수 있습니다."),
-    ARTIST_NAME_INVALID(ErrorCategory.INVALID, "활동명은 공백이 아닌 1~100자여야 합니다."),
+    ARTIST_NAME_INVALID(ErrorCategory.INVALID, "활동명은 보이는 글자가 하나 이상 있어야 하고 100자를 넘을 수 없습니다."),
     ARTIST_GENRE_LIMIT_EXCEEDED(ErrorCategory.INVALID, "장르는 중복 없이 최대 3개까지 고를 수 있습니다."),
     GENRE_NOT_SELECTABLE(ErrorCategory.INVALID, "고를 수 없는 장르입니다."),
     GENRE_CODE_INVALID(ErrorCategory.INVALID, "장르 코드의 형식이 올바르지 않습니다.");

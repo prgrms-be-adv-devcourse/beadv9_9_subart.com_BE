@@ -229,6 +229,17 @@ class MusicArtistApiTest {
     }
 
     @Test
+    @DisplayName("등록: 보이는 글자가 없는 활동명은 요청 검증을 지나도 400 ARTIST_NAME_INVALID이고 저장되지 않는다")
+    void createRejectsInvisibleName() throws Exception {
+        // 줄바꿈 없는 공백, 폭 없는 공백, 한글 채움 문자, 점자 빈칸, 섞은 것
+        for (String name : List.of("\\u00A0", "\\u200B", "\\u3164", "\\u2800", "\\u200B\\u00A0\\u3164")) {
+            assertProblem(perform(post("/music/artists"), CREATOR, nameOnly(name)), 400, "ARTIST_NAME_INVALID");
+        }
+
+        assertThat(countArtists()).isZero();
+    }
+
+    @Test
     @DisplayName("등록과 수정이 줄바꿈이 든 활동명을 똑같이 받는다")
     void createAndUpdateTreatLineBreakInNameAlike() throws Exception {
         MockHttpServletResponse created = perform(post("/music/artists"), CREATOR, nameOnly("새벽\\n라디오"));
@@ -390,6 +401,19 @@ class MusicArtistApiTest {
         assertThat(jdbcTemplate.queryForList(
             "select genre_code from music_artist_genre where artist_id = ? order by genre_code", String.class, artistId))
             .containsExactly("folk", "indie_pop");
+    }
+
+    @Test
+    @DisplayName("수정: 보이는 글자가 없는 활동명은 400 ARTIST_NAME_INVALID이고 이름이 그대로다")
+    void updateRejectsInvisibleName() throws Exception {
+        UUID artistId = register(CREATOR, DAWN_RADIO);
+
+        for (String name : List.of("\\u00A0", "\\u200B", "\\u3164", "\\u2800", "\\u200B\\u00A0\\u3164")) {
+            assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly(name)), 400, "ARTIST_NAME_INVALID");
+        }
+
+        entityManager.clear();
+        assertThat(jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artistId)).isEqualTo("새벽 라디오");
     }
 
     @Test

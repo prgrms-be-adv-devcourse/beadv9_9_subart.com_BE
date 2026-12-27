@@ -96,6 +96,37 @@ class MusicArtistTest {
         assertErrorCode(() -> MusicArtist.create(OWNER, name, null, List.of()), MusicErrorCode.ARTIST_NAME_INVALID);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "\u00A0", "\u2007", "\u202F",                       // 줄바꿈 없는 공백, 폭이 정해진 공백
+        "\u200B", "\u200C", "\u200D", "\u2060", "\uFEFF",   // 폭 없는 공백과 이음 문자
+        "\u00AD", "\u061C",                                 // 소프트 하이픈, 방향 표시
+        "\u3164", "\u115F", "\u1160", "\uFFA0",             // 한글 채움 문자
+        "\u2800",                                           // 점자 빈칸
+        "\uFE0F", "\u034F", "\u0301",                       // 변형 선택자와 결합 문자만
+        "\uDB40\uDC20",                                     // 태그 공백(U+E0020)
+        "\uE000",                                           // 사용자 정의 영역
+        " \u200B\u00A0\u3164\uFEFF\u3000 "                  // 여러 가지를 섞은 것
+    })
+    @DisplayName("보이는 글자가 하나도 없는 활동명으로는 만들 수도 바꿀 수도 없다")
+    void rejectsInvisibleName(String name) {
+        assertErrorCode(() -> MusicArtist.create(OWNER, name, null, List.of()), MusicErrorCode.ARTIST_NAME_INVALID);
+
+        MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", null, List.of());
+        assertErrorCode(() -> artist.rename(name), MusicErrorCode.ARTIST_NAME_INVALID);
+        assertThat(artist.getName()).isEqualTo("새벽 라디오");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "가", "ㄱ", "a", "1", "!", "+", "一", "あ", "\uD83D\uDE00",         // 한글, 자모, 영문, 숫자, 문장부호, 기호, 한자, 가나, 이모지
+        "\u3164가", "\u200B새벽\u200B", "가\u0301", " 새벽 라디오 "          // 보이지 않는 글자가 섞여 있어도 보이는 글자가 있다
+    })
+    @DisplayName("보이는 글자가 하나라도 있으면 받고, 받은 이름을 그대로 둔다")
+    void acceptsNameWithVisibleCharacter(String name) {
+        assertThat(MusicArtist.create(OWNER, name, null, List.of()).getName()).isEqualTo(name);
+    }
+
     @Test
     @DisplayName("활동명은 100자까지 받고 101자는 받지 않는다")
     void limitsNameLength() {
