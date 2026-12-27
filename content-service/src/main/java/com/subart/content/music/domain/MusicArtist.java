@@ -65,7 +65,7 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
 
     // 불변식을 어긴 것을 알리는 방법은 둘이다.
     // 요청으로 어길 수 있는 규칙(활동명, 장르 개수)은 BusinessException과 오류 코드로 알린다. 응답은 400이 된다.
-    // 부르는 코드의 잘못(null)은 IllegalArgumentException으로 알린다. 요청으로는 생기지 않는다.
+    // 부르는 코드의 잘못(null, NUL 문자가 든 소개)은 IllegalArgumentException으로 알린다. 요청으로는 생기지 않는다.
 
     // 아티스트를 만든다. 소유 창작자는 만든 뒤에 바뀌지 않는다(바꾸는 메서드를 두지 않는다).
     public static MusicArtist create(UUID ownerCreatorId, String name, String bio, List<MusicGenreCode> genres) {
@@ -81,17 +81,19 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
         return artist;
     }
 
-    // 활동명을 바꾼다. 보이는 글자가 하나는 있어야 하고 100자를 넘을 수 없다.
+    // 활동명을 바꾼다. 보이는 글자가 하나는 있어야 하고 100자를 넘을 수 없다. DB가 저장하지 못하는 NUL 문자(U+0000)도 받지 않는다.
     // 공백뿐인 이름, 폭 없는 공백이나 한글 채움 문자처럼 보이지 않는 글자뿐인 이름을 받지 않는다.
     // 같은 창작자 안에서 겹치는지는 application이 저장소로 확인한다.
     public void rename(String name) {
-        if (name == null || !VISIBLE_CHARACTER.matcher(name).find() || name.length() > MAX_NAME_LENGTH)
+        if (name == null || !VISIBLE_CHARACTER.matcher(name).find() || name.length() > MAX_NAME_LENGTH || hasNul(name))
             throw new BusinessException(MusicErrorCode.ARTIST_NAME_INVALID);
         this.name = name;
     }
 
-    // 소개를 바꾼다. 프로필 이미지는 업로드 방식이 정해진 뒤에 받는다.
+    // 소개를 바꾼다. NUL 문자(U+0000)가 있으면 받지 않는다. 프로필 이미지는 업로드 방식이 정해진 뒤에 받는다.
     public void updateProfile(String bio) {
+        if (bio != null && hasNul(bio))
+            throw new IllegalArgumentException("소개에 NUL 문자가 들어 있음");
         this.bio = bio;
     }
 
@@ -111,5 +113,10 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
     // 클래스의 @Getter가 만드는 getGenres()를 대신한다.
     public Set<MusicGenreCode> getGenres() {
         return Collections.unmodifiableSet(genres);
+    }
+
+    // PostgreSQL의 문자열은 NUL(U+0000)을 담지 못한다. 막지 않으면 저장할 때 실패한다.
+    private static boolean hasNul(String value) {
+        return value.indexOf('\0') >= 0;
     }
 }

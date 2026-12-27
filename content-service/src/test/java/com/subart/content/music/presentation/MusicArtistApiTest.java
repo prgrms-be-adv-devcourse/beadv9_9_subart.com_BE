@@ -38,6 +38,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -239,6 +240,32 @@ class MusicArtistApiTest {
         assertThat(countArtists()).isZero();
     }
 
+    // PostgreSQL의 문자열은 NUL(U+0000)을 담지 못한다. 막지 않으면 저장하거나 조회할 때 실패해 500이 나간다
+    @Test
+    @DisplayName("등록: 활동명, 소개, 장르 코드에 NUL 문자가 있으면 400 VALIDATION_FAILED이고 저장되지 않는다")
+    void createRejectsNul() throws Exception {
+        assertRejectedField(perform(post("/music/artists"), CREATOR, nameOnly("새벽\\u0000라디오")), "name");
+        assertRejectedField(perform(post("/music/artists"), CREATOR, """
+            {"name": "새벽 라디오", "bio": "늦은 밤\\u0000"}"""), "bio");
+        assertRejectedField(perform(post("/music/artists"), CREATOR, """
+            {"name": "새벽 라디오", "genreCodes": ["rock", "fo\\u0000lk"]}"""), "genreCodes[1]");
+
+        assertEquals(0, countArtists());
+    }
+
+    @Test
+    @DisplayName("등록과 수정이 줄바꿈이 든 소개를 똑같이 받는다")
+    void createAndUpdateAcceptLineBreakInBio() throws Exception {
+        UUID artistId = register(CREATOR, """
+            {"name": "새벽 라디오", "bio": "첫 줄\\n둘째 줄"}""");
+
+        MockHttpServletResponse updated = perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"bio": "셋째 줄\\r\\n넷째 줄"}""");
+
+        assertEquals(200, updated.getStatus());
+        assertEquals("셋째 줄\r\n넷째 줄", json(updated).get("bio").asString());
+    }
+
     @Test
     @DisplayName("등록과 수정이 줄바꿈이 든 활동명을 똑같이 받는다")
     void createAndUpdateTreatLineBreakInNameAlike() throws Exception {
@@ -417,6 +444,23 @@ class MusicArtistApiTest {
     }
 
     @Test
+    @DisplayName("수정: 활동명, 소개, 장르 코드에 NUL 문자가 있으면 400 VALIDATION_FAILED이고 바뀌지 않는다")
+    void updateRejectsNul() throws Exception {
+        UUID artistId = register(CREATOR, DAWN_RADIO);
+
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly("한낮\\u0000라디오")), "name");
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"bio": "바뀐 소개\\u0000"}"""), "bio");
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"genreCodes": ["fo\\u0000lk"]}"""), "genreCodes[0]");
+
+        entityManager.clear();
+        assertEquals("새벽 라디오", jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artistId));
+        assertEquals("늦은 밤에 듣기 좋은 포크를 만듭니다.",
+            jdbcTemplate.queryForObject("select bio from music_artist where id = ?", String.class, artistId));
+    }
+
+    @Test
     @DisplayName("수정: 한 항목이라도 거절되면 함께 보낸 다른 항목도 바뀌지 않는다")
     void updateChangesNothingWhenRejected() throws Exception {
         UUID artistId = register(CREATOR, DAWN_RADIO);
@@ -543,6 +587,12 @@ class MusicArtistApiTest {
         assertThat(response.getStatus()).isEqualTo(status);
         assertThat(response.getContentType()).startsWith("application/problem+json");
         assertThat(json(response).get("code").asString()).isEqualTo(code);
+    }
+
+    // 요청 검증이 그 항목 하나를 거절했는지 본다.
+    private void assertRejectedField(MockHttpServletResponse response, String field) throws Exception {
+        assertProblem(response, 400, "VALIDATION_FAILED");
+        assertEquals(List.of(field), fields(json(response).get("errors")));
     }
 
     private UUID ownerOf(UUID artistId) {

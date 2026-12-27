@@ -17,6 +17,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // 아티스트의 불변식. 불변식마다 위반 입력을 거부하는지 본다.
 class MusicArtistTest {
@@ -127,6 +129,17 @@ class MusicArtistTest {
         assertThat(MusicArtist.create(OWNER, name, null, List.of()).getName()).isEqualTo(name);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\u0000", "새벽\u0000라디오", "새벽 라디오\u0000"})
+    @DisplayName("NUL 문자가 든 활동명으로는 만들 수도 바꿀 수도 없다. 보이는 글자가 함께 있어도 그렇다")
+    void rejectsNameWithNul(String name) {
+        assertErrorCode(() -> MusicArtist.create(OWNER, name, null, List.of()), MusicErrorCode.ARTIST_NAME_INVALID);
+
+        MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", null, List.of());
+        assertErrorCode(() -> artist.rename(name), MusicErrorCode.ARTIST_NAME_INVALID);
+        assertEquals("새벽 라디오", artist.getName());
+    }
+
     @Test
     @DisplayName("활동명은 100자까지 받고 101자는 받지 않는다")
     void limitsNameLength() {
@@ -176,6 +189,16 @@ class MusicArtistTest {
         artist.updateProfile("새벽에 녹음한 곡을 올립니다.");
 
         assertThat(artist.getBio()).isEqualTo("새벽에 녹음한 곡을 올립니다.");
+    }
+
+    @Test
+    @DisplayName("NUL 문자가 든 소개로는 만들 수도 바꿀 수도 없고 이전 소개가 남는다")
+    void rejectsBioWithNul() {
+        assertThrows(IllegalArgumentException.class, () -> MusicArtist.create(OWNER, "새벽 라디오", "늦은 밤\u0000", List.of()));
+
+        MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", "늦은 밤의 포크", List.of());
+        assertThrows(IllegalArgumentException.class, () -> artist.updateProfile("새벽\u0000"));
+        assertEquals("늦은 밤의 포크", artist.getBio());
     }
 
     // ---- 장르
