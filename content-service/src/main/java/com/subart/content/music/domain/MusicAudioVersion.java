@@ -8,6 +8,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -98,4 +99,14 @@ public class MusicAudioVersion extends AssignedIdEntity<UUID> {
     @OneToMany(mappedBy = "audioVersion", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     @OrderBy("declaredAt")
     private List<MusicRightsDeclaration> rightsDeclarations = new ArrayList<>();
+
+    // 재생본과 권리 확인은 읽기 전용으로 내준다. 더하는 것은 음원 버전의 메서드로만 한다.
+    // 클래스의 @Getter가 만드는 getter를 대신한다.
+    public List<MusicAudioRendition> getRenditions() {
+        return Collections.unmodifiableList(renditions);
+    }
+
+    public List<MusicRightsDeclaration> getRightsDeclarations() {
+        return Collections.unmodifiableList(rightsDeclarations);
+    }
 }

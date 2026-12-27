@@ -9,6 +9,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -73,4 +74,10 @@ public class MusicRelease extends AssignedIdEntity<UUID> {
     @OneToMany(mappedBy = "release", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id.number.discNo, id.number.trackNo")
     private List<MusicReleaseTrack> tracks = new ArrayList<>();
+
+    // 트랙리스트는 읽기 전용으로 내준다. 넣고 빼는 것은 릴리스의 메서드로만 한다.
+    // 클래스의 @Getter가 만드는 getter를 대신한다.
+    public List<MusicReleaseTrack> getTracks() {
+        return Collections.unmodifiableList(tracks);
+    }
 }

@@ -9,6 +9,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -81,4 +82,14 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     // 가격 버전. 추가만 하고 지우지 않는다. 주문 항목이 참조한다
     @OneToMany(mappedBy = "track", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private List<MusicTrackPriceVersion> priceVersions = new ArrayList<>();
+
+    // 크레딧과 가격 버전은 읽기 전용으로 내준다. 넣고 빼는 것은 트랙의 메서드로만 한다.
+    // 클래스의 @Getter가 만드는 getter를 대신한다.
+    public List<MusicTrackCredit> getCredits() {
+        return Collections.unmodifiableList(credits);
+    }
+
+    public List<MusicTrackPriceVersion> getPriceVersions() {
+        return Collections.unmodifiableList(priceVersions);
+    }
 }
