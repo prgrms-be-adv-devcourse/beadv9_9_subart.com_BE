@@ -37,7 +37,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(nullable = false, updatable = false)
-    private UUID ownerCreatorId;            // 수익 귀속 창작자. user-service creators.id
+    private UUID ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
 
     @Column(nullable = false)
     private UUID primaryArtistId;           // 대표 아티스트. MusicArtist.id

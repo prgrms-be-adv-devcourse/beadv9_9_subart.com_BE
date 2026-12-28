@@ -22,7 +22,7 @@ public class MusicPlaybackEligibility extends AssignedIdEntity<MusicPlaybackElig
     private MusicEligibilitySource source;  // 자격의 원천
 
     @Column(nullable = false, unique = true)
-    private UUID sourceRefId;               // PURCHASE면 order-service permanent_entitlements.id
+    private UUID sourceRefId;               // PURCHASE면 order-service permanent_entitlement.id
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
