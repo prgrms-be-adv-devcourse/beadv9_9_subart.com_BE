@@ -186,6 +186,11 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
             .findFirst();
     }
 
+    // 공개된 트랙은 누구나 볼 수 있다. 그 밖의 상태는 소유 창작자만 본다. 비회원이면 null을 넘긴다.
+    public boolean isVisibleTo(UUID requesterCreatorId) {
+        return status == MusicPublicationStatus.PUBLISHED || ownerCreatorId.equals(requesterCreatorId);
+    }
+
     // 크레딧과 가격 버전은 읽기 전용으로 내준다. 넣고 빼는 것은 트랙의 메서드로만 한다.
     // 클래스의 @Getter가 만드는 getter를 대신한다.
     public List<MusicTrackCredit> getCredits() {

@@ -22,6 +22,7 @@ public record MusicTrackView(
     AiDisclosure aiDisclosure,
     MusicPublicationStatus status,
     Instant publishedAt,
+    MusicTrackPriceView price,  // 현재 가격. 아직 정하지 않았으면 null
     List<MusicTrackCreditView> credits
 ) {
 
@@ -39,6 +40,7 @@ public record MusicTrackView(
             track.getAiDisclosure(),
             track.getStatus(),
             track.getPublishedAt(),
+            track.currentPrice().map(MusicTrackPriceView::from).orElse(null),
             track.getCredits().stream().map(MusicTrackCreditView::from).toList()
         );
     }

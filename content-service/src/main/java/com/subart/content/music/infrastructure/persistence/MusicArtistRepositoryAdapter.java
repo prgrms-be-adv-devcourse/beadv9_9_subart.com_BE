@@ -9,6 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 // domain의 MusicArtistRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다.
@@ -31,6 +32,11 @@ class MusicArtistRepositoryAdapter implements MusicArtistRepository {
     @Override
     public boolean existsByOwnerAndName(UUID ownerCreatorId, String name) {
         return jpaRepository.existsByOwnerCreatorIdAndName(ownerCreatorId, name);
+    }
+
+    @Override
+    public boolean existAll(Set<UUID> ids) {
+        return jpaRepository.countByIdIn(ids) == ids.size();
     }
 
     // SQL을 바로 내보낸다(saveAndFlush). 커밋 때까지 미루면 유일 조건 위반이 서비스 밖에서 터져 오류 코드로 바꿀 수 없다.
