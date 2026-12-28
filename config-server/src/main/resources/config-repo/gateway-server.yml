@@ -13,11 +13,6 @@ spring:
           # 위에서부터 검사한다 — 구체적인 경로를 먼저 둔다.
           routes:
             # /units/** 가운데 다른 서비스가 소유한 하위 경로 (content-route 보다 위)
-            - id: order-rental-terms-route
-              uri: lb://order-service
-              predicates:
-                - Path=/units/*/rental-terms/**
-
             - id: consumption-unit-sessions-route
               uri: lb://consumption-service
               predicates:
