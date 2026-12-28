@@ -2,6 +2,8 @@
 
 기준일 2026-12-28. **테이블은 아직 없다.** 테이블 목록은 팀 확인을 마쳤고, 컬럼은 주문·결제 담당자끼리 정리한 안이라 결제 담당의 확인이 필요하다.
 
+주문과 결제를 한 그림으로 보려면 [order-payment-erd.dbml](../order-payment-erd.dbml)을 dbdiagram.io에 붙여 넣는다. 테이블을 바꾸면 그 파일도 함께 고친다.
+
 처리 흐름과 규칙은 [spec.md](spec.md), 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
 
 ```mermaid
