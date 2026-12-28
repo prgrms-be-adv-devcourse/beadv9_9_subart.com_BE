@@ -45,4 +45,27 @@ public class OrderItem {
     private OrderItemStatus status;
 
     private Instant endsAt;                 // 대여가 끝나는 시각. 결제가 확정될 때 채운다
+
+    // 결제가 확정됐다. 상태와 대여가 끝나는 시각을 함께 채워야 DB의 CHECK(ck_order_item_ends_at)를 지킨다
+    public void markPaid(Instant approvedAt) {
+        Instant rentalEndsAt = approvedAt.plusSeconds(durationSeconds);
+        changeStatus(OrderItemStatus.PENDING, OrderItemStatus.PAID);
+        endsAt = rentalEndsAt;
+    }
+
+    // 결제되지 않고 끝났다
+    public void cancel() {
+        changeStatus(OrderItemStatus.PENDING, OrderItemStatus.CANCELED);
+    }
+
+    // 환불이 완료됐다. 대여가 끝나는 시각은 그대로 둔다
+    public void markRefunded() {
+        changeStatus(OrderItemStatus.PAID, OrderItemStatus.REFUNDED);
+    }
+
+    private void changeStatus(OrderItemStatus from, OrderItemStatus next) {
+        if (status != from)
+            throw new IllegalStateException("주문 항목 상태를 " + status + "에서 " + next + "(으)로 바꿀 수 없음: " + id);
+        status = next;
+    }
 }
