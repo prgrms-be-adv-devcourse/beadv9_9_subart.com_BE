@@ -16,6 +16,13 @@ import java.util.Set;
 import java.util.UUID;
 
 // 대여 이용권을 만든다.
+//
+// 쓰는 곳: 결제 확정(PaymentConfirmedEvent)을 받는 주문의 리스너. 리스너는 주문 쪽 구현 순서 4단계에서 만든다.
+//   1. 리스너가 주문과 주문 항목을 PAID로 바꾼다.
+//   2. 같은 리스너가 grant(PAID로 바꾼 항목들, 이벤트의 approvedAt)를 부른다.
+//      grant는 넘겨받은 항목의 status를 본다. UPDATE 문으로 바꿨다면 바꾼 뒤에 다시 읽은 항목을 넘긴다.
+// 이 클래스에는 @EventListener를 붙이지 않는다. 항목을 PAID로 바꾸는 리스너와 따로 받으면 어느 쪽이 먼저 불릴지 정해지지 않는다.
+// 결제가 실패했을 때의 처리는 여기에 없다. 이용권은 PAID인 항목에만 만들므로 실패한 결제에는 지울 이용권이 없다.
 @Service
 @RequiredArgsConstructor
 public class EntitlementService {
