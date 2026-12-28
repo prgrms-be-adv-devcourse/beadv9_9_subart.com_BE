@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 // 주문 항목. 주문 안의 회차 하나이고 환불 단위다
@@ -42,4 +43,6 @@ public class OrderItem {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderItemStatus status;
+
+    private Instant endsAt;                 // 대여가 끝나는 시각. 결제가 확정될 때 채운다
 }
