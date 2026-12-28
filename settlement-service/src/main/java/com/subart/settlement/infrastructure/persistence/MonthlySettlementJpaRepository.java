@@ -18,4 +18,8 @@ interface MonthlySettlementJpaRepository extends JpaRepository<MonthlySettlement
     @Query("select s.id from MonthlySettlement s where s.periodStartDate = :periodStartDate and s.status = :status order by s.id")
     List<UUID> findIdsByPeriodStartDateAndStatus(@Param("periodStartDate") LocalDate periodStartDate,
                                                  @Param("status") MonthlySettlementStatus status);
+
+    @Query("select s.id from MonthlySettlement s where s.status = :status and s.scheduledPayoutDate <= :date order by s.id")
+    List<UUID> findIdsByStatusAndScheduledPayoutDateOnOrBefore(@Param("status") MonthlySettlementStatus status,
+                                                               @Param("date") LocalDate date);
 }

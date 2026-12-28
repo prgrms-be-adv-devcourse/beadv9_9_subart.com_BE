@@ -16,6 +16,9 @@ public interface MonthlySettlementRepository {
     // 그 달의 정산서 중 주어진 상태인 것의 식별자
     List<UUID> findIdsByPeriodStartDateAndStatus(LocalDate periodStartDate, MonthlySettlementStatus status);
 
+    // 지급할 때가 된 정산서의 식별자. 확정(READY)했고 지급 예정일이 date와 같거나 앞이다
+    List<UUID> findReadyIdsScheduledOnOrBefore(LocalDate date);
+
     // 저장하고 바로 DB에 보낸다. 항목도 함께 저장된다
     MonthlySettlement save(MonthlySettlement settlement);
 }

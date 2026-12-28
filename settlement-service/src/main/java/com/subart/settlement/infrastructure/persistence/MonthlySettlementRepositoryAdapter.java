@@ -35,6 +35,11 @@ class MonthlySettlementRepositoryAdapter implements MonthlySettlementRepository 
         return jpaRepository.findIdsByPeriodStartDateAndStatus(periodStartDate, status);
     }
 
+    @Override
+    public List<UUID> findReadyIdsScheduledOnOrBefore(LocalDate date) {
+        return jpaRepository.findIdsByStatusAndScheduledPayoutDateOnOrBefore(MonthlySettlementStatus.READY, date);
+    }
+
     // saveAndFlush를 쓴다. 유니크 제약 위반과 버전 충돌이 이 줄에서 나게 한다
     @Override
     public MonthlySettlement save(MonthlySettlement settlement) {

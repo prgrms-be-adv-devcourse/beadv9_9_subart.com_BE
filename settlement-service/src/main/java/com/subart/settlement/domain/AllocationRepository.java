@@ -17,6 +17,9 @@ public interface AllocationRepository {
     // 창작자 한 명의 편입 대상 배분. 인식 시각이 end보다 앞인 CALCULATED 배분을 인식 시각 순으로 돌려준다
     List<Allocation> findCalculatedByCreatorIdBefore(UUID creatorId, Instant end);
 
+    // 식별자로 여러 건을 읽는다. 지급이 끝난 정산서의 배분을 SETTLED로 바꿀 때 쓴다
+    List<Allocation> findAllByIds(List<UUID> ids);
+
     // 저장하고 바로 DB에 보낸다. 같은 주문 항목·창작자의 배분이 이미 있으면 유니크 제약에 걸린다
     Allocation save(Allocation allocation);
 }
