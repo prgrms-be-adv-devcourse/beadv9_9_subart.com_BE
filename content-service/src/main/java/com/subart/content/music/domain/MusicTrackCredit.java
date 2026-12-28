@@ -34,4 +34,23 @@ public class MusicTrackCredit {
 
     @Column(nullable = false)
     private short sortOrder;                // 표기 순서. 작은 값이 먼저
+
+    // 트랙만 만들고 고친다. 그래서 public을 붙이지 않는다.
+    MusicTrackCredit(MusicTrack track, MusicTrackCreditLine line, int sortOrder) {
+        this.id = UuidV7.generate();
+        this.track = track;
+        this.role = line.role();
+        this.displayName = line.displayName();
+        change(line.artistId(), sortOrder);
+    }
+
+    // 역할과 표기 이름은 바꾸지 않는다. 이 둘이 다르면 다른 크레딧이다.
+    void change(UUID artistId, int sortOrder) {
+        this.artistId = artistId;
+        this.sortOrder = (short) sortOrder;
+    }
+
+    boolean isFor(MusicTrackCreditLine line) {
+        return role == line.role() && displayName.equals(line.displayName());
+    }
 }

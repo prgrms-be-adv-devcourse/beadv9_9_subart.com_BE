@@ -15,10 +15,11 @@ public record MusicTrackPriceInfo(
     Currency currency,
     UUID policyVersionId,
     Instant effectiveAt,
-    UUID createdByCreatorId
+    UUID createdByCreatorId,
+    boolean added  // 이번 요청으로 새로 더했으면 true. 지금과 같은 금액이라 그대로면 false
 ) {
 
-    public static MusicTrackPriceInfo from(MusicTrackPriceVersion price) {
+    public static MusicTrackPriceInfo from(MusicTrackPriceVersion price, boolean added) {
         return new MusicTrackPriceInfo(
             price.getId(),
             price.getTrack().getId(),
@@ -26,7 +27,8 @@ public record MusicTrackPriceInfo(
             price.getPrice().getCurrency(),
             price.getPolicyVersionId(),
             price.getEffectiveAt(),
-            price.getCreatedByCreatorId()
+            price.getCreatedByCreatorId(),
+            added
         );
     }
 }

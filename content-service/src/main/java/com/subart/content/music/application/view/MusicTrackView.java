@@ -17,10 +17,12 @@ public record MusicTrackView(
     String language,
     String genreCode,
     String lyrics,
+    boolean inst,
     boolean explicit,
     AiDisclosure aiDisclosure,
     MusicPublicationStatus status,
     Instant publishedAt,
+    MusicTrackPriceView price,  // 현재 가격. 아직 정하지 않았으면 null
     List<MusicTrackCreditView> credits
 ) {
 
@@ -33,10 +35,12 @@ public record MusicTrackView(
             track.getLanguage(),
             track.getGenre() == null ? null : track.getGenre().getValue(),
             track.getLyrics(),
+            track.isInst(),
             track.isExplicit(),
             track.getAiDisclosure(),
             track.getStatus(),
             track.getPublishedAt(),
+            track.currentPrice().map(MusicTrackPriceView::from).orElse(null),
             track.getCredits().stream().map(MusicTrackCreditView::from).toList()
         );
     }

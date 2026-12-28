@@ -14,6 +14,7 @@ public record CreateTrackCommand(
     String language,
     String genreCode,
     String lyrics,
+    boolean inst,  // 연주곡이면 true
     boolean explicit,
     AiDisclosure aiDisclosure,
     List<TrackCreditCommand> credits

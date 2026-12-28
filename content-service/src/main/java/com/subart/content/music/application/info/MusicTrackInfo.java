@@ -18,6 +18,7 @@ public record MusicTrackInfo(
     String language,
     String genreCode,
     String lyrics,
+    boolean inst,
     boolean explicit,
     AiDisclosure aiDisclosure,
     MusicPublicationStatus status,
@@ -27,6 +28,7 @@ public record MusicTrackInfo(
     long revision,
     Instant createdAt,
     Instant updatedAt,
+    MusicTrackPriceInfo price,  // 현재 가격. 아직 정하지 않았으면 null
     List<MusicTrackCreditInfo> credits
 ) {
 
@@ -40,6 +42,7 @@ public record MusicTrackInfo(
             track.getLanguage(),
             track.getGenre() == null ? null : track.getGenre().getValue(),
             track.getLyrics(),
+            track.isInst(),
             track.isExplicit(),
             track.getAiDisclosure(),
             track.getStatus(),
@@ -49,6 +52,7 @@ public record MusicTrackInfo(
             track.getRevision(),
             track.getCreatedAt(),
             track.getUpdatedAt(),
+            track.currentPrice().map(price -> MusicTrackPriceInfo.from(price, false)).orElse(null),
             track.getCredits().stream().map(MusicTrackCreditInfo::from).toList()
         );
     }

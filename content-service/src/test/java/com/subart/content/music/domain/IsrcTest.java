@@ -1,5 +1,6 @@
 package com.subart.content.music.domain;
 
+import com.subart.common.error.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -7,7 +8,8 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class IsrcTest {
 
@@ -34,6 +36,7 @@ class IsrcTest {
     @ValueSource(strings = {"", "USRC1760783", "USRC176078390", "1SRC17607839", "USRC1760783A", "US-RC1-76-0783"})
     @DisplayName("형식에 맞지 않으면 거부한다")
     void rejectsInvalidForm(String value) {
-        assertThatThrownBy(() -> new Isrc(value)).isInstanceOf(IllegalArgumentException.class);
+        BusinessException e = assertThrows(BusinessException.class, () -> new Isrc(value));
+        assertEquals(MusicErrorCode.ISRC_INVALID, e.getErrorCode());
     }
 }

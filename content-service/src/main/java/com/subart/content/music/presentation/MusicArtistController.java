@@ -69,7 +69,7 @@ public class MusicArtistController {
     @ApiResponse(responseCode = "400", description = """
         요청이 규칙에 맞지 않는다. `code`로 구분한다.
         - `VALIDATION_FAILED`: 항목의 형식이 틀렸다. 어떤 항목인지 `errors`에 있다. 활동명에 보이는 글자가 없거나 100자를 넘는다, \
-        소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, NUL 문자(U+0000)가 있다
+        소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, 줄바꿈과 탭이 아닌 제어 문자가 있다
         - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르 코드가 두 번 들어 있다
         - `GENRE_NOT_SELECTABLE`: 없는 장르 코드이거나 꺼 둔 장르다
         - `BAD_REQUEST`: 본문이 JSON이 아니거나 `creatorId`가 UUID 형식이 아니다""",
@@ -106,7 +106,7 @@ public class MusicArtistController {
     @ApiResponse(responseCode = "400", description = """
         요청이 규칙에 맞지 않는다. `code`로 구분한다.
         - `VALIDATION_FAILED`: 항목의 형식이 틀렸다. 어떤 항목인지 `errors`에 있다. 활동명에 보이는 글자가 없거나 100자를 넘는다, \
-        소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, NUL 문자(U+0000)가 있다
+        소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, 줄바꿈과 탭이 아닌 제어 문자가 있다
         - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르 코드가 두 번 들어 있다
         - `GENRE_NOT_SELECTABLE`: 새로 넣은 코드가 없는 장르이거나 꺼 둔 장르다
         - `BAD_REQUEST`: 본문이 JSON이 아니거나 `artistId`, `creatorId`가 UUID 형식이 아니다""",

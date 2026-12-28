@@ -76,19 +76,19 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
         return artist;
     }
 
-    // 활동명을 바꾼다. 보이는 글자가 하나는 있어야 하고 100자를 넘을 수 없다. DB가 저장하지 못하는 NUL 문자(U+0000)도 받지 않는다.
+    // 활동명을 바꾼다. 보이는 글자가 하나는 있어야 하고 100자를 넘을 수 없다. 줄바꿈과 탭이 아닌 제어 문자도 받지 않는다.
     // 공백뿐인 이름, 폭 없는 공백이나 한글 채움 문자처럼 보이지 않는 글자뿐인 이름을 받지 않는다.
     // 같은 창작자 안에서 겹치는지는 application이 저장소로 확인한다.
     public void rename(String name) {
-        if (name == null || !VisibleCharacters.existIn(name) || name.length() > MAX_NAME_LENGTH || hasNul(name))
+        if (name == null || !VisibleCharacters.existIn(name) || name.length() > MAX_NAME_LENGTH || ControlCharacters.existIn(name))
             throw new BusinessException(MusicErrorCode.ARTIST_NAME_INVALID);
         this.name = name;
     }
 
-    // 소개를 바꾼다. 1,000자를 넘거나 NUL 문자(U+0000)가 있으면 받지 않는다. 프로필 이미지는 업로드 방식이 정해진 뒤에 받는다.
+    // 소개를 바꾼다. 1,000자를 넘거나 줄바꿈과 탭이 아닌 제어 문자가 있으면 받지 않는다. 프로필 이미지는 업로드 방식이 정해진 뒤에 받는다.
     public void updateProfile(String bio) {
-        if (bio != null && (bio.length() > MAX_BIO_LENGTH || hasNul(bio)))
-            throw new IllegalArgumentException("소개가 너무 길거나 NUL 문자가 들어 있음");
+        if (bio != null && (bio.length() > MAX_BIO_LENGTH || ControlCharacters.existIn(bio)))
+            throw new IllegalArgumentException("소개가 너무 길거나 제어 문자가 들어 있음");
         this.bio = bio;
     }
 
@@ -108,10 +108,5 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
     // 클래스의 @Getter가 만드는 getGenres()를 대신한다.
     public Set<MusicGenreCode> getGenres() {
         return Collections.unmodifiableSet(genres);
-    }
-
-    // PostgreSQL의 문자열은 NUL(U+0000)을 담지 못한다. 막지 않으면 저장할 때 실패한다.
-    private static boolean hasNul(String value) {
-        return value.indexOf('\0') >= 0;
     }
 }

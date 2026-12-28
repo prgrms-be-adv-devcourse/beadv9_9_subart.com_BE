@@ -75,6 +75,22 @@ class ArtistRequestValidationTest {
     }
 
     @Test
+    @DisplayName("등록: 소개에 백스페이스 문자가 있으면 거절한다")
+    void createRejectsControlCharacterInBio() {
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤\b", List.of("folk"));
+
+        assertFalse(validator.validate(request).isEmpty());
+    }
+
+    @Test
+    @DisplayName("등록: 소개의 줄바꿈과 탭은 받는다")
+    void createAcceptsLineBreakInBio() {
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크\r\n\t서울", List.of("folk"));
+
+        assertTrue(validator.validate(request).isEmpty());
+    }
+
+    @Test
     @DisplayName("등록: 장르가 4개면 거절한다")
     void createRejectsTooManyGenres() {
         CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크", List.of("folk", "jazz", "rock", "pop"));
