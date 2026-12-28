@@ -17,3 +17,11 @@ spring:
   # 기본값(false)에서는 Flyway가 그런 파일을 오류 없이 건너뛴다.
   flyway:
     validate-migration-naming: true
+
+# OpenAPI 문서. JSON은 /v3/api-docs, 화면은 /swagger-ui.html에서 본다.
+springdoc:
+  packages-to-scan: com.subart.settlement
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
