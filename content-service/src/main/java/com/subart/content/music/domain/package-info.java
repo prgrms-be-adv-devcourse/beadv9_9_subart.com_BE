@@ -11,5 +11,9 @@
  * <p>소유 테이블: music_genre, music_artist, music_artist_genre, music_release, music_release_track,
  * music_track, music_track_credit, music_track_price_version, music_audio_version,
  * music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant
+ *
+ * <p>DB 트리거: music_track_price_version은 행을 더할 수만 있다. UPDATE와 DELETE는 트리거
+ * tr_music_track_price_version_immutable이 거부한다(V20261228_1). 가격을 바꿀 때는 새 버전을 더한다.
+ * 테스트 데이터는 트랜잭션을 되돌려 지운다. 테스트용 DB에서 트랙을 비울 때는 TRUNCATE music_track CASCADE를 쓴다.
  */
 package com.subart.content.music.domain;
