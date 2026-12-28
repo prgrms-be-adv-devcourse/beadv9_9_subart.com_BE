@@ -1,5 +1,7 @@
 package com.subart.settlement.domain;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -8,6 +10,12 @@ public interface AllocationRepository {
 
     // 주문 항목 한 건은 창작자별로 배분이 하나다. 이미 배분했는지 볼 때 쓴다
     Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId);
+
+    // 월 정산에 넣을 배분이 있는 창작자. 인식 시각이 end보다 앞인 CALCULATED 배분을 가진 창작자다
+    List<UUID> findCreatorIdsWithCalculatedBefore(Instant end);
+
+    // 창작자 한 명의 편입 대상 배분. 인식 시각이 end보다 앞인 CALCULATED 배분을 인식 시각 순으로 돌려준다
+    List<Allocation> findCalculatedByCreatorIdBefore(UUID creatorId, Instant end);
 
     // 저장하고 바로 DB에 보낸다. 같은 주문 항목·창작자의 배분이 이미 있으면 유니크 제약에 걸린다
     Allocation save(Allocation allocation);

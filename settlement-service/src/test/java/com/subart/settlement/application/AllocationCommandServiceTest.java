@@ -173,6 +173,17 @@ class AllocationCommandServiceTest {
                 .findFirst();
         }
 
+        // 월 정산에서 쓰는 조회. 이 테스트에서는 부르지 않는다
+        @Override
+        public List<UUID> findCreatorIdsWithCalculatedBefore(Instant end) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Allocation> findCalculatedByCreatorIdBefore(UUID creatorId, Instant end) {
+            throw new UnsupportedOperationException();
+        }
+
         @Override
         public Allocation save(Allocation allocation) {
             if (failSaveWithoutInserting) {

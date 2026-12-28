@@ -2,8 +2,11 @@ package com.subart.settlement.infrastructure.persistence;
 
 import com.subart.settlement.domain.Allocation;
 import com.subart.settlement.domain.AllocationRepository;
+import com.subart.settlement.domain.AllocationStatus;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,6 +23,17 @@ class AllocationRepositoryAdapter implements AllocationRepository {
     @Override
     public Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId) {
         return jpaRepository.findByOrderItemIdAndCreatorId(orderItemId, creatorId);
+    }
+
+    @Override
+    public List<UUID> findCreatorIdsWithCalculatedBefore(Instant end) {
+        return jpaRepository.findCreatorIdsByStatusAndRecognizedAtBefore(AllocationStatus.CALCULATED, end);
+    }
+
+    @Override
+    public List<Allocation> findCalculatedByCreatorIdBefore(UUID creatorId, Instant end) {
+        return jpaRepository.findByCreatorIdAndStatusAndRecognizedAtBeforeOrderByRecognizedAtAscIdAsc(
+            creatorId, AllocationStatus.CALCULATED, end);
     }
 
     // saveAndFlush를 쓴다. save만 하면 INSERT가 트랜잭션 끝까지 미뤄져서 유니크 제약 위반이 이 줄에서 나지 않는다
