@@ -10,7 +10,7 @@ import java.util.UUID;
 // 임시 구현. 결제를 저장하지 않고, 모든 결제가 아직 시작되지 않았다(READY)고 답한다.
 // 결제 패키지에 PaymentFacade의 구현이 생기면 이 클래스를 지운다.
 @Component
-class TemporaryPaymentFacade implements PaymentFacade {
+class FakePaymentFacade implements PaymentFacade {
 
     @Override
     public void prepare(UUID orderId, UUID memberId, BigDecimal amount) {
