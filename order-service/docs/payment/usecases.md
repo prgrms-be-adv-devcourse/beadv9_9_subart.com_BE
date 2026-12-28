@@ -9,8 +9,8 @@
 | 유즈케이스 | 누가 | 결과 |
 |---|---|---|
 | [결제 1. 캐시 충전](#결제-1-캐시-충전) | 독자 | 캐시와 보너스 포인트가 늘어난다 |
-| [결제 2. 예치금으로 회차 결제](#결제-2-예치금으로-회차-결제) | 독자 | 주문 `PAID`, 이용권 생성 |
-| [결제 3. 카드로 회차 결제](#결제-3-카드로-회차-결제) | 독자 | 주문 `PAID`, 이용권 생성 |
+| [결제 2. 예치금으로 회차 결제](#결제-2-예치금으로-회차-결제) | 독자 | 주문 `PAID`. 이벤트를 받은 `content-service`가 이용권을 만든다 |
+| [결제 3. 카드로 회차 결제](#결제-3-카드로-회차-결제) | 독자 | 주문 `PAID`. 이벤트를 받은 `content-service`가 이용권을 만든다 |
 | [결제 4. 끝나지 않은 결제 정리](#결제-4-끝나지-않은-결제-정리) | 시스템 | 만료하거나 PG에 물어 확정한다 |
 | [결제 5. 회차 환불](#결제-5-회차-환불) | 독자 | 항목 `REFUNDED`, 낸 곳으로 환불 |
 | [결제 6. 잔액과 이용 내역 조회](#결제-6-잔액과-이용-내역-조회) | 독자 | 캐시와 포인트의 잔액과 변동을 본다 |
@@ -22,7 +22,7 @@
 
 그림의 "주문"과 "결제"는 `order-service` 안의 두 패키지다. API 경로는 아직 정하지 않아 적지 않았다. (Q6)
 
-**정산에 알리는 방식은 미정이다.** 설계안은 이벤트로 보내지만 정산은 API 호출로 받는 것으로 시작할 계획이다. (Q27) 그림에서는 설계안의 이벤트를 점선으로 그렸다.
+**정산에 알리는 방식은 미정이다.** 설계안은 이벤트로 보내지만 정산은 API 호출로 받는 것으로 시작할 계획이다. (Q27) 그림에서는 설계안의 이벤트를 점선으로 그렸다. `content-service`와 주고받는 방식도 소설 담당과 맞추기 전의 제안이다.
 
 ## 결제 1. 캐시 충전
 
@@ -67,7 +67,7 @@ sequenceDiagram
     actor R as 독자
     participant P as 결제
     participant O as 주문
-    participant S as 정산
+    participant S as 콘텐츠, 정산
     Note over R,O: 주문 PENDING, 결제 READY
     R->>P: 예치금 결제 (사용할 포인트)
     alt 포인트를 너무 많이 입력했거나, 캐시가 모자라거나, 이미 처리된 결제
@@ -77,10 +77,10 @@ sequenceDiagram
             Note over P,O: 한 트랜잭션
             Note over P: 결제 CONFIRMED, 포인트와 캐시 차감, 이력 저장
             P->>O: 결제 확정
-            Note over O: 주문 PAID, 이용권 생성, 장바구니 정리
+            Note over O: 주문 PAID, 끝나는 시각 기록, 장바구니 정리
         end
         P-->>R: 대여 완료
-        P--)S: 결제 확정 알림
+        P--)S: 결제 확정 이벤트
     end
 ```
 
@@ -98,7 +98,7 @@ sequenceDiagram
     participant P as 결제
     participant O as 주문
     participant G as PG
-    participant S as 정산
+    participant S as 콘텐츠, 정산
     Note over R,O: 주문 PENDING, 결제 READY
     R->>G: 카드 인증
     R->>P: 승인 요청
@@ -110,10 +110,10 @@ sequenceDiagram
             Note over P,O: 한 트랜잭션
             Note over P: 결제 CONFIRMED
             P->>O: 결제 확정
-            Note over O: 주문 PAID, 이용권 생성, 장바구니 정리
+            Note over O: 주문 PAID, 끝나는 시각 기록, 장바구니 정리
         end
         P-->>R: 대여 완료
-        P--)S: 결제 확정 알림
+        P--)S: 결제 확정 이벤트
     else 거절
         G-->>P: 거절
         Note over P: 결제 FAILED
@@ -125,7 +125,7 @@ sequenceDiagram
     end
 ```
 
-`APPROVING`을 먼저 저장하는 것은 승인 요청이 두 번 나가지 않게 하기 위해서다. 결제 확정과 이용권 생성을 묶는 것은 돈만 빠지고 못 읽는 상태를 남기지 않기 위해서다.
+`APPROVING`을 먼저 저장하는 것은 승인 요청이 두 번 나가지 않게 하기 위해서다. 결제 확정과 이벤트 저장을 묶는 것은 돈만 빠지고 이용권이 생기지 않는 상태를 남기지 않기 위해서다. 이용권은 `content-service`가 이벤트를 처리할 때 생긴다. ([주문 4](../order/usecases.md#주문-4-회차-열람))
 
 - 규칙: [카드로 회차 결제](spec.md#3-카드로-회차-결제)
 - 미정: 돈은 나갔는데 주문이 이미 실패한 경우의 처리 (Q24)
@@ -171,47 +171,56 @@ sequenceDiagram
     actor R as 독자
     participant P as 결제
     participant O as 주문
+    participant C as content-service
     participant G as PG
     participant S as 정산
     R->>P: 회차 환불 요청
-    P->>O: 환불할 수 있는지 확인하고 이용권 회수
-    alt 이미 읽었거나 7일이 지남
-        O-->>P: 거절
+    P->>O: 환불할 수 있는 항목인지 확인
+    O-->>P: 가능 (본인, 7일 이내)
+    Note over P: 환불 REQUESTED 저장
+    P->>C: 읽지 않았으면 이용권 회수
+    alt 이미 읽음
+        C-->>P: 거절
+        Note over P: 환불 FAILED
         P-->>R: 거절
-    else 예치금으로 낸 회차
-        Note over P: 캐시를 먼저, 그다음 포인트 복원. 환불 COMPLETED
-        P->>O: 환불 완료
-        Note over O: 항목 REFUNDED
-        P-->>R: 환불 완료
-        P--)S: 환불 완료 알림
-    else 카드로 낸 회차
-        Note over P: 환불 REQUESTED
-        P--)S: 환불 요청 알림 (지급 보류)
-        P->>G: 부분 취소
-        alt 성공
-            G-->>P: 성공
-            Note over P: 환불 COMPLETED
+    else 응답 없음
+        Note over P: 돈을 돌려주지 않고 같은 요청을 다시 보낸다
+    else 회수함
+        C-->>P: 성공. 이제 읽을 수 없다
+        alt 예치금으로 낸 회차
+            Note over P: 캐시를 먼저, 그다음 포인트 복원. 환불 COMPLETED
             P->>O: 환불 완료
             Note over O: 항목 REFUNDED
             P-->>R: 환불 완료
-            P--)S: 환불 완료 알림
-        else 거절
-            G-->>P: 거절
-            Note over P: 환불 FAILED
-            P->>O: 환불 거절
-            Note over O: 이용권을 되돌려 다시 읽을 수 있다
-            P-->>R: 환불 실패
-            P--)S: 환불 거절 알림
-        else 응답 없음
-            Note over P,O: 환불 UNKNOWN. PG에 조회해 확정할 때까지 읽을 수 없다
+            P--)S: 환불 완료 이벤트
+        else 카드로 낸 회차
+            P--)S: 환불 요청 이벤트 (지급 보류)
+            P->>G: 부분 취소
+            alt 성공
+                G-->>P: 성공
+                Note over P: 환불 COMPLETED
+                P->>O: 환불 완료
+                Note over O: 항목 REFUNDED
+                P-->>R: 환불 완료
+                P--)S: 환불 완료 이벤트
+            else 거절
+                G-->>P: 거절
+                Note over P: 환불 FAILED
+                P-->>R: 환불 실패
+                P--)C: 환불 거절 이벤트
+                Note over C: 이용권을 되살린다
+                P--)S: 환불 거절 이벤트
+            else 응답 없음
+                Note over P: 환불 UNKNOWN. PG에 조회해 확정한다
+            end
         end
     end
 ```
 
-환불이 끝날 때까지 같은 회차를 다시 빌릴 수 없고, 완료되면 빌릴 수 있다.
+이용권을 먼저 회수하고 돈을 돌려준다. 순서가 반대면 환불받은 회차를 읽을 수 있기 때문이다. 환불이 끝날 때까지 같은 회차를 다시 빌릴 수 없고, 완료되면 빌릴 수 있다.
 
-- 규칙: [회차 환불](spec.md#7-회차-환불), 이용권 회수 조건은 [주문 spec.md](../order/spec.md#이용권)
-- 미정: 거절된 뒤 다시 요청할 때(Q4), 예치금 환불을 정산이 받는 방식(Q5), 기간이 끝난 미열람 회차(Q9)
+- 규칙: [회차 환불](spec.md#7-회차-환불), [content-service와의 계약](../order/spec.md#8-content-service와의-계약)
+- 미정: 회수 API의 모양(Q30), 회수 응답이 계속 없을 때(Q31), 이용권이 생기기 전의 환불(Q34), 거절된 뒤 다시 요청할 때(Q4), 예치금 환불을 정산이 받는 방식(Q5), 기간이 끝난 미열람 회차(Q9)
 
 ## 결제 6. 잔액과 이용 내역 조회
 
@@ -245,11 +254,10 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     state "환불" as ref {
-        [*] --> REQUESTED: 카드 환불
-        [*] --> COMPLETED: 예치금 환불
-        REQUESTED --> COMPLETED: 성공
-        REQUESTED --> FAILED: 거절
-        REQUESTED --> UNKNOWN: 응답 없음
+        [*] --> REQUESTED: 환불 요청
+        REQUESTED --> COMPLETED: 회수하고 돌려줌
+        REQUESTED --> FAILED: 이미 읽음, PG 거절
+        REQUESTED --> UNKNOWN: PG 응답 없음
         UNKNOWN --> COMPLETED: 조회 결과 성공
         UNKNOWN --> FAILED: 조회 결과 거절
     }

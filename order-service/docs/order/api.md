@@ -21,8 +21,7 @@
 
 아직 정하지 않은 API:
 
-- 내 대여 조회 (Q17)
-- 이용권 확인과 첫 열람 기록 (Q15)
+- 이용권 회수. `content-service`가 제공하고 환불할 때 `order-service`가 부른다 (Q30)
 - 결제, 충전, 환불, 지갑 (Q6). 정해지면 `docs/payment/api.md`를 만든다.
 
 ## 주문 응답
@@ -40,7 +39,9 @@
 }
 ```
 
-`rentalEndsAt`은 결제가 확정되기 전에는 `null`이다.
+`rentalEndsAt`은 `order_item.ends_at`이다. 결제가 확정되기 전에는 `null`이다. 이 시각이 남았어도 환불 중이거나 환불된 회차는 읽을 수 없으므로, 읽을 수 있는지는 `content-service`가 판단한다.
+
+지금 읽을 수 있는 회차의 목록과 회차 열람은 `content-service`의 API로 제공하는 것을 제안한다. (Q17)
 
 ## 오류 코드
 

@@ -155,7 +155,7 @@ erDiagram
 | `aggregate_type` | `varchar` | 미정 | `PAYMENT` 또는 `REFUND` |
 | `aggregate_id` | `uuid` | 미정 | 결제나 환불의 식별자 |
 | `event_type` | `varchar` | 미정 | 결제 확정, 환불 요청·거절·완료 |
-| `payload` | `json` | 미정 | 이벤트 내용. [spec.md의 9장](spec.md#9-정산에-보내는-이벤트) |
+| `payload` | `json` | 미정 | 이벤트 내용. [spec.md의 9장](spec.md#9-다른-서비스에-보내는-이벤트) |
 | `published_at` | `timestamptz` | 가능 | 발행 시각. 비어 있으면 아직 보내지 않은 것이다 |
 | `created_at` | `timestamptz` | 미정 | 만든 시각 |
 
@@ -174,9 +174,9 @@ erDiagram
 | | `CONFIRMED` | 확정 |
 | | `FAILED` | 거절, 만료, 새 주문으로 교체. 이유는 `payment_history.reason`에만 남는다 |
 | | `UNKNOWN` | PG 응답 없음. 조회해 확정한다 |
-| `refund_status` | `REQUESTED` | 카드 환불 요청 중 |
+| `refund_status` | `REQUESTED` | 이용권 회수나 PG 취소를 기다리는 중. 둘을 어떻게 구분할지는 미정 (Q31) |
 | | `COMPLETED` | 완료 |
-| | `FAILED` | PG가 거절 |
+| | `FAILED` | 이미 읽어서 회수하지 못했거나 PG가 거절 |
 | | `UNKNOWN` | PG 응답 없음. 조회해 확정한다 |
 | `wallet_kind` | `CASH`, `POINT` | 캐시, 포인트 |
 | `wallet_history_type` | `CHARGE` | 캐시 충전 |
