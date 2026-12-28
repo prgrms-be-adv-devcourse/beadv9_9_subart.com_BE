@@ -1,0 +1,33 @@
+package com.subart.order.domain;
+
+import com.subart.common.error.ErrorCategory;
+import com.subart.common.error.ErrorCode;
+
+// 주문 패키지의 오류 코드. 응답의 code로 나가므로 한 번 내보낸 이름은 바꾸지 않는다.
+public enum OrderErrorCode implements ErrorCode {
+
+    CART_ITEM_DUPLICATED(ErrorCategory.CONFLICT, "이미 장바구니에 담은 회차입니다.");
+
+    private final ErrorCategory category;
+    private final String message;
+
+    OrderErrorCode(ErrorCategory category, String message) {
+        this.category = category;
+        this.message = message;
+    }
+
+    @Override
+    public String code() {
+        return name();
+    }
+
+    @Override
+    public ErrorCategory category() {
+        return category;
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
+}
