@@ -110,27 +110,24 @@ class OrderSchemaMigrationTest {
     @DisplayName("앞 항목이 결제 대기가 아니면 같은 회차를 다시 저장할 수 있다")
     void allowsPendingItemAfterFinishedOnes() {
         insertOrderItem("CANCELED");
-        insertOrderItem("CANCELED");
+        insertOrderItem("REFUNDED");
         insertOrderItem("PENDING");
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM order_item WHERE member_id = ?", Long.class, memberId)).isEqualTo(3);
     }
 
-    @ParameterizedTest(name = "{2}")
-    @CsvSource({
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource(quoteCharacter = '"', value = {
             "orders, total_amount = 0, ck_orders_total_amount",
             "order_item, price = 0, ck_order_item_price",
             "order_item, duration_seconds = 0, ck_order_item_duration_seconds",
-            "rental_entitlement, ends_at = starts_at, ck_rental_entitlement_period"
+            "order_item, ends_at = NULL, ck_order_item_ends_at",
+            "order_item, status = 'CANCELED', ck_order_item_ends_at"
     })
-    @DisplayName("0 이하의 금액과 대여 시간, 끝이 시작보다 늦지 않은 이용권을 거부한다")
+    @DisplayName("0 이하의 금액과 대여 시간, 상태와 맞지 않는 대여 종료 시각을 거부한다")
     void rejectsInvalidValues(String table, String assignment, String constraint) {
-        UUID orderItemId = insertOrderItem("PAID");
-        jdbcTemplate.update("""
-                INSERT INTO rental_entitlement (id, order_item_id, member_id, unit_id, starts_at, ends_at)
-                VALUES (?, ?, ?, ?, now(), now() + interval '72 hours')
-                """, UUID.randomUUID(), orderItemId, memberId, unitId);
+        insertOrderItem("PAID");
 
         assertThatThrownBy(() -> jdbcTemplate.update("UPDATE " + table + " SET " + assignment))
                 .isInstanceOf(DataIntegrityViolationException.class)
@@ -145,9 +142,9 @@ class OrderSchemaMigrationTest {
                 VALUES (?, ?, ?, 700, 'PENDING', now())
                 """, orderId, memberId, orderId.toString());
         jdbcTemplate.update("""
-                INSERT INTO order_item (id, order_id, member_id, unit_id, creator_id, price, duration_seconds, status)
-                VALUES (?, ?, ?, ?, ?, 700, 259200, ?)
-                """, orderItemId, orderId, memberId, unitId, UUID.randomUUID(), status);
+                INSERT INTO order_item (id, order_id, member_id, unit_id, creator_id, price, duration_seconds, status, ends_at)
+                VALUES (?, ?, ?, ?, ?, 700, 259200, ?, CASE WHEN ? THEN now() + interval '72 hours' END)
+                """, orderItemId, orderId, memberId, unitId, UUID.randomUUID(), status, List.of("PAID", "REFUNDED").contains(status));
         return orderItemId;
     }
 }

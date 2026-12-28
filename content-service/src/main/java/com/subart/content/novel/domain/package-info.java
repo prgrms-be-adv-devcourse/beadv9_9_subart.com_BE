@@ -8,6 +8,6 @@
  * <p>ERD v1.16 설계 영역: 콘텐츠(02).
  *
  * <p>소유 테이블: series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews,
- * banner_placements, content_reports, content_report_actions
+ * banner_placements, content_reports, content_report_actions, rental_entitlement
  */
 package com.subart.content.novel.domain;
