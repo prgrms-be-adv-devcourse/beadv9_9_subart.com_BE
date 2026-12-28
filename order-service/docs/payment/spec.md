@@ -19,10 +19,10 @@
 |---|---|
 | 카드(PG)로 회차 결제, 예치금으로 회차 결제 | 카드와 예치금을 섞은 결제 |
 | 캐시 충전과 보너스 포인트 지급 | 충전 환불 |
-| 회차 단위 환불 | 운영자 환불 |
+| 회차 단위 환불 | 환불 요청 접수와 7일 이내인지 확인 (주문 패키지), 운영자 환불 |
 | 결제 만료와 결과를 모르는 결제의 확정 | PG 웹훅 수신. 승인 응답과 조회로 확정한다 |
 | 잔액과 이용 내역 조회 | 포인트 만료, 출석·이벤트 지급 |
-| 콘텐츠와 정산에 보낼 이벤트 기록 | 정산 처리, 이용권 관리 |
+| 결제와 환불의 결과를 주문에 내부 이벤트로 알리기 | 다른 서비스에 보낼 이벤트 기록 (주문 패키지), 정산 처리, 이용권 관리 (주문 패키지) |
 
 ## 2. 상태 전이
 
@@ -44,14 +44,14 @@
 
 | 전이 | 언제 |
 |---|---|
-| → `REQUESTED` | 환불 요청. 이용권을 회수하기 전에 저장한다 |
+| → `REQUESTED` | 환불 요청. 열람을 멈추기 전에 저장한다 |
 | `REQUESTED` → `FAILED` | `content-service`가 이미 읽었다고 답함 |
-| `REQUESTED` → `COMPLETED` | 예치금 결제에서 이용권 회수에 성공하고 잔액을 복원함 |
+| `REQUESTED` → `COMPLETED` | 예치금 결제에서 열람을 멈추고 잔액을 복원함 |
 | `REQUESTED` → `COMPLETED` / `FAILED` | 카드 결제에서 PG 부분 취소 성공 / 거절 |
 | `REQUESTED` → `UNKNOWN` | PG 응답 없음 |
 | `UNKNOWN` → `COMPLETED` / `FAILED` | PG에 조회한 결과 |
 
-이용권 회수를 기다리는 동안에도 `REQUESTED`다. 회수까지 끝났는지를 어떻게 구분해 저장할지는 미정이다. (Q31) `FAILED` 뒤의 재요청도 미정이다. (Q4)
+열람 정지를 기다리는 동안에도 `REQUESTED`다. 정지까지 끝났는지를 어떻게 구분해 저장할지는 미정이다. (Q31) `FAILED` 뒤의 재요청도 미정이다. (Q4)
 
 ## 3. 카드로 회차 결제
 
@@ -64,11 +64,11 @@
 
 | PG 결과 | 한 트랜잭션에서 하는 일 |
 |---|---|
-| 승인 | 결제 `CONFIRMED`, 주문의 `confirmPaid` 호출(주문·항목 `PAID`, `ends_at` 기록, 장바구니 정리), `PaymentConfirmed` 기록 |
-| 거절 | 결제 `FAILED`, 주문의 `fail` 호출(주문 `FAILED`, 항목 `CANCELED`) |
+| 승인 | 결제 `CONFIRMED`, `PaymentConfirmedEvent` 발행. 주문이 받아 주문·항목 `PAID`, `ends_at` 기록, 이용권 생성, 장바구니 정리, 외부 이벤트 기록을 한다 |
+| 거절 | 결제 `FAILED`, `PaymentFailedEvent` 발행. 주문이 받아 주문 `FAILED`, 항목 `CANCELED`로 바꾼다 |
 | 응답 없음 | 결제 `UNKNOWN`. 주문은 `PENDING`으로 둔다 |
 
-`confirmPaid`가 `FAILED` 주문을 만나면 예외로 롤백한다. 그 뒤 승인된 돈을 어떻게 처리할지는 미정이다. (Q24)
+주문이 이미 `FAILED`면 주문 리스너가 예외를 던져 결제까지 롤백한다. 그 뒤 승인된 돈을 어떻게 처리할지는 미정이다. (Q24)
 
 ## 4. 예치금으로 회차 결제
 
@@ -86,7 +86,7 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
    ```
 
 5. `USE` 이력을 `kind`마다 한 줄씩 남긴다.
-6. `confirmPaid`를 호출하고 `PaymentConfirmed`를 기록한다.
+6. `PaymentConfirmedEvent`를 발행한다. 주문이 받아 하는 일은 3장의 승인과 같다.
 
 3~6 가운데 하나라도 실패하면 모두 롤백한다. 같은 주문을 카드와 예치금으로 동시에 내도 `READY`를 먼저 바꾼 쪽만 성공한다.
 
@@ -100,13 +100,13 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 
 - 보너스 포인트는 충전액의 5%다. 비율은 임의 값이고(Q19) 원 미만 처리는 미정이다. (Q7)
 - 거절되면 잔액은 바뀌지 않는다. 응답이 없으면 `UNKNOWN`으로 두고 조회해 확정한다.
-- 매출이 아니므로 정산 이벤트를 보내지 않는다.
+- 주문이 없고 매출도 아니므로 내부 이벤트를 발행하지 않는다.
 
 ## 6. 만료와 결과를 모르는 결제
 
 | 남은 상태 | 처리 |
 |---|---|
-| `READY`, 만든 지 30분 경과 (Q18) | 결제 `FAILED`, 주문의 `fail` 호출. 충전은 결제만 바꾼다 |
+| `READY`, 만든 지 30분 경과 (Q18) | 결제 `FAILED`, `PaymentFailedEvent` 발행. 충전은 결제만 바꾼다 |
 | `APPROVING`, `UNKNOWN` | 이미 청구됐을 수 있어 만료시키지 않는다. PG에 조회해 승인됐으면 3장의 승인 처리, 아니면 `FAILED` |
 
 만료와 승인 요청이 겹치면 `READY`를 먼저 바꾼 쪽만 성공한다. 조회 주기와 `APPROVING`을 얼마나 기다린 뒤 조회할지는 미정이다. (Q18)
@@ -115,27 +115,29 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 
 조건: 결제 후 7일 이내이고 한 번도 읽지 않은 회차. 7일은 주문이, 읽었는지는 `content-service`가 확인한다. 회차 단위로 전액을 낸 곳으로 돌려준다. 대여 기간이 끝난 미열람 회차는 미정이다. (Q9)
 
-**이용권을 회수했다는 답을 받은 뒤에만 돈을 돌려준다.** 회수를 이벤트로 보내면 도착하기 전에 읽고 환불까지 받을 수 있어서 API로 부른다. 소설 담당과 맞추기 전의 제안이다. (Q30)
+**열람을 멈췄다는 답을 받은 뒤에만 돈을 돌려준다.** 이벤트로 멈추면 도착하기 전에 읽고 환불까지 받을 수 있어서 API로 부른다. API의 모양은 소설 쪽 초안이다. (Q30)
 
-1. 주문의 `checkRefundable`을 호출한다. 거절되면 끝낸다.
-2. 환불을 `REQUESTED`로 저장하고 **커밋한다.** 먼저 저장해야 회수 뒤에 서버가 멈춰도 남은 환불을 찾아 이어 갈 수 있다.
-3. 트랜잭션 밖에서 `content-service`에 회수를 요청한다. `refundId`를 함께 보내 같은 요청인지 알 수 있게 한다.
+1. 주문이 독자의 환불 요청을 받아 환불할 수 있는 항목인지 확인하고 `requestRefund`를 호출한다.
+2. 환불을 `REQUESTED`로 저장하고 **커밋한다.** 먼저 저장해야 열람을 멈춘 뒤에 서버가 멈춰도 남은 환불을 찾아 이어 갈 수 있다.
+3. 트랜잭션 밖에서 `content-service`에 열람 정지를 요청한다. 이용권은 `rentalEntitlementId`로 가리킨다.
 
-| 회수 응답 | 처리 |
+| 정지 응답 | 처리 |
 |---|---|
-| 회수함 | 4번으로 간다 |
-| 이미 읽음 | 환불 `FAILED`. 돈은 움직이지 않는다 |
-| 응답 없음 | 회수됐을 수도 있다. 환불을 `REQUESTED`로 두고 같은 요청을 다시 보낸다. 돈은 움직이지 않는다. 주기와 한도는 미정이다 (Q31) |
-| 이용권이 아직 없음 | 결제 확정 이벤트가 처리되기 전이다. 처리는 미정이다 (Q34) |
+| 멈춤 | 4번으로 간다 |
+| 이미 읽음 | 환불 `FAILED`. 돈은 움직이지 않는다. 멈춘 열람이 없으므로 내부 이벤트를 발행하지 않는다 |
+| 응답 없음 | 멈췄을 수도 있다. 환불을 `REQUESTED`로 두고 같은 요청을 다시 보낸다. 돈은 움직이지 않는다. 주기와 한도는 미정이다 (Q31) |
+| 열람 자격이 아직 없음 | `EntitlementGranted`가 처리되기 전이다. 처리는 미정이다 (Q34) |
 
-4. 회수한 뒤 돈을 돌려준다.
+4. 열람을 멈춘 뒤 돈을 돌려준다.
 
 | | 예치금 결제 | 카드 결제 |
 |---|---|---|
-| 돌려주기 | 한 트랜잭션에서 잔액 복원, `REFUND` 이력, 환불 `COMPLETED`, `completeRefund` 호출, `RefundCompleted` 기록 | `RefundRequested`를 기록하고 PG에 부분 취소를 요청한다 |
-| 성공 | 위에서 끝난다 | 환불 `COMPLETED`, `completeRefund` 호출, `RefundCompleted` 기록 |
-| 거절 | 해당 없음 | 환불 `FAILED`, `RefundRejected` 기록. `content-service`가 이 이벤트를 받아 이용권을 되살린다 (Q35) |
-| 응답 없음 | 해당 없음 | 환불 `UNKNOWN`. 조회해 확정할 때까지 이용권은 회수된 채로 둔다 |
+| 돌려주기 | 한 트랜잭션에서 잔액 복원, `REFUND` 이력, 환불 `COMPLETED`, `RefundCompletedEvent` 발행 | `RefundRequestedEvent`를 발행하고 커밋한 뒤, 트랜잭션 밖에서 PG에 부분 취소를 요청한다 |
+| 성공 | 위에서 끝난다 | 한 트랜잭션에서 환불 `COMPLETED`, `RefundCompletedEvent` 발행 |
+| 거절 | 해당 없음 | 한 트랜잭션에서 환불 `FAILED`, `RefundRejectedEvent` 발행. 주문이 기록한 `EntitlementRestored`로 `content-service`가 열람을 되돌린다 (Q35) |
+| 응답 없음 | 해당 없음 | 환불 `UNKNOWN`. 조회해 확정할 때까지 열람은 멈춘 채로 둔다 |
+
+주문은 이 내부 이벤트들을 받아 항목과 이용권을 바꾸고 외부 이벤트를 기록한다. `RefundRequestedEvent`는 열람 정지를 마쳤다고 저장하는 트랜잭션에서 발행한다. 그래야 정지를 다시 시도해도 두 번 나가지 않는다. 정지 완료를 저장하는 방법은 미정이다. (Q31)
 
 ### 예치금으로 돌려줄 때의 순서
 
@@ -147,13 +149,13 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 
 환불이 완료될 때까지 같은 회차를 다시 빌릴 수 없다.
 
-| 환불 상태 | 이용권 (`content-service`) | 주문 항목 | 읽기 | 재대여 |
+| 환불 상태 | 열람 (`content-service`) | 주문 항목 | 읽기 | 재대여 |
 |---|---|---|---|---|
 | 없음 | 유효 | `PAID` | 가능 | 거절 |
-| `REQUESTED`, 회수 전 | 유효 | `PAID` | 가능. 읽으면 회수가 거절된다 | 거절 |
-| `REQUESTED`, 회수 뒤와 `UNKNOWN` | 회수됨 | `PAID` | 불가 | 거절 |
-| `FAILED` | 유효. PG 거절이면 되살린다 | `PAID` | 가능. 되살리는 이벤트가 처리될 때까지는 불가 | 거절 |
-| `COMPLETED` | 회수됨 | `REFUNDED` | 불가 | 가능 |
+| `REQUESTED`, 정지 전 | 유효 | `PAID` | 가능. 읽으면 정지가 거절된다 | 거절 |
+| `REQUESTED`, 정지 뒤와 `UNKNOWN` | 멈춤 | `PAID` | 불가 | 거절 |
+| `FAILED` | 유효. PG 거절이면 되돌린다 | `PAID` | 가능. 되돌리는 이벤트가 처리될 때까지는 불가 | 거절 |
+| `COMPLETED` | 회수됨. 이벤트가 처리될 때까지는 멈춤 | `REFUNDED` | 불가 | 가능 |
 
 대여 기간이 남은 회차를 기준으로 한 표다.
 
@@ -163,35 +165,40 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 
 ## 9. 다른 서비스에 보내는 이벤트
 
-상태를 바꾸는 트랜잭션에서 `outbox_event`에 쓰고, 릴레이가 Kafka로 발행한다. 최소 한 번 발행하므로 중복이 올 수 있다. 릴레이 방식은 미정이다. (Q22)
+**기록은 주문이 한다.** 주문이 결제의 내부 이벤트를 받아 같은 트랜잭션에서 `outbox_event`에 쓰고, 릴레이가 Kafka로 발행한다. 여기의 이벤트는 모두 외부 이벤트다. 내부 이벤트와의 구분은 [주문 spec.md의 7장](../order/spec.md#7-결제-패키지와의-계약)에 있다. 최소 한 번 발행하므로 중복이 올 수 있다. 릴레이 방식은 미정이다. (Q22)
 
-- **콘텐츠:** 결제 확정으로 이용권을 만들고, 환불 거절로 이용권을 되살린다. 담는 값은 소설 담당과 맞추기 전의 제안이다. (Q32)
+- **콘텐츠:** 이용권의 생성, 복원, 회수를 알린다. 이름과 담는 값은 소설 쪽 초안을 따르며 맞추기 전이다. (Q32)
 - **정산:** 매출 확정을 이벤트가 아니라 API 호출로 받는 것으로 시작할 계획이라 연동 방식을 맞춰야 한다. (Q27)
 
-모든 이벤트에 고유 식별자와 발생 시각을 담는다. 받는 쪽은 식별자로 중복을 거른다. 이벤트 하나를 콘텐츠와 정산이 함께 읽는 것을 제안한다.
+모든 이벤트에 고유 식별자와 발생 시각을 담는다. 받는 쪽은 식별자로 중복을 거른다. 콘텐츠와 정산은 필요한 값이 달라 이벤트를 따로 보낸다.
 
 | 이벤트 | 담는 값 | 보내는 때 | 받는 쪽 |
 |---|---|---|---|
-| `PaymentConfirmed` | `paymentId`, `orderId`, `memberId`, 결제 승인 시각, 회차별 `orderItemId`·`unitId`·`endsAt`·`creatorId`·`price` | 회차 결제 확정 (카드, 예치금) | 콘텐츠, 정산 |
-| `RefundRequested` | `refundId`, `paymentId`, `orderItemId`, `creatorId`, 발생 시각 | 카드 환불에서 이용권을 회수한 뒤 | 정산 |
-| `RefundRejected` | 위와 같음 | PG가 환불 거절 | 콘텐츠, 정산 |
+| `PaymentConfirmed` | `paymentId`, `orderId`, `memberId`, 결제 승인 시각, 회차별 `orderItemId`·`creatorId`·`price` | 회차 결제 확정 (카드, 예치금) | 정산 |
+| `RefundRequested` | `refundId`, `paymentId`, `orderItemId`, `creatorId`, 발생 시각 | 카드 환불에서 열람을 멈춘 뒤 | 정산 |
+| `RefundRejected` | 위와 같음 | PG가 환불 거절 | 정산 |
 | `RefundCompleted` | 위와 같음 | 환불 완료 (카드, 예치금) | 정산 |
+| `EntitlementGranted` | `rentalEntitlementId`, `memberId`, `unitId`, `startsAt`, `endsAt`, 순번 | 회차 결제 확정. 회차마다 하나 | 콘텐츠 |
+| `EntitlementRestored` | `rentalEntitlementId`, 순번 | PG가 환불 거절 | 콘텐츠 |
+| `EntitlementRevoked` | `rentalEntitlementId`, 회수 시각, 순번 | 환불 완료 (카드, 예치금) | 콘텐츠 |
 
 - `creatorId`가 없으면 정산이 결제 전체를 보류한다. 다른 창작자의 지급까지 멈추지 않게 반드시 담는다.
 - 이용권의 시작은 결제 승인 시각, 끝은 `endsAt`이다. `content-service`는 끝나는 시각을 다시 계산하지 않는다.
-- 이벤트가 늦거나 순서가 바뀌어 올 수 있다. 회수한 이용권이 늦게 온 `PaymentConfirmed`로 되살아나면 안 된다.
-- 주문 항목의 값은 주문 메서드가 돌려준 것을 쓴다. 주문 테이블을 직접 읽지 않는다.
+- 이벤트가 늦거나 순서가 바뀌어 올 수 있다. 콘텐츠는 이용권의 순번으로 오래된 이벤트를 버린다.
+- `paymentId`, `refundId`, 결제 승인 시각과 환불의 발생 시각은 결제가 내부 이벤트로 넘기고, 나머지는 주문이 채운다.
 - 이름과 항목은 정산 담당과 확정해야 한다. (Q21) 환불 재요청과 예치금 환불은 정산 설계와 맞지 않는 곳이 있다. (Q4, Q5)
 
 ## 10. 주문 패키지와의 계약
 
-의존 방향은 `payment → order` 하나다. 메서드가 하는 일은 [주문 spec.md의 7장](../order/spec.md#7-결제-패키지와의-계약)에 있다.
+의존 방향은 `order → payment` 하나다. 결제는 주문의 클래스를 쓰지 않는다. 메서드와 내부 이벤트의 내용은 [주문 spec.md의 7장](../order/spec.md#7-결제-패키지와의-계약)에 있다.
 
-- 결제가 구현: `prepare`, `failIfReady`
-- 결제가 호출: `confirmPaid`, `fail`, `checkRefundable`, `getRefundItem`, `completeRefund`
+- 결제가 제공: `PaymentFacade`의 `prepare`, `failIfReady`, `requestRefund`
+- 결제가 발행: `PaymentConfirmedEvent`, `PaymentFailedEvent`, `RefundRequestedEvent`, `RefundCompletedEvent`, `RefundRejectedEvent`
 
-이용권의 회수와 복원은 주문 패키지를 거치지 않고 결제가 `content-service`에 직접 알린다. 기대하는 동작은 [주문 spec.md의 8장](../order/spec.md#8-content-service와의-계약)에 있다.
+내부 이벤트 클래스는 결제 패키지에 둔다. 상태를 바꾸는 트랜잭션 안에서 발행하고, 주문 리스너의 예외를 잡아서 넘기지 않는다.
+
+환불을 시작할 때의 열람 정지는 결제가 `content-service`의 API를 직접 부르고, 복원과 회수는 주문이 기록한 이벤트로 알린다. 기대하는 동작은 [주문 spec.md의 8장](../order/spec.md#8-content-service와의-계약)에 있다.
 
 ## 11. 게이트웨이
 
-`/payments/**`와 `/orders/*/refunds/**`는 `order-service`로 간다. 지갑 조회용 경로는 아직 없다. (팀, 2026-12-28 확인)
+`/payments/**`와 `/orders/*/refunds/**`는 `order-service`로 간다. 환불 요청은 주문 패키지가 받는다. 지갑 조회용 경로는 아직 없다. (팀, 2026-12-28 확인)

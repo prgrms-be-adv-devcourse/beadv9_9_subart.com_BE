@@ -2,6 +2,8 @@
 
 기준일 2026-12-28. **테이블은 아직 없다.** 테이블 목록은 팀 확인을 마쳤고, 컬럼은 주문·결제 담당자끼리 정리한 안이라 결제 담당의 확인이 필요하다.
 
+dbdiagram.io에서 보려면 [payment-erd.dbml](payment-erd.dbml)을 붙여 넣는다. 테이블을 바꾸면 그 파일도 함께 고친다.
+
 처리 흐름과 규칙은 [spec.md](spec.md), 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
 
 ```mermaid
@@ -29,6 +31,7 @@ erDiagram
         uuid id PK
         uuid payment_id FK
         uuid order_item_id UK "FK 없음"
+        uuid rental_entitlement_id "FK 없음"
         numeric amount
         varchar status
         timestamptz created_at
@@ -56,15 +59,6 @@ erDiagram
         varchar from_status
         varchar to_status
         varchar reason
-        timestamptz created_at
-    }
-    outbox_event {
-        uuid id PK
-        varchar aggregate_type
-        uuid aggregate_id
-        varchar event_type
-        json payload
-        timestamptz published_at
         timestamptz created_at
     }
 ```
@@ -107,6 +101,7 @@ erDiagram
 | `id` | `uuid` | 불가 | |
 | `payment_id` | `uuid` | 불가 | `payment.id` |
 | `order_item_id` | `uuid` | 미정 | `order_item.id`. 유니크라서 회차마다 환불 행은 하나다. 거절 뒤 재요청은 정산과 충돌한다 (Q4) |
+| `rental_entitlement_id` | `uuid` | 불가 | `rental_entitlement.id`. 열람 정지를 요청하고 다시 시도할 때 쓴다 (제안) |
 | `amount` | `numeric(19,2)` | 불가 | 환불 금액 |
 | `status` | enum | 불가 | 환불 상태 |
 | `created_at` | `timestamptz` | 미정 | 요청 시각 |
@@ -147,20 +142,6 @@ erDiagram
 | `reason` | `varchar` | 미정 | 실패 이유. 코드 값으로 둘지는 미정 (Q25) |
 | `created_at` | `timestamptz` | 미정 | 바뀐 시각 |
 
-### `outbox_event`: 다른 서비스에 보낼 이벤트 하나
-
-| 컬럼 | 자료형 | NULL | 설명 |
-|---|---|---|---|
-| `id` | `uuid` | 불가 | |
-| `aggregate_type` | `varchar` | 미정 | `PAYMENT` 또는 `REFUND` |
-| `aggregate_id` | `uuid` | 미정 | 결제나 환불의 식별자 |
-| `event_type` | `varchar` | 미정 | 결제 확정, 환불 요청·거절·완료 |
-| `payload` | `json` | 미정 | 이벤트 내용. [spec.md의 9장](spec.md#9-다른-서비스에-보내는-이벤트) |
-| `published_at` | `timestamptz` | 가능 | 발행 시각. 비어 있으면 아직 보내지 않은 것이다 |
-| `created_at` | `timestamptz` | 미정 | 만든 시각 |
-
-`outbox_event`는 다른 서비스도 쓸 이름이라 팀 확인을 기다린다. 팀 README에는 `outbox_events`로 적혀 있다. (Q28)
-
 ## 상태값
 
 | enum | 값 | 뜻 |
@@ -174,9 +155,9 @@ erDiagram
 | | `CONFIRMED` | 확정 |
 | | `FAILED` | 거절, 만료, 새 주문으로 교체. 이유는 `payment_history.reason`에만 남는다 |
 | | `UNKNOWN` | PG 응답 없음. 조회해 확정한다 |
-| `refund_status` | `REQUESTED` | 이용권 회수나 PG 취소를 기다리는 중. 둘을 어떻게 구분할지는 미정 (Q31) |
+| `refund_status` | `REQUESTED` | 열람 정지나 PG 취소를 기다리는 중. 둘을 어떻게 구분할지는 미정 (Q31) |
 | | `COMPLETED` | 완료 |
-| | `FAILED` | 이미 읽어서 회수하지 못했거나 PG가 거절 |
+| | `FAILED` | 이미 읽었거나 PG가 거절 |
 | | `UNKNOWN` | PG 응답 없음. 조회해 확정한다 |
 | `wallet_kind` | `CASH`, `POINT` | 캐시, 포인트 |
 | `wallet_history_type` | `CHARGE` | 캐시 충전 |
@@ -205,6 +186,7 @@ FK는 `refund.payment_id`, `payment_history.payment_id`, `wallet_history.payment
 |---|---|
 | `payment.order_id` | `orders.id` (주문 패키지) |
 | `refund.order_item_id` | `order_item.id` (주문 패키지) |
+| `refund.rental_entitlement_id` | `rental_entitlement.id` (주문 패키지) |
 | `member_id` | 회원 (user-service) |
 
 정산은 `payment.id`를 `payout_hold.payment_id`로 받는다. (팀)
@@ -213,6 +195,7 @@ FK는 `refund.payment_id`, `payment_history.payment_id`, `wallet_history.payment
 
 ## 만들지 않는 테이블
 
+- `outbox_event`: 다른 서비스에 보낼 이벤트는 주문이 기록하므로 [주문 erd.md](../order/erd.md#outbox_event-다른-서비스에-보낼-이벤트-하나)에 둔다.
 - `refund_items`: 환불 한 건이 회차 하나라서 나눌 항목이 없다.
 - `point_accounts`, `point_entries`: 포인트를 캐시와 함께 `wallet`, `wallet_history`에 둔다.
 - `provider_events`: PG 웹훅을 받지 않는다.
