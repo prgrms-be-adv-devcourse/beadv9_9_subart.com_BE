@@ -7,6 +7,6 @@
  *
  * <p>ERD v1.16 설계 영역: 장바구니·주문·결제(03) 중 장바구니·주문·이용권.
  *
- * <p>소유 테이블: cart_items, orders, order_items, rental_entitlements
+ * <p>소유 테이블: cart_item, orders, order_item, rental_entitlement
  */
 package com.subart.order.domain;
