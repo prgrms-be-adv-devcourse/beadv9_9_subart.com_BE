@@ -28,6 +28,7 @@ public record MusicTrackInfo(
     long revision,
     Instant createdAt,
     Instant updatedAt,
+    MusicTrackPriceInfo price,  // 현재 가격. 아직 정하지 않았으면 null
     List<MusicTrackCreditInfo> credits
 ) {
 
@@ -51,6 +52,7 @@ public record MusicTrackInfo(
             track.getRevision(),
             track.getCreatedAt(),
             track.getUpdatedAt(),
+            track.currentPrice().map(price -> MusicTrackPriceInfo.from(price, false)).orElse(null),
             track.getCredits().stream().map(MusicTrackCreditInfo::from).toList()
         );
     }
