@@ -5,6 +5,8 @@ import com.subart.order.application.order.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -19,6 +21,11 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+
+    @GetMapping("/orders/{orderId}")
+    public OrderResponse get(@RequestHeader UUID memberId, @PathVariable UUID orderId) {
+        return OrderResponse.from(orderService.get(memberId, orderId));
+    }
 
     // 새로 만들면 201, 같은 결제 대기 주문이 이미 있으면 200이다.
     @PostMapping("/orders")

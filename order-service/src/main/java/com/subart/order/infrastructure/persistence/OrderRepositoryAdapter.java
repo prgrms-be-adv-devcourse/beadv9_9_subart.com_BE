@@ -25,6 +25,18 @@ class OrderRepositoryAdapter implements OrderRepository {
     private final EntityManager entityManager;
 
     @Override
+    public List<OrderItem> findItems(UUID orderId, UUID memberId) {
+        return entityManager.createQuery("""
+                        select i from OrderItem i join fetch i.order o
+                        where o.id = :orderId and o.memberId = :memberId
+                        order by i.unitId
+                        """, OrderItem.class)
+                .setParameter("orderId", orderId)
+                .setParameter("memberId", memberId)
+                .getResultList();
+    }
+
+    @Override
     public List<OrderItem> findItemsOfPendingOrders(UUID memberId, Collection<UUID> unitIds) {
         return entityManager.createQuery("""
                         select i from OrderItem i join fetch i.order o

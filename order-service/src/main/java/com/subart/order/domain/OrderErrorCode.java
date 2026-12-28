@@ -6,6 +6,7 @@ import com.subart.common.error.ErrorCode;
 // 주문 패키지의 오류 코드. 응답의 code로 나가므로 한 번 내보낸 이름은 바꾸지 않는다.
 public enum OrderErrorCode implements ErrorCode {
 
+    ORDER_NOT_FOUND(ErrorCategory.NOT_FOUND, "주문을 찾을 수 없습니다."),
     CART_ITEM_DUPLICATED(ErrorCategory.CONFLICT, "이미 장바구니에 담은 회차입니다."),
     UNIT_NOT_FOR_SALE(ErrorCategory.CONFLICT, "주문할 수 없는 회차가 있습니다."),
     UNIT_ALREADY_RENTED(ErrorCategory.CONFLICT, "이미 대여 중인 회차가 있습니다."),

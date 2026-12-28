@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-// 주문 생성. 절차와 순서의 이유는 docs/order/spec.md 5장에 있다.
+// 주문 조회와 생성. 생성 절차와 순서의 이유는 docs/order/spec.md 5장에 있다.
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -27,6 +27,14 @@ public class OrderService {
     private final OrderRepository orders;
     private final PaymentFacade payments;
     private final TransactionTemplate transaction;
+
+    // 남의 주문이어도 없는 주문과 똑같이 답한다.
+    public OrderResult get(UUID memberId, UUID orderId) {
+        List<OrderItem> items = orders.findItems(orderId, memberId);
+        if (items.isEmpty())
+            throw new BusinessException(OrderErrorCode.ORDER_NOT_FOUND);
+        return new OrderResult(items.getFirst().getOrder(), items, false);
+    }
 
     // 회차 조회는 외부 호출이라 트랜잭션 밖에서 한다.
     public OrderResult create(UUID memberId, List<UUID> unitIds) {
