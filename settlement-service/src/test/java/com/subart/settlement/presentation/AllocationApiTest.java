@@ -87,7 +87,8 @@ class AllocationApiTest {
             .andExpect(jsonPath("$.creatorAmount").value(800.00))
             .andExpect(jsonPath("$.platformAmount").value(200.00))
             .andExpect(jsonPath("$.status").value("CALCULATED"))
-            .andExpect(jsonPath("$.recognizedAt").value("2026-12-15T01:00:00Z"));
+            .andExpect(jsonPath("$.approvedAt").value("2026-12-15T01:00:00Z"))
+            .andExpect(jsonPath("$.recognizedAt").doesNotExist());
 
         assertThat(countAllocations()).isEqualTo(1);
     }
