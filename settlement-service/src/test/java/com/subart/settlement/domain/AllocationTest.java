@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -20,6 +21,7 @@ class AllocationTest {
     private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final Instant RECOGNIZED_AT = Instant.parse("2026-11-30T14:59:59Z");
     private static final Instant NOW = Instant.parse("2026-11-30T15:00:05Z");
+    private static final BigDecimal BASIS_AMOUNT = new BigDecimal("1000");
 
     @Nested
     @DisplayName("배분 계산")
@@ -29,14 +31,14 @@ class AllocationTest {
         @DisplayName("받은 값을 그대로 담고 CALCULATED 상태로 만든다")
         void createsCalculatedAllocation() {
             Allocation allocation = Allocation.calculate(
-                    ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, 1000, RECOGNIZED_AT, NOW);
+                    ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"), RECOGNIZED_AT, NOW);
 
             assertThat(allocation.getId()).isNotNull();
             assertThat(allocation.isNew()).isTrue();
             assertThat(allocation.getOrderItemId()).isEqualTo(ORDER_ITEM_ID);
             assertThat(allocation.getCreatorId()).isEqualTo(CREATOR_ID);
             assertThat(allocation.getRevenueSourceType()).isEqualTo(RevenueSourceType.RENTAL_SALE);
-            assertThat(allocation.getBasisAmount()).isEqualTo(1000);
+            assertThat(allocation.getBasisAmount()).isEqualByComparingTo("1000");
             assertThat(allocation.getStatus()).isEqualTo(AllocationStatus.CALCULATED);
             assertThat(allocation.getRecognizedAt()).isEqualTo(RECOGNIZED_AT);
             assertThat(allocation.getCalculatedAt()).isEqualTo(NOW);
@@ -45,7 +47,7 @@ class AllocationTest {
         @Test
         @DisplayName("창작자 비율은 매출 유형이 정한 값을 기록한다")
         void recordsRateOfRevenueSourceType() {
-            Allocation allocation = calculated(1000);
+            Allocation allocation = calculated("1000");
 
             assertThat(allocation.getCreatorRateBps()).isEqualTo(8000);
         }
@@ -59,18 +61,64 @@ class AllocationTest {
                 "1, 1, 0"           // 0.8 → 올림
         })
         @DisplayName("창작자 몫은 원 단위로 반올림하고 플랫폼 몫은 나머지다")
-        void roundsCreatorAmountAndGivesRestToPlatform(long basisAmount, long creatorAmount, long platformAmount) {
+        void roundsCreatorAmountAndGivesRestToPlatform(String basisAmount, String creatorAmount, String platformAmount) {
             Allocation allocation = calculated(basisAmount);
 
-            assertThat(allocation.getCreatorAmount()).isEqualTo(creatorAmount);
-            assertThat(allocation.getPlatformAmount()).isEqualTo(platformAmount);
-            assertThat(allocation.getCreatorAmount() + allocation.getPlatformAmount()).isEqualTo(basisAmount);
+            assertThat(allocation.getCreatorAmount()).isEqualByComparingTo(creatorAmount);
+            assertThat(allocation.getPlatformAmount()).isEqualByComparingTo(platformAmount);
+            assertThat(allocation.getCreatorAmount().add(allocation.getPlatformAmount())).isEqualByComparingTo(basisAmount);
+        }
+
+        @Test
+        @DisplayName("원 단위 기준액 1원~10000원에서 두 몫의 합은 기준액과 같고 반올림 차이는 0.5원 이하다")
+        void keepsSumAndRoundingErrorWithinTolerance() {
+            BigDecimal rate = new BigDecimal("0.8");
+            BigDecimal tolerance = new BigDecimal("0.5");
+
+            for (int won = 1; won <= 10_000; won++) {
+                BigDecimal basisAmount = BigDecimal.valueOf(won);
+                Allocation allocation = calculated(basisAmount);
+
+                assertThat(allocation.getCreatorAmount().add(allocation.getPlatformAmount()))
+                        .isEqualByComparingTo(basisAmount);
+                assertThat(allocation.getCreatorAmount().subtract(basisAmount.multiply(rate)).abs())
+                        .isLessThanOrEqualTo(tolerance);
+                assertThat(allocation.getCreatorAmount().stripTrailingZeros().scale())
+                        .isLessThanOrEqualTo(0);
+            }
+        }
+
+        @Test
+        @DisplayName("기준액에 소수가 있으면 창작자 몫은 원 단위이고 플랫폼 몫에 소수가 남는다")
+        void keepsFractionInPlatformAmount() {
+            Allocation allocation = calculated("1000.50");
+
+            assertThat(allocation.getCreatorAmount()).isEqualByComparingTo("800");
+            assertThat(allocation.getPlatformAmount()).isEqualByComparingTo("200.50");
+        }
+
+        @ParameterizedTest(name = "기준액 {0}")
+        @ValueSource(strings = {"1500", "1500.0", "1500.00", "1500.000"})
+        @DisplayName("자릿수 표기가 달라도 금액은 소수 둘째 자리로 맞춰 담는다")
+        void normalizesScale(String basisAmount) {
+            Allocation allocation = calculated(basisAmount);
+
+            assertThat(allocation.getBasisAmount()).isEqualTo(new BigDecimal("1500.00"));
+            assertThat(allocation.getCreatorAmount()).isEqualTo(new BigDecimal("1200.00"));
+            assertThat(allocation.getPlatformAmount()).isEqualTo(new BigDecimal("300.00"));
+        }
+
+        @Test
+        @DisplayName("기준액의 소수가 둘째 자리를 넘으면 만들 수 없다")
+        void rejectsBasisAmountWithTooManyDecimals() {
+            assertThatThrownBy(() -> calculated("1000.505"))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         @ParameterizedTest(name = "기준액 {0}원")
-        @ValueSource(longs = {0, -1})
+        @ValueSource(strings = {"0", "0.00", "-1"})
         @DisplayName("기준액이 0 이하면 만들 수 없다")
-        void rejectsNonPositiveBasisAmount(long basisAmount) {
+        void rejectsNonPositiveBasisAmount(String basisAmount) {
             assertThatThrownBy(() -> calculated(basisAmount))
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -79,19 +127,22 @@ class AllocationTest {
         @DisplayName("필수 값이 비어 있으면 만들 수 없다")
         void rejectsNullArguments() {
             assertThatThrownBy(() -> Allocation.calculate(
-                    null, CREATOR_ID, RevenueSourceType.RENTAL_SALE, 1000, RECOGNIZED_AT, NOW))
+                    null, CREATOR_ID, RevenueSourceType.RENTAL_SALE, BASIS_AMOUNT, RECOGNIZED_AT, NOW))
                     .isInstanceOf(NullPointerException.class);
             assertThatThrownBy(() -> Allocation.calculate(
-                    ORDER_ITEM_ID, null, RevenueSourceType.RENTAL_SALE, 1000, RECOGNIZED_AT, NOW))
+                    ORDER_ITEM_ID, null, RevenueSourceType.RENTAL_SALE, BASIS_AMOUNT, RECOGNIZED_AT, NOW))
                     .isInstanceOf(NullPointerException.class);
             assertThatThrownBy(() -> Allocation.calculate(
-                    ORDER_ITEM_ID, CREATOR_ID, null, 1000, RECOGNIZED_AT, NOW))
+                    ORDER_ITEM_ID, CREATOR_ID, null, BASIS_AMOUNT, RECOGNIZED_AT, NOW))
                     .isInstanceOf(NullPointerException.class);
             assertThatThrownBy(() -> Allocation.calculate(
-                    ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, 1000, null, NOW))
+                    ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, null, RECOGNIZED_AT, NOW))
                     .isInstanceOf(NullPointerException.class);
             assertThatThrownBy(() -> Allocation.calculate(
-                    ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, 1000, RECOGNIZED_AT, null))
+                    ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, BASIS_AMOUNT, null, NOW))
+                    .isInstanceOf(NullPointerException.class);
+            assertThatThrownBy(() -> Allocation.calculate(
+                    ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, BASIS_AMOUNT, RECOGNIZED_AT, null))
                     .isInstanceOf(NullPointerException.class);
         }
     }
@@ -242,14 +293,18 @@ class AllocationTest {
         }
     }
 
-    private static Allocation calculated(long basisAmount) {
+    private static Allocation calculated(String basisAmount) {
+        return calculated(new BigDecimal(basisAmount));
+    }
+
+    private static Allocation calculated(BigDecimal basisAmount) {
         return Allocation.calculate(
                 ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, basisAmount, RECOGNIZED_AT, NOW);
     }
 
     // 공개된 전이 메서드만 써서 원하는 상태의 배분을 만든다
     private static Allocation allocationIn(AllocationStatus status) {
-        Allocation allocation = calculated(1000);
+        Allocation allocation = calculated("1000");
         switch (status) {
             case CALCULATED -> { }
             case HELD -> allocation.hold();

@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -43,8 +44,8 @@ public class PayoutRequest extends AssignedIdEntity<UUID> {
     @Column
     private String providerTransferId;      // 지급사 이체 ID. 이체가 성공하면 받는다
 
-    @Column(nullable = false, updatable = false)
-    private long requestedAmount;           // 요청 금액
+    @Column(nullable = false, updatable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
+    private BigDecimal requestedAmount;     // 요청 금액
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -58,10 +59,11 @@ public class PayoutRequest extends AssignedIdEntity<UUID> {
     private long version;                   // 낙관적 잠금
 
     // 정산서 한 건의 지급 요청을 만든다. 지급 의무 키가 유니크라 한 정산서에 지급 요청은 하나만 생긴다
-    public static PayoutRequest forSettlement(UUID monthlySettlementId, long requestedAmount, Instant now) {
+    public static PayoutRequest forSettlement(UUID monthlySettlementId, BigDecimal requestedAmount, Instant now) {
         Objects.requireNonNull(monthlySettlementId, "monthlySettlementId");
+        Objects.requireNonNull(requestedAmount, "requestedAmount");
         Objects.requireNonNull(now, "now");
-        if (requestedAmount <= 0) {
+        if (requestedAmount.signum() <= 0) {
             throw new IllegalArgumentException("요청 금액은 0보다 커야 한다: " + requestedAmount);
         }
 
@@ -70,7 +72,7 @@ public class PayoutRequest extends AssignedIdEntity<UUID> {
         request.monthlySettlementId = monthlySettlementId;
         request.obligationKey = "SETTLEMENT:" + monthlySettlementId;
         request.providerRequestKey = newProviderRequestKey();
-        request.requestedAmount = requestedAmount;
+        request.requestedAmount = Amounts.normalize(requestedAmount, "요청 금액");
         request.status = PayoutRequestStatus.REQUESTED;
         request.requestedAt = now;
         return request;

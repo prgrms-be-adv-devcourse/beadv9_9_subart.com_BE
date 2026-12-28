@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -32,8 +33,8 @@ public class Adjustment extends AssignedIdEntity<UUID> {
     @Column(nullable = false, updatable = false)
     private String sourceEventKey;          // 조정을 만든 원인. 예: REFUND:{refundId}
 
-    @Column(nullable = false, updatable = false)
-    private long signedAmount;              // 부호 있는 금액. 0이 아니다
+    @Column(nullable = false, updatable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
+    private BigDecimal signedAmount;        // 부호 있는 금액. 0이 아니다
 
     @Column(nullable = false, updatable = false)
     private String reasonCode;
@@ -60,8 +61,8 @@ public class Adjustment extends AssignedIdEntity<UUID> {
         if (originalPayoutEntry.getEntryType() != PayoutEntryType.TRANSFER) {
             throw new IllegalArgumentException("원 지급은 이체 기록이어야 한다: " + originalPayoutEntry.getEntryType());
         }
-        long signedAmount = Math.negateExact(allocation.getCreatorAmount());
-        if (signedAmount == 0) {
+        BigDecimal signedAmount = allocation.getCreatorAmount().negate();
+        if (signedAmount.signum() == 0) {
             throw new IllegalArgumentException("조정 금액은 0일 수 없다");
         }
 
