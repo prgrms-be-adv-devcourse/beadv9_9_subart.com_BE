@@ -21,7 +21,7 @@
 3. 다른 서비스의 API와 필드는 실제 코드에서 확인한 것만 쓴다.
 4. 문서끼리 다르면 멈추고 묻는다.
 
-**대여 이용권은 `content-service`가 관리한다.** 주문은 결제가 확정되면 이벤트로 알리고, 이용권 테이블을 갖지 않는다. 이벤트의 모양과 회수 방법은 소설 담당과 맞추기 전의 제안이다.
+**대여 이용권의 원본은 주문이 관리한다.** `content-service`는 이벤트로 받은 사본으로 열람을 확인하고 첫 열람을 기록한다. 원본을 주문에 두는 것은 2026-12-28에 소설 담당과 합의했다. 이벤트와 API의 이름과 모양은 소설 쪽 초안([PR 88](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/88))을 따르며 바뀔 수 있다. 이용권 테이블은 아직 다시 만들지 않았다.
 
 규칙 끝의 표시는 두 가지다. **`제안`은** 구현 기준을 쓰면서 보탠 것이라 검토가 더 필요하다. **`팀`은** 팀 저장소의 코드나 규칙에서 온 것이다. 표시가 없으면 주문·결제 설계안의 내용이다.
 
@@ -32,11 +32,11 @@
 | 장바구니 담기·조회·삭제 | 음악 트랙 소장, 구독 |
 | 회차 하나 이상을 묶은 주문 생성 | 쿠폰, 할인, 배송 |
 | 결제 결과를 받아 주문을 확정하거나 실패 처리 | 사용자가 직접 주문을 취소하는 API |
-| 회차마다 대여가 끝나는 시각을 정하고, 대여 중인 회차의 재주문 막기 | 대여 이용권의 생성, 회수, 복원과 열람 확인 (`content-service`) |
-| 환불 요청을 받아 환불할 수 있는 항목인지 확인하고(본인, 결제 확정, 7일 이내) 결제에 환불을 맡기기 | 이용권 회수 호출, PG 연동, 지갑, 환불 처리, 만료 스케줄러 (결제 패키지) |
+| 대여 이용권의 생성과 회수, 대여 중인 회차의 재주문 막기 | 본문을 보낼 때의 열람 확인, 환불 중 열람 정지 (`content-service`) |
+| 환불 요청을 받아 환불할 수 있는 항목인지 확인하고(본인, 결제 확정, 7일 이내) 결제에 환불을 맡기기 | 열람 정지 요청, PG 연동, 지갑, 환불 처리, 만료 스케줄러 (결제 패키지) |
 | 콘텐츠와 정산에 보낼 이벤트를 `outbox_event`에 기록 | 이벤트를 받은 뒤의 처리 (`content-service`, 정산) |
 | 주문 조회 (MVP 포함 여부는 미정 Q26) | 다음 화 바로 대여 (따로 검토한다) |
-| | 첫 열람 기록, 지금 읽을 수 있는 회차 조회 (`content-service`, Q17) |
+| | 첫 열람 기록 (`content-service`). 지금 읽을 수 있는 회차를 어디서 보여 줄지는 미정이다 (Q17) |
 | | 운영자 환불. 중복 결제나 콘텐츠 하자여도 이미 읽은 회차는 환불하지 못한다 |
 
 ## 2. 용어
@@ -46,7 +46,7 @@
 | 주문 | `Order` | Purchase |
 | 주문 항목 | `OrderItem` | OrderLine, OrderDetail |
 | 장바구니 항목 | `CartItem` | Basket |
-| 대여 이용권 | `RentalEntitlement`. `content-service`에 둔다. 주문 코드에는 만들지 않는다 | License, Ticket, Rental |
+| 대여 이용권 | `RentalEntitlement`. `content-service`의 사본은 열람 자격(`NovelReadingEligibility`)이다 | License, Ticket, Rental |
 | 회차 | `Unit` | Episode, Chapter |
 | 회원 | `Member` | User, Buyer |
 | 창작자 | `Creator` | Author, Seller |
@@ -62,10 +62,10 @@
 | 사건 | 주문 | 항목 | 함께 일어나는 일 |
 |---|---|---|---|
 | 주문 생성 | → `PENDING` | → `PENDING` | 결제 `READY` 생성 |
-| 결제 확정 | `PENDING` → `PAID` | `PENDING` → `PAID` | 항목의 `ends_at` 기록, 결제 확정 이벤트 저장, 장바구니에서 해당 회차 삭제 |
+| 결제 확정 | `PENDING` → `PAID` | `PENDING` → `PAID` | 이용권 생성, 항목의 `ends_at` 기록, 외부 이벤트 저장, 장바구니에서 해당 회차 삭제 |
 | 결제 거절·만료 | `PENDING` → `FAILED` | `PENDING` → `CANCELED` | 장바구니는 그대로 둔다 |
 | 겹치는 새 주문으로 교체 | `PENDING` → `FAILED` | `PENDING` → `CANCELED` | 결제 `READY` → `FAILED`에 성공할 때만 |
-| 환불 완료 | `PAID` 유지 | `PAID` → `REFUNDED` | 해당 항목만 바꾼다 |
+| 환불 완료 | `PAID` 유지 | `PAID` → `REFUNDED` | 해당 항목만 바꾸고 이용권을 회수한다(`revoked_at`) |
 
 - `orders.status`는 결제 결과만 나타낸다. 일부 환불이면 `PAID`를 유지한다. 모든 항목이 환불돼도 `PAID`다. (제안)
 - 결제가 `UNKNOWN`이면 주문은 `PENDING`에 머문다.
@@ -73,10 +73,10 @@
 ### 대여가 끝나는 시각
 
 - 결제가 확정될 때 `order_item.ends_at` = 결제 확정 시각 + `duration_seconds`로 채운다. 그 전에는 비어 있다.
-- 같은 값을 이벤트에 담아 보낸다. `content-service`는 다시 계산하지 않고 이 값을 쓴다. 두 서비스가 서로 다른 시각을 갖지 않게 하기 위해서다. (제안)
+- 이용권의 `ends_at`과 이벤트에도 같은 값을 쓴다. `content-service`는 다시 계산하지 않는다. (제안)
 - 한 번 채운 값은 환불해도 바꾸지 않는다. (제안)
 
-이용권의 회수와 복원, 첫 열람은 `content-service`가 처리한다. 주문이 기대하는 동작은 [8장](#8-content-service와의-계약)에 있다.
+환불 중에 열람을 멈추고 되돌리는 것과 첫 열람 기록은 `content-service`가 처리한다. 주문이 기대하는 동작은 [8장](#8-content-service와의-계약)에 있다.
 
 ## 4. 불변 조건
 
@@ -89,6 +89,7 @@
 - **I7.** 항목이 `PAID`나 `REFUNDED`면 `ends_at`이 있고, `PENDING`이나 `CANCELED`면 없다. DB의 CHECK도 이것을 막으므로 `PAID`로 바꾸는 UPDATE에서 `ends_at`을 함께 채운다.
 - **I8.** 주문은 본인 것만 조회할 수 있다.
 - **I9.** 금액은 `BigDecimal`이며 비교는 `compareTo`로 한다. (팀)
+- **I10.** 이용권은 주문 항목마다 최대 하나다.
 
 다른 패키지(`com.subart.payment`)의 테이블과 저장소는 직접 쓰지 않는다.
 
@@ -117,7 +118,7 @@
 - **실패 처리 후 flush:** Hibernate는 한 번의 flush에서 INSERT를 UPDATE보다 먼저 보낸다. 2번에서 기존 항목을 `CANCELED`로 바꾸고 flush하지 않으면 새 INSERT가 유니크에 걸린다.
 - **정렬:** 두 요청이 같은 회차들을 다른 순서로 넣으면 교착이 생길 수 있다.
 
-PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주문이 갖던 때의 결과이고, `order_item.ends_at`을 보는 방식과 앱 코드로는 확인하지 않았다.
+PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 대여 중인지를 이용권 테이블로 확인하던 때의 결과이고, `order_item.ends_at`을 보는 방식과 앱 코드로는 확인하지 않았다.
 
 | 상황 | 결과 |
 |---|---|
@@ -142,7 +143,7 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 - 실패하거나 환불한 항목도 상태와 함께 보인다.
 - 항목마다 대여가 끝나는 시각을 함께 보여 준다. 환불 처리 중인지와 이미 읽었는지는 주문이 알지 못한다.
 
-지금 읽을 수 있는 회차의 목록은 이용권을 가진 `content-service`가 보여 주는 것을 제안한다. (Q17)
+지금 읽을 수 있는 회차의 목록을 어디서 보여 줄지는 미정이다. 이용권의 원본은 주문에 있지만 환불 처리 중이라 멈춘 회차는 `content-service`가 안다. (Q17)
 
 ## 7. 결제 패키지와의 계약
 
@@ -159,45 +160,47 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 |---|---|---|
 | `prepare(orderId, memberId, amount)` | `READY` 결제를 만든다 | 주문 생성 트랜잭션에 참여한다 |
 | `failIfReady(orderId)` | `READY` → `FAILED`. 바꿨으면 `true`, 이미 다른 상태면 `false`. 주문이 스스로 실패 처리하므로 내부 이벤트를 발행하지 않는다 | 주문 생성 트랜잭션에 참여한다 |
-| `requestRefund(orderId, orderItemId, memberId, amount)` | 환불을 시작하고 `refundId`와 상태를 돌려준다. `amount`는 항목의 `price`다 | 트랜잭션 없이 호출한다. 결제가 안에서 나눠 커밋한다 |
+| `requestRefund(orderId, orderItemId, rentalEntitlementId, memberId, amount)` | 환불을 시작하고 `refundId`와 상태를 돌려준다. `amount`는 항목의 `price`다. `rentalEntitlementId`는 열람을 멈출 때 쓴다 | 트랜잭션 없이 호출한다. 결제가 안에서 나눠 커밋한다 |
 
 **결제가 발행하고 주문이 받음 (내부 이벤트)**
 
 | 내부 이벤트 | 담는 값 | 발행하는 때 | 주문이 하는 일 |
 |---|---|---|---|
-| `PaymentConfirmedEvent` | `paymentId`, `orderId`, `approvedAt` | 회차 결제 `CONFIRMED` | 주문·항목 `PAID`, 같은 UPDATE에서 `ends_at` 기록, 장바구니 정리, `PaymentConfirmed` 기록 |
+| `PaymentConfirmedEvent` | `paymentId`, `orderId`, `approvedAt` | 회차 결제 `CONFIRMED` | 주문·항목 `PAID`, 같은 UPDATE에서 `ends_at` 기록, 이용권 생성, 장바구니 정리, `PaymentConfirmed`와 회차마다 `EntitlementGranted` 기록 |
 | `PaymentFailedEvent` | `paymentId`, `orderId` | 회차 결제 거절·만료 | 주문 `FAILED`, 항목 `CANCELED` |
-| `RefundRequestedEvent` | `refundId`, `paymentId`, `orderItemId`, `occurredAt` | 카드 환불에서 이용권을 회수한 뒤, PG를 부르기 전 | `RefundRequested` 기록 |
-| `RefundCompletedEvent` | 위와 같음 | 환불 `COMPLETED` | 항목 `REFUNDED`, `RefundCompleted` 기록 |
-| `RefundRejectedEvent` | 위와 같음 | PG가 환불 거절 | 항목은 그대로 두고 `RefundRejected` 기록 |
+| `RefundRequestedEvent` | `refundId`, `paymentId`, `orderItemId`, `occurredAt` | 카드 환불에서 열람을 멈춘 뒤, PG를 부르기 전 | `RefundRequested` 기록 |
+| `RefundCompletedEvent` | 위와 같음 | 환불 `COMPLETED` | 항목 `REFUNDED`, 이용권 회수, `RefundCompleted`와 `EntitlementRevoked` 기록 |
+| `RefundRejectedEvent` | 위와 같음 | PG가 환불 거절 | 항목과 이용권은 그대로 두고 `RefundRejected`와 `EntitlementRestored` 기록 |
 
 - **함께 커밋한다:** 주문은 동기 `@EventListener`로 받아 결제의 트랜잭션에 참여한다. 리스너에서 예외가 나면 결제까지 롤백한다. `@Async`와 `@TransactionalEventListener(AFTER_COMMIT)`는 쓰지 않는다. 돈만 빠지고 주문이 `PENDING`으로 남을 수 있다.
 - **트랜잭션이 꼭 있어야 한다:** 리스너에 `@Transactional(propagation = MANDATORY)`를 붙인다. 결제가 트랜잭션 밖에서 발행하면 예외가 난다.
 - **다시 받으면:** 이미 그 상태로 바뀌어 있으면 아무것도 하지 않고 외부 이벤트도 다시 쓰지 않는다.
 - **맞지 않는 상태면:** `FAILED` 주문에 확정이 오거나 `PAID` 주문에 실패가 오면 예외로 롤백한다. 앞의 경우는 돈은 나갔는데 주문이 없는 상태라 조용히 넘기지 않는다. 그 뒤 처리는 미정이다. (Q24)
 
-**외부 이벤트는 모두 주문이 기록한다.** 콘텐츠와 정산에 필요한 `unitId`, `creatorId`, `price`, `endsAt`이 주문에 있기 때문이다. 결제가 가진 값은 내부 이벤트로 받는다. 이벤트 항목은 [결제 spec.md의 9장](../payment/spec.md#9-다른-서비스에-보내는-이벤트)을 따른다.
+**외부 이벤트는 모두 주문이 기록한다.** 콘텐츠와 정산에 필요한 이용권과 `unitId`, `creatorId`, `price`가 주문에 있기 때문이다. 결제가 가진 값은 내부 이벤트로 받는다. 이벤트 항목은 [결제 spec.md의 9장](../payment/spec.md#9-다른-서비스에-보내는-이벤트)을 따른다.
 
-**환불 요청은 주문이 받는다.** 본인 항목이 아니거나, `PAID`가 아니거나, 결제 후 7일이 지났으면 거절하고, 아니면 `requestRefund`를 호출한다. 읽었는지는 주문도 결제도 모른다. 그래서 결제는 `content-service`가 이용권을 회수한 뒤에만 돈을 돌려준다.
+**환불 요청은 주문이 받는다.** 본인 항목이 아니거나, `PAID`가 아니거나, 결제 후 7일이 지났으면 거절하고, 아니면 `requestRefund`를 호출한다. 읽었는지는 주문도 결제도 모른다. 그래서 결제는 `content-service`가 열람을 멈췄다고 답한 뒤에만 돈을 돌려준다.
 
 ## 8. content-service와의 계약
 
-**소설 담당과 맞추기 전의 제안이다.** 테이블을 주문에서 지우는 것은 동의를 받았고, 이벤트와 API의 모양은 정해지지 않았다. (Q30~Q35)
-
-이용권의 원본은 `content-service`다. 주문이 기대하는 동작만 적는다.
+이용권의 원본은 주문이고 `content-service`는 사본을 갖는다. 원본의 위치는 합의했고, 이름과 모양은 소설 쪽 초안([PR 88](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/88))이라 구현하기 전에 맞춘다. (Q30~Q35)
 
 | 때 | 방법 | 기대하는 동작 |
 |---|---|---|
-| 결제 확정 | `PaymentConfirmed` 이벤트 | 항목마다 이용권을 하나 만든다. 같은 이벤트가 다시 와도 하나만 남긴다 |
-| 환불 시작 | 회수 API를 호출하고 응답을 기다린다 | 읽지 않았으면 회수하고 성공을 돌려준다. 이미 읽었으면 거절한다. 같은 요청이 다시 오면 같은 결과를 돌려준다 |
-| 환불 거절 | `RefundRejected` 이벤트 | 회수한 이용권을 되살린다 |
+| 결제 확정 | `EntitlementGranted` 이벤트 | 이용권마다 열람 자격을 하나 만든다. 같은 이벤트가 다시 와도 하나만 남긴다 |
+| 환불 시작 | `POST /internal/contents/rentals/{rentalEntitlementId}/suspend`를 부르고 응답을 기다린다 | 본문을 보낸 적이 없으면 열람을 멈추고 성공을 돌려준다. 보냈으면 거절한다. 같은 요청이 다시 오면 같은 결과를 돌려준다 |
+| 환불 거절 | `EntitlementRestored` 이벤트 | 멈춘 열람을 되돌린다 |
+| 환불 완료 | `EntitlementRevoked` 이벤트 | 열람 자격을 회수한다 |
+| 이벤트가 아직 오지 않았을 때 | `content-service`가 `GET /internal/orders/rentals?userId&unitId`를 부른다 | 주문이 이용권을 돌려준다 |
 
-- **환불만 API로 부르는 이유:** 이벤트로 회수하면 도착하기 전에 읽고 환불까지 받을 수 있다. 회수 성공을 확인한 뒤에만 돈을 돌려준다.
-- **첫 열람과 회수가 겹칠 때:** `content-service`가 한 DB에서 조건부 업데이트로 처리해 한쪽만 성공해야 한다.
-- **결제 직후의 틈:** 이벤트가 처리되기 전에는 결제했어도 읽을 수 없다. 독자에게 어떻게 보여 줄지는 미정이다. (Q33)
-- **열람 규칙:** 이용권이 없거나, 기간이 끝났거나, 회수됐으면 열 수 없다. 이미 읽은 회차는 기간 안이면 다시 열 수 있다. 무료인 1화는 이용권 없이 연다. 이 규칙의 확인은 `content-service`가 맡는다.
+- **환불 시작만 API로 부르는 이유:** 이벤트로 멈추면 도착하기 전에 읽고 환불까지 받을 수 있다. 멈췄다는 답을 받은 뒤에만 돈을 돌려준다.
+- **첫 열람과 정지가 겹칠 때:** `content-service`가 같은 행을 잠가 한쪽만 성공하게 한다.
+- **첫 열람은 주문에 없다:** `content-service`에만 기록하고 이벤트로도 알리지 않는다. 주문의 이용권에는 첫 열람 시각을 두지 않는다.
+- **순번:** 이벤트와 이용권 조회의 답에 이용권마다 커지는 순번을 담는다. `content-service`는 가진 순번보다 작거나 같은 이벤트를 버린다. 그래야 늦게 온 `EntitlementGranted`가 회수한 이용권을 되살리지 않는다.
+- **결제 직후의 틈:** 이벤트가 처리되기 전에는 `content-service`가 위의 조회로 한 번 묻는다. 답이 없을 때 독자에게 보여 줄 것은 미정이다. (Q33)
+- **열람 규칙:** 이용권이 없거나, 기간이 끝났거나, 멈췄거나, 회수됐으면 열 수 없다. 이미 읽은 회차는 기간 안이면 다시 열 수 있다. 무료 회차는 이용권 없이 연다. 이 규칙의 확인은 `content-service`가 맡는다.
 
-이벤트는 주문이 기록하고, 회수 API의 호출과 재시도는 결제 패키지가 한다. 절차는 [결제 spec.md의 7장](../payment/spec.md#7-회차-환불)에 있다.
+이벤트는 주문이 기록하고, 열람 정지 API의 호출과 재시도는 결제 패키지가 한다. 절차는 [결제 spec.md의 7장](../payment/spec.md#7-회차-환불)에 있다.
 
 ## 9. 외부에서 받는 값
 
@@ -227,8 +230,8 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 
 **결제 결과**
 
-- **B1.** `PaymentConfirmedEvent`를 받으면 주문·항목 `PAID`, 항목마다 `ends_at`은 `approvedAt` + 72시간이다. 외부 이벤트 `PaymentConfirmed`가 하나 저장되고, 장바구니에서 그 회차만 사라진다. 저장된 이벤트에는 항목마다 `creatorId`와 `price` 700원이 있다.
-- **B2.** 같은 `PaymentConfirmedEvent`를 두 번 받아도 `ends_at`과 저장된 외부 이벤트 수가 바뀌지 않는다.
+- **B1.** `PaymentConfirmedEvent`를 받으면 주문·항목 `PAID`, 항목마다 `ends_at`은 `approvedAt` + 72시간이다. 이용권이 항목 수만큼 생기고, 외부 이벤트는 `PaymentConfirmed` 하나와 회차마다 `EntitlementGranted` 하나가 저장된다. 장바구니에서 그 회차만 사라진다. `PaymentConfirmed`에는 항목마다 `creatorId`와 `price` 700원이 있다.
+- **B2.** 같은 `PaymentConfirmedEvent`를 두 번 받아도 `ends_at`, 이용권 수, 저장된 외부 이벤트 수가 바뀌지 않는다.
 - **B3.** `PaymentFailedEvent`를 받으면 주문 `FAILED`, 항목 `CANCELED`이고 같은 회차를 다시 주문할 수 있다. 장바구니는 그대로다.
 - **B4.** `FAILED` 주문에 `PaymentConfirmedEvent`가 오면 예외가 나고 외부 이벤트가 저장되지 않는다. 결제도 `CONFIRMED`로 남지 않는다.
 - **B5.** 결제 확정이 커밋되기 직전에 같은 회차를 주문하면 409이고 `PENDING` 항목이 남지 않는다.
@@ -239,13 +242,13 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 `content-service`는 가짜 구현으로 두고 응답을 바꿔 가며 확인한다.
 
 - **C1.** 환불 처리 중이면 다시 주문할 수 없다.
-- **C2.** 환불이 거절되면 항목은 `PAID`이고 다시 주문할 수 없다. 복원 이벤트가 저장된다.
-- **C3.** 환불이 완료되면 항목 `REFUNDED`, 주문 `PAID`이고 대여 기간이 남아 있어도 다시 주문할 수 있다.
+- **C2.** 환불이 거절되면 항목은 `PAID`이고 다시 주문할 수 없다. 이용권은 그대로이고 `EntitlementRestored`가 저장된다.
+- **C3.** 환불이 완료되면 항목 `REFUNDED`, 주문 `PAID`, 이용권은 회수된 상태이고 `EntitlementRevoked`가 저장된다. 대여 기간이 남아 있어도 다시 주문할 수 있다.
 - **C4.** `content-service`가 이미 읽었다고 답하면 환불이 거절되고 돈이 움직이지 않는다. 외부 이벤트도 저장되지 않는다.
 - **C5.** `content-service`가 답하지 않으면 돈이 움직이지 않는다. 같은 요청을 다시 보내 성공하면 환불은 한 번만 일어난다.
 - **C6.** 결제 후 7일이 지난 항목은 `content-service`를 부르지 않고 거절한다.
 
-첫 열람과 회수를 동시에 불렀을 때 하나만 성공하는지는 `content-service`에서 확인한다.
+첫 열람과 열람 정지를 동시에 불렀을 때 하나만 성공하는지는 `content-service`에서 확인한다.
 
 **조회와 장바구니**
 
@@ -263,8 +266,8 @@ B1과 B4는 주문과 결제를 함께 띄운 통합 테스트로도 확인한�
 | 1 | Flyway 테이블, 엔터티와 상태 전이 | 매핑 `validate` 통과, 3장의 전이 단위 테스트 | 테이블과 엔터티는 있다. 상태 전이는 남았다 |
 | 2 | 장바구니 API | D2 | |
 | 3 | 주문 생성 (`PaymentFacade`는 임시 구현) | A1~A8 | |
-| 4 | 결제 확정·실패 리스너, 외부 이벤트 저장 | B1~B6 | `outbox_event` 테이블이 먼저 필요하다 |
+| 4 | 결제 확정·실패 리스너, 이용권 생성, 외부 이벤트 저장 | B1~B6 | `rental_entitlement`와 `outbox_event` 테이블이 먼저 필요하다 |
 | 5 | 주문 조회 API | D1 | |
-| 6 | 환불 요청 접수, 환불 결과 리스너 | C1~C6 | `content-service`의 회수 API가 먼저 정해져야 한다 (Q30) |
+| 6 | 환불 요청 접수, 환불 결과 리스너 | C1~C6 | `content-service`의 열람 정지 API가 먼저 정해져야 한다 (Q30) |
 
 2~5단계는 `content-service`의 조회 API가 생기고 대여 시간의 값(Q10)이 정해지면 `UnitReader`의 임시 구현만 갈아 끼우면 된다.

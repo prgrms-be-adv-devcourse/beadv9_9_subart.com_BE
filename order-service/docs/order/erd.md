@@ -1,12 +1,13 @@
 # 주문 ERD
 
-기준일 2026-12-28. 만든 테이블은 3개이고, `outbox_event`는 아직 만들지 않았다. `rental_entitlement`를 지우고 `order_item.ends_at`을 더하는 `V20261228_2__order_move_rental_period.sql`까지 반영한 모양이다. 이 문서와 `order-service`의 마이그레이션이 다르면 마이그레이션이 맞다. 컬럼과 제약은 주문·결제 담당자끼리 정리한 안이며, 바꾸려면 새 마이그레이션이 필요하다.
+기준일 2026-12-28. 만든 테이블은 3개이고, `rental_entitlement`와 `outbox_event`는 아직 만들지 않았다. 처음 만든 `rental_entitlement`를 지우고 `order_item.ends_at`을 더하는 `V20261228_2__order_move_rental_period.sql`까지 반영한 모양이다. 이 문서와 `order-service`의 마이그레이션이 다르면 마이그레이션이 맞다. 컬럼과 제약은 주문·결제 담당자끼리 정리한 안이며, 바꾸려면 새 마이그레이션이 필요하다.
 
 상태가 바뀌는 조건은 [spec.md의 3장](spec.md#3-상태-전이), 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
 
 ```mermaid
 erDiagram
     orders ||--|{ order_item : "order_id"
+    order_item ||--o| rental_entitlement : "order_item_id"
     cart_item {
         uuid id PK
         uuid member_id "복합 UQ"
@@ -31,6 +32,16 @@ erDiagram
         bigint duration_seconds
         varchar status
         timestamptz ends_at "NULL 가능"
+    }
+    rental_entitlement {
+        uuid id PK
+        uuid order_item_id "FK, UQ"
+        uuid member_id
+        uuid unit_id
+        timestamptz starts_at
+        timestamptz ends_at
+        timestamptz revoked_at "NULL 가능"
+        bigint event_sequence
     }
     outbox_event {
         uuid id PK
@@ -83,6 +94,23 @@ erDiagram
 | `status` | `varchar(255)` | 불가 | `PENDING`, `PAID`, `CANCELED`, `REFUNDED` |
 | `ends_at` | `timestamptz` | 가능 | 대여가 끝나는 시각. 결제가 확정될 때 채운다. 대여 중인 회차의 재주문을 막는 데 쓴다 |
 
+### `rental_entitlement`: 회차 하나의 대여 이용권
+
+**아직 만들지 않았다.** PR 83에서 지웠고, 원본을 주문에 두기로 해서 새 마이그레이션으로 다시 만든다. 아래는 제안이다.
+
+| 컬럼 | 자료형 | NULL | 설명 |
+|---|---|---|---|
+| `id` | `uuid` | 불가 | `content-service`가 `rentalEntitlementId`로 쓴다 |
+| `order_item_id` | `uuid` | 불가 | `order_item.id`. 유니크 |
+| `member_id` | `uuid` | 불가 | 회원 |
+| `unit_id` | `uuid` | 불가 | 회차 |
+| `starts_at` | `timestamptz` | 불가 | 결제 승인 시각 |
+| `ends_at` | `timestamptz` | 불가 | 대여가 끝나는 시각. `order_item.ends_at`과 같은 값이다 |
+| `revoked_at` | `timestamptz` | 가능 | 환불이 완료돼 회수한 시각 |
+| `event_sequence` | `bigint` | 불가 | 이 이용권의 이벤트에 붙이는 순번. 이벤트를 쓸 때마다 1씩 커진다 |
+
+처음 테이블에 있던 `first_read_at`은 두지 않는다. 첫 열람은 `content-service`에만 기록한다.
+
 ### `outbox_event`: 다른 서비스에 보낼 이벤트 하나
 
 **아직 만들지 않았다.** NULL 칸의 "미정"은 설계안에 적혀 있지 않은 것이다. (Q23)
@@ -90,9 +118,9 @@ erDiagram
 | 컬럼 | 자료형 | NULL | 설명 |
 |---|---|---|---|
 | `id` | `uuid` | 불가 | |
-| `aggregate_type` | `varchar` | 미정 | `PAYMENT` 또는 `REFUND` |
-| `aggregate_id` | `uuid` | 미정 | 결제나 환불의 식별자 |
-| `event_type` | `varchar` | 미정 | 결제 확정, 환불 요청·거절·완료 |
+| `aggregate_type` | `varchar` | 미정 | `PAYMENT`, `REFUND`, `RENTAL_ENTITLEMENT` |
+| `aggregate_id` | `uuid` | 미정 | 결제, 환불, 이용권의 식별자 |
+| `event_type` | `varchar` | 미정 | 결제 확정, 환불 요청·거절·완료, 이용권 생성·복원·회수 |
 | `payload` | `json` | 미정 | 이벤트 내용. [결제 spec.md의 9장](../payment/spec.md#9-다른-서비스에-보내는-이벤트) |
 | `published_at` | `timestamptz` | 가능 | 발행 시각. 비어 있으면 아직 보내지 않은 것이다 |
 | `created_at` | `timestamptz` | 미정 | 만든 시각 |
@@ -136,9 +164,10 @@ erDiagram
 | `creator_id` | 창작자 (user-service) |
 | `payment.order_id` → `orders.id` | 결제 패키지가 식별자만 갖는다 |
 | `refund.order_item_id` → `order_item.id` | 결제 패키지가 식별자만 갖는다 |
-| `outbox_event.aggregate_id` | 결제나 환불 (결제 패키지) |
+| `outbox_event.aggregate_id` | 결제나 환불 (결제 패키지), 또는 `rental_entitlement.id` |
+| `refund.rental_entitlement_id` → `rental_entitlement.id` | 결제 패키지가 식별자만 갖는다 |
 
-정산은 `order_item.id`를 `allocation.order_item_id`로 받는다. (팀) `content-service`의 이용권도 `order_item.id`로 어느 주문 항목에서 생겼는지 안다. (제안)
+정산은 `order_item.id`를 `allocation.order_item_id`로 받는다. (팀) `content-service`는 `rental_entitlement.id`를 열람 자격의 식별자로 쓴다. (소설 쪽 초안)
 
 ## 테이블을 만들 때
 
@@ -159,4 +188,3 @@ erDiagram
 - `carts`: `cart_item`이 회원을 직접 가리키므로 묶음을 따로 두지 않는다.
 - `rental_term_versions`: 가격과 대여 시간을 `order_item`에 주문 시점 값으로 남긴다.
 - `permanent_entitlements`: 음악 소장을 이번 MVP에서 뺐다.
-- `rental_entitlement`: 대여 이용권은 본문을 주는 `content-service`가 관리한다. PR 75로 만들었던 테이블은 지운다.

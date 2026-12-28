@@ -29,6 +29,7 @@ erDiagram
         uuid id PK
         uuid payment_id FK
         uuid order_item_id UK "FK 없음"
+        uuid rental_entitlement_id "FK 없음"
         numeric amount
         varchar status
         timestamptz created_at
@@ -98,6 +99,7 @@ erDiagram
 | `id` | `uuid` | 불가 | |
 | `payment_id` | `uuid` | 불가 | `payment.id` |
 | `order_item_id` | `uuid` | 미정 | `order_item.id`. 유니크라서 회차마다 환불 행은 하나다. 거절 뒤 재요청은 정산과 충돌한다 (Q4) |
+| `rental_entitlement_id` | `uuid` | 불가 | `rental_entitlement.id`. 열람 정지를 요청하고 다시 시도할 때 쓴다 (제안) |
 | `amount` | `numeric(19,2)` | 불가 | 환불 금액 |
 | `status` | enum | 불가 | 환불 상태 |
 | `created_at` | `timestamptz` | 미정 | 요청 시각 |
@@ -151,9 +153,9 @@ erDiagram
 | | `CONFIRMED` | 확정 |
 | | `FAILED` | 거절, 만료, 새 주문으로 교체. 이유는 `payment_history.reason`에만 남는다 |
 | | `UNKNOWN` | PG 응답 없음. 조회해 확정한다 |
-| `refund_status` | `REQUESTED` | 이용권 회수나 PG 취소를 기다리는 중. 둘을 어떻게 구분할지는 미정 (Q31) |
+| `refund_status` | `REQUESTED` | 열람 정지나 PG 취소를 기다리는 중. 둘을 어떻게 구분할지는 미정 (Q31) |
 | | `COMPLETED` | 완료 |
-| | `FAILED` | 이미 읽어서 회수하지 못했거나 PG가 거절 |
+| | `FAILED` | 이미 읽었거나 PG가 거절 |
 | | `UNKNOWN` | PG 응답 없음. 조회해 확정한다 |
 | `wallet_kind` | `CASH`, `POINT` | 캐시, 포인트 |
 | `wallet_history_type` | `CHARGE` | 캐시 충전 |
@@ -182,6 +184,7 @@ FK는 `refund.payment_id`, `payment_history.payment_id`, `wallet_history.payment
 |---|---|
 | `payment.order_id` | `orders.id` (주문 패키지) |
 | `refund.order_item_id` | `order_item.id` (주문 패키지) |
+| `refund.rental_entitlement_id` | `rental_entitlement.id` (주문 패키지) |
 | `member_id` | 회원 (user-service) |
 
 정산은 `payment.id`를 `payout_hold.payment_id`로 받는다. (팀)
