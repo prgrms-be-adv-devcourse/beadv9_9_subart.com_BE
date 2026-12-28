@@ -11,7 +11,7 @@
 | 주문과 결제를 `order-service`와 DB 하나로 통합한다 | 팀 채택 |
 | 주문·결제 테이블은 10개다 (Q2) | 팀 확인 |
 | 음악 소장은 이번 MVP에서 뺀다 (Q3) | 팀 확인 |
-| 이번 주문은 회차 대여만 판다 | 제안 |
+| 이번 주문은 회차 대여만 판다 | 팀 확인 |
 | 모든 테이블을 기본 스키마에 두고 경계는 패키지로 지킨다 | 제안 |
 | 환불이 완료될 때까지 같은 회차의 재대여를 막는다 | 제안 |
 | PG 웹훅은 받지 않고 승인 응답과 조회로 확정한다 | 제안 |
@@ -20,13 +20,13 @@
 | PG를 부르기 전에 `APPROVING`으로 바꿔 커밋한다 | 제안 |
 | 결제 후 7일 안의 미열람 회차만 환불하고 충전은 환불하지 않는다 | 제안 |
 
-"제안"은 바뀔 수 있다. "팀 확인"은 2026-12-28에 주문 담당이 결제·정산 담당(Q2)과 음악 담당(Q3)에게 확인했다고 전한 것이며, [이슈 56](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/56)에는 아직 기록이 없다.
+"제안"은 바뀔 수 있다. "팀 확인"은 2026-12-28에 주문 담당이 결제·정산 담당(Q2)과 음악 담당(회차 대여만 파는 것, Q3)에게 확인한 것이며, [이슈 56의 댓글](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/56#issuecomment-8141602643)에 기록돼 있다.
 
 ## 정한 것
 
 | 번호 | 정한 내용 | 남은 일 |
 |---|---|---|
-| Q1 | 회차의 영문 이름은 `Unit`이다. 팀 README의 `units`, 게이트웨이의 `/units/**`와 같다 | 이슈 56은 `Episode`를 제안하고 있어 `Unit`으로 정했다고 알려야 한다 |
+| Q1 | 회차의 영문 이름은 `Unit`이다. 팀 README의 `units`, 게이트웨이의 `/units/**`와 같다 | 없음 |
 | Q2 | 테이블은 `cart_item`, `orders`, `order_item`, `rental_entitlement`, `payment`, `refund`, `wallet`, `wallet_history`, `payment_history`, `outbox_event` 10개다. 이름은 단수형이고, 단수형이 SQL 예약어인 `orders`만 복수형이다 | 주문 테이블 4개는 PR 75로 만들었다. 결제 쪽 6개가 남았다 |
 | Q3 | 음악 소장은 이번 MVP에서 뺀다 | 음악의 재생 자격에는 구매(`PURCHASE`) 출처가 이미 있고 `permanent_entitlements`를 가리킨다. 이번에는 연동하지 않는다 |
 | Q29 | 회차 가격은 회차마다 다를 수 있고 대여 시간은 모든 회차가 같다. 현재 가격은 `content-service`가 회차 정보와 함께 갖고, `order-service`는 주문할 때 조회해 `order_item`에 복사한다. 2026-12-28에 주문 담당이 정했다 | 소설 담당의 확인은 아직 없다. [이슈 64](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/64)의 할 일 6번은 `order-service`에서 가격을 조회하는 것으로 읽혀 맞춰야 한다. 조회 API도 정해야 한다 |
@@ -74,7 +74,7 @@
 
 | 내용 | 고른 쪽 | 고르지 않은 쪽 |
 |---|---|---|
-| 같은 회차의 `PENDING` 주문이 이미 있을 때 | 구성과 가격이 같으면 기존 주문을 돌려주고, 다르면 결제가 `READY`일 때 교체한다 | 항상 거절한다 (Notion의 주문 Use Case) |
+| 같은 회차의 `PENDING` 주문이 이미 있을 때 | 구성과 가격이 같으면 기존 주문을 돌려주고, 다르면 결제가 `READY`일 때 교체한다 | 항상 거절한다 (이전 유즈케이스 초안) |
 | 시각 자료형 | `timestamptz` | `timestamp` |
 | 환불로 회수된 회차의 재대여 | 환불이 완료된 뒤 허용한다 | 회수되면 바로 허용한다 |
 | 결제 방식과 지갑 | 카드 전액 또는 예치금 전액, 잔액 컬럼 두 개 | 혼합 결제, 충전 건별 잔액(`wallet_lot`), 결제 상태 `EXPIRED`, 이용권 상태 컬럼, 충전 취소 |
