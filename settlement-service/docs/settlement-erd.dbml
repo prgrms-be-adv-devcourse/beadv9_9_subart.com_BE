@@ -1,0 +1,183 @@
+// 정산 도메인 ERD (settlement-service)
+// 기준: 2026-12-28, com.subart.settlement.domain 엔터티 (금액 BigDecimal 전환 #45 반영)
+// 테이블은 아직 없다. 실제 DDL은 #31(Flyway)에서 만들고, 그때 이 파일과 다르면 DDL이 우선이다.
+// 보는 법: https://dbdiagram.io 에 붙여 넣는다.
+//
+// 규칙
+// - 식별자는 모두 UUID v7이고 객체를 만들 때 넣는다.
+// - 금액은 모두 numeric(19,2)다.
+// - enum은 DB에 varchar(255)와 CHECK로 저장한다.
+// - 다른 서비스의 테이블은 식별자만 갖고 FK를 걸지 않는다.
+
+Project settlement_service {
+  database_type: 'PostgreSQL'
+  Note: '확정된 매출을 한 번만 정산하고, 약속한 날에 한 번만 지급한다.'
+}
+
+Enum revenue_source_type {
+  RENTAL_SALE [note: '회차 대여 판매. 창작자 80% (8000bps). MVP는 이 값만 쓴다']
+}
+
+Enum allocation_status {
+  CALCULATED [note: '배분 계산됨. 월 정산 편입 대상']
+  HELD [note: '지급 보류']
+  BATCHED [note: '월 정산서에 편입됨']
+  SETTLED [note: '지급 완료']
+  VOID [note: '환불로 무효']
+}
+
+Enum monthly_settlement_status {
+  DRAFT [note: '집계 중. 항목을 넣고 뺄 수 있다']
+  READY [note: '확정. 금액과 항목을 바꿀 수 없다']
+  PROCESSING [note: '지급 진행 중']
+  PAID [note: '지급 완료']
+  HELD [note: '보류']
+}
+
+Enum payout_request_status {
+  REQUESTED [note: '지급 요청 생성']
+  PROCESSING [note: '지급사 처리 중']
+  UNKNOWN [note: '결과 모름. 다시 보내지 않고 결과를 조회한다']
+  SUCCEEDED [note: '이체 성공']
+  FAILED [note: '이체 실패']
+}
+
+Enum payout_entry_type {
+  TRANSFER [note: '성공한 이체']
+  OFFSET [note: '조정 상계. MVP에서는 만들지 않는다']
+}
+
+Enum adjustment_status {
+  OPEN [note: '생성됨. MVP는 이 값만 쓴다']
+  OFFSET [note: '정산금에서 상계됨. MVP 이후']
+  PAYABLE [note: '별도 지급 대상(양수 조정). MVP 이후']
+  SETTLED [note: '처리 완료. MVP 이후']
+  DISPUTED [note: '분쟁 중. MVP 이후']
+}
+
+Table allocations {
+  id uuid [pk]
+  order_item_id uuid [not null, note: '매출 원천. order-service order_items.id (FK 없음)']
+  creator_id uuid [not null, note: '배분 대상. user-service creators.id (FK 없음)']
+  revenue_source_type revenue_source_type [not null]
+  basis_amount "numeric(19,2)" [not null, note: '배분 기준액. 0보다 크다']
+  creator_rate_bps integer [not null, note: '창작자 비율. 8000 = 80%']
+  creator_amount "numeric(19,2)" [not null, note: '창작자 몫. 기준액 × 비율을 원 단위로 반올림 (0.5원 올림)']
+  platform_amount "numeric(19,2)" [not null, note: '플랫폼 몫. 기준액 - 창작자 몫']
+  status allocation_status [not null]
+  recognized_at timestamptz [not null, note: '매출 인식 시각(결제 승인 시각). 월 정산 기간을 이 값으로 판단한다']
+  calculated_at timestamptz [not null, note: '배분 계산 시각']
+  version bigint [not null, note: '낙관적 잠금']
+
+  indexes {
+    (order_item_id, creator_id) [unique, note: '주문 항목 한 건은 창작자별로 한 번만 배분한다']
+    (status, recognized_at) [note: '월 정산: 기간 내 CALCULATED 배분 조회']
+  }
+
+  Note: '배분. 주문 항목 한 건의 매출을 창작자 몫과 플랫폼 몫으로 나눈 기록'
+}
+
+Table monthly_settlements {
+  id uuid [pk]
+  creator_id uuid [not null, note: '정산 대상. user-service creators.id (FK 없음)']
+  period_start_date date [not null, note: '정산 기간 시작일 (포함)']
+  period_end_date_exclusive date [not null, note: '정산 기간 종료일 (미포함)']
+  scheduled_payout_date date [not null, note: '지급 예정일. 15일']
+  total_amount "numeric(19,2)" [not null, note: '항목 창작자 몫의 합계. 0 이상']
+  status monthly_settlement_status [not null]
+  version bigint [not null, note: '낙관적 잠금']
+
+  indexes {
+    (creator_id, period_start_date) [unique, note: '창작자 한 명에 한 달 정산서는 하나다']
+  }
+
+  Note: '월 정산서. 창작자 한 명의 한 달 치 배분을 모은 것'
+}
+
+Table monthly_settlement_items {
+  id uuid [pk]
+  monthly_settlement_id uuid [not null]
+  allocation_id uuid [not null, unique, note: '배분 하나는 정산서 하나에만 들어간다']
+  creator_amount "numeric(19,2)" [not null, note: '편입 시점의 창작자 몫']
+
+  Note: '정산 항목. 정산서에 편입된 배분 한 건'
+}
+
+Table payout_requests {
+  id uuid [pk]
+  monthly_settlement_id uuid [not null]
+  adjustment_id uuid [unique, note: '양수 조정 지급일 때만. MVP에서는 비어 있다']
+  obligation_key varchar(255) [not null, unique, note: '지급 의무 키. SETTLEMENT:{정산서 id}. 한 정산서에 지급 요청은 하나다']
+  provider_request_key varchar(255) [not null, unique, note: '지급사 멱등 키. 재처리하면 새로 만든다']
+  provider_transfer_id varchar(255) [unique, note: '지급사 이체 ID. 이체가 성공하면 받는다']
+  requested_amount "numeric(19,2)" [not null, note: '요청 금액. 0보다 크다']
+  status payout_request_status [not null]
+  requested_at timestamptz [not null, note: '요청 시각. 재처리하면 바뀐다']
+  version bigint [not null, note: '낙관적 잠금']
+
+  indexes {
+    status [note: '재처리: FAILED, UNKNOWN 지급 요청 조회']
+  }
+
+  Note: '지급 요청. 지급사에 보내는 이체 요청 한 건'
+}
+
+Table payout_entries {
+  id uuid [pk]
+  monthly_settlement_id uuid [not null]
+  payout_request_id uuid [unique, note: 'TRANSFER일 때']
+  adjustment_id uuid [unique, note: 'OFFSET일 때. MVP에서는 비어 있다']
+  entry_type payout_entry_type [not null]
+  signed_amount "numeric(19,2)" [not null, note: '부호 있는 금액. 이체는 지급 요청 금액을 그대로 복사한다']
+  occurred_at timestamptz [not null, note: '발생 시각']
+
+  Note: '지급 원장. 성공한 이체를 한 줄씩 남긴다. 추가만 하고 고치지 않는다'
+}
+
+Table adjustments {
+  id uuid [pk]
+  allocation_id uuid [not null, note: '조정 대상 배분']
+  original_payout_entry_id uuid [not null, note: '원 지급 (이체 기록)']
+  source_event_key varchar(255) [not null, note: '조정을 만든 원인. REFUND:{refundId}']
+  signed_amount "numeric(19,2)" [not null, note: '부호 있는 금액. 0이 아니다. 환불 조정은 지급한 창작자 몫의 음수']
+  reason_code varchar(255) [not null, note: 'MVP는 REFUND']
+  status adjustment_status [not null]
+  created_at timestamptz [not null]
+
+  indexes {
+    (allocation_id, source_event_key) [unique, note: '같은 환불로 조정을 두 번 만들지 않는다']
+  }
+
+  Note: '조정. 지급이 끝난 배분을 고치지 않고 차액을 따로 남긴다'
+}
+
+Table payout_holds {
+  id uuid [pk]
+  payment_id uuid [not null, note: '보류 원천. 결제 도메인 payments.id (FK 없음)']
+  creator_id uuid [note: '보류 대상. 비어 있으면 결제 전체 보류. user-service creators.id (FK 없음)']
+  source_key varchar(255) [not null, note: 'REFUND:{refundId}']
+  reason_code varchar(255) [not null, note: 'MVP는 REFUND']
+  is_active boolean [not null, note: '보류 중이면 true']
+  created_at timestamptz [not null]
+  released_at timestamptz [note: '해제 시각']
+
+  indexes {
+    (payment_id, source_key) [unique, note: '같은 결제·같은 환불로 보류를 두 번 만들지 않는다']
+    (creator_id, is_active) [note: '지급 전 활성 보류 확인']
+  }
+
+  Note: '지급 보류. 환불로 지급을 멈춘 기록'
+}
+
+// 엔터티에 연관 관계로 매핑된 것 (FK)
+Ref: monthly_settlement_items.monthly_settlement_id > monthly_settlements.id
+
+// 아래는 엔터티가 식별자만 갖고 있는 참조다. DB에 FK 제약을 걸지는 #31에서 정한다.
+Ref: monthly_settlement_items.allocation_id - allocations.id
+Ref: payout_requests.monthly_settlement_id > monthly_settlements.id
+Ref: payout_requests.adjustment_id - adjustments.id
+Ref: payout_entries.monthly_settlement_id > monthly_settlements.id
+Ref: payout_entries.payout_request_id - payout_requests.id
+Ref: payout_entries.adjustment_id - adjustments.id
+Ref: adjustments.allocation_id > allocations.id
+Ref: adjustments.original_payout_entry_id > payout_entries.id
