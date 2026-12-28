@@ -40,6 +40,7 @@ erDiagram
         uuid unit_id
         timestamptz starts_at
         timestamptz ends_at
+        timestamptz first_read_at "NULL 가능"
         timestamptz revoked_at "NULL 가능"
         bigint event_sequence
     }
@@ -106,10 +107,11 @@ erDiagram
 | `unit_id` | `uuid` | 불가 | 회차 |
 | `starts_at` | `timestamptz` | 불가 | 결제 승인 시각 |
 | `ends_at` | `timestamptz` | 불가 | 대여가 끝나는 시각. `order_item.ends_at`과 같은 값이다 |
+| `first_read_at` | `timestamptz` | 가능 | 첫 열람 시각의 사본. `content-service`가 알리면 채우고 화면 안내에만 쓴다 |
 | `revoked_at` | `timestamptz` | 가능 | 환불이 완료돼 회수한 시각 |
 | `event_sequence` | `bigint` | 불가 | 이 이용권의 이벤트에 붙이는 순번. 이벤트를 쓸 때마다 1씩 커진다 |
 
-(`member_id`, `unit_id`, `ends_at`)에 인덱스를 둔다. 첫 열람의 원본은 `content-service`에 있고, 화면 안내용 사본인 `first_read_at`을 여기에도 둘지는 미정이다. (Q40)
+(`member_id`, `unit_id`, `ends_at`)에 인덱스를 둔다. 첫 열람의 원본은 `content-service`에 있다. 이벤트가 늦을 수 있으므로 `first_read_at`으로 환불을 판단하지 않는다.
 
 ### `outbox_event`: 다른 서비스에 보낼 이벤트 하나
 
