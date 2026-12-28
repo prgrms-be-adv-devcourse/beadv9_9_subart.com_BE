@@ -1,0 +1,34 @@
+package com.subart.settlement.domain;
+
+import com.subart.common.error.ErrorCategory;
+import com.subart.common.error.ErrorCode;
+
+// 정산 도메인의 오류 코드. 응답의 code로 나가므로 한 번 내보낸 이름은 바꾸지 않는다.
+// 모든 서비스가 함께 쓰는 것은 CommonErrorCode에 있다
+public enum SettlementErrorCode implements ErrorCode {
+
+    ALLOCATION_CONFLICT(ErrorCategory.CONFLICT, "같은 주문 항목이 다른 금액, 매출 유형 또는 매출 인식 시각으로 이미 배분되었습니다.");
+
+    private final ErrorCategory category;
+    private final String message;
+
+    SettlementErrorCode(ErrorCategory category, String message) {
+        this.category = category;
+        this.message = message;
+    }
+
+    @Override
+    public String code() {
+        return name();
+    }
+
+    @Override
+    public ErrorCategory category() {
+        return category;
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
+}

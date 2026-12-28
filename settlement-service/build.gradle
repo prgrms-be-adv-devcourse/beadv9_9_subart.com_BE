@@ -9,6 +9,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
 
+    // OpenAPI 문서(/v3/api-docs)와 Swagger UI(/swagger-ui.html).
+    // Boot BOM에 없어서 버전을 직접 적는다. content-service와 같은 버전을 쓴다.
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0'
+
     // 공통 식별자 생성기(UuidV7)와 공통 오류 응답 형식(RFC 9457 Problem Details). 핸들러는 자동으로 등록된다.
     implementation project(':common')
 
