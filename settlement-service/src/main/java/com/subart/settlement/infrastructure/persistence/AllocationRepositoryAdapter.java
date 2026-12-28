@@ -36,6 +36,11 @@ class AllocationRepositoryAdapter implements AllocationRepository {
             creatorId, AllocationStatus.CALCULATED, end);
     }
 
+    @Override
+    public List<Allocation> findAllByIds(List<UUID> ids) {
+        return jpaRepository.findAllById(ids);
+    }
+
     // saveAndFlush를 쓴다. save만 하면 INSERT가 트랜잭션 끝까지 미뤄져서 유니크 제약 위반이 이 줄에서 나지 않는다
     @Override
     public Allocation save(Allocation allocation) {
