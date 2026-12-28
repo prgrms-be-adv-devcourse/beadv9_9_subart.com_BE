@@ -15,7 +15,7 @@ import java.util.UUID;
 @Entity
 @Table(
         name = "payout_hold",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"payment_id", "source_key"}),
+        uniqueConstraints = @UniqueConstraint(columnNames = {"allocation_id", "source_key"}),
         indexes = @Index(columnList = "creator_id, is_active")   // 지급 전 활성 보류 확인
 )
 @Getter
@@ -30,6 +30,9 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
 
     @Column(updatable = false)
     private UUID creatorId;                 // 보류 대상. 비어 있으면 결제 전체 보류
+
+    @Column(updatable = false)
+    private UUID allocationId;              // 멈춘 배분. Allocation.id. 환불 보류는 항상 채운다
 
     @Column(nullable = false, updatable = false)
     private String sourceKey;               // REFUND:{id}, REPORT:{id}, RIGHTS:{id}
@@ -49,20 +52,39 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
 
     public static final String REASON_REFUND = "REFUND";
 
-    // 환불 요청으로 지급 보류를 건다. creatorId가 비어 있으면 결제 전체를 보류한다.
-    // 같은 결제·같은 환불로 두 번 만들어지는 것은 유니크 제약이 막는다
-    public static PayoutHold forRefund(UUID paymentId, UUID creatorId, UUID refundId) {
+    // 환불 요청으로 배분 한 건에 지급 보류를 건다. 창작자는 배분의 창작자를 그대로 복사한다.
+    // 배분의 상태는 바꾸지 않는다. 호출하는 쪽이 이어서 allocation.hold()를 부른다.
+    // 같은 배분·같은 환불로 두 번 만들어지는 것은 유니크 제약이 막는다
+    public static PayoutHold forRefund(Allocation allocation, UUID paymentId, UUID refundId) {
+        Objects.requireNonNull(allocation, "allocation");
         Objects.requireNonNull(paymentId, "paymentId");
         Objects.requireNonNull(refundId, "refundId");
 
         PayoutHold hold = new PayoutHold();
         hold.id = UuidV7.generate();
         hold.paymentId = paymentId;
-        hold.creatorId = creatorId;
-        hold.sourceKey = REASON_REFUND + ":" + refundId;
+        hold.creatorId = allocation.getCreatorId();
+        hold.allocationId = allocation.getId();
+        hold.sourceKey = refundSourceKey(refundId);
         hold.reasonCode = REASON_REFUND;
         hold.isActive = true;
         return hold;
+    }
+
+    // 환불 보류의 원천 키. 같은 환불인지 이 값으로 가린다
+    public static String refundSourceKey(UUID refundId) {
+        Objects.requireNonNull(refundId, "refundId");
+        return REASON_REFUND + ":" + refundId;
+    }
+
+    // 해제된 보류를 다시 건다. 환불이 거절된 뒤 같은 환불로 다시 요청이 왔을 때 쓴다.
+    // 환불 식별자가 같아 보류를 새로 만들 수 없으므로(유니크 제약) 있던 보류를 되살린다
+    public void reactivate() {
+        if (isActive) {
+            throw new IllegalStateException("이미 보류 중이다");
+        }
+        isActive = true;
+        releasedAt = null;
     }
 
     // 보류 해제. 환불이 성공하든 실패하든 결과가 나오면 해제한다

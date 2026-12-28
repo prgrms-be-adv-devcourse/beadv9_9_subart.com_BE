@@ -155,6 +155,7 @@ Table payout_hold {
   id uuid [pk]
   payment_id uuid [not null, note: '보류 원천. 결제 도메인 payments.id (FK 없음)']
   creator_id uuid [note: '보류 대상. 비어 있으면 결제 전체 보류. user-service creators.id (FK 없음)']
+  allocation_id uuid [note: '멈춘 배분. 환불 보류는 항상 채운다. 창작자나 결제 전체를 멈추는 보류는 비운다']
   source_key varchar(255) [not null, note: 'REFUND:{refundId}']
   reason_code varchar(255) [not null, note: 'MVP는 REFUND']
   is_active boolean [not null, note: '보류 중이면 true']
@@ -162,7 +163,7 @@ Table payout_hold {
   released_at timestamptz [note: '해제 시각']
 
   indexes {
-    (payment_id, source_key) [unique, note: '같은 결제·같은 환불로 보류를 두 번 만들지 않는다']
+    (allocation_id, source_key) [unique, note: '같은 환불로 같은 배분을 두 번 보류하지 않는다']
     (creator_id, is_active) [note: '지급 전 활성 보류 확인']
   }
 
@@ -183,3 +184,4 @@ Ref: payout_entry.payout_request_id - payout_request.id
 Ref: payout_entry.adjustment_id - adjustment.id
 Ref: adjustment.allocation_id > allocation.id
 Ref: adjustment.original_payout_entry_id > payout_entry.id
+Ref: payout_hold.allocation_id > allocation.id
