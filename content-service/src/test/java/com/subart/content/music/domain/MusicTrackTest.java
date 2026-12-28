@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -30,7 +31,7 @@ class MusicTrackTest {
     private static final Instant NOON = Instant.parse("2026-12-28T03:00:00Z");
 
     private static final MusicTrackDetails DETAILS = new MusicTrackDetails(
-        "첫차", new Isrc("KRA402600001"), "ko", new MusicGenreCode("folk"), "새벽 네 시의 정류장", false, AiDisclosure.NOT_DECLARED);
+        "첫차", new Isrc("KRA402600001"), "ko", new MusicGenreCode("folk"), "새벽 네 시의 정류장", false, false, AiDisclosure.NOT_DECLARED);
     private static final MusicTrackCreditLine COMPOSER = new MusicTrackCreditLine(MusicCreditRole.COMPOSER, "한새벽", null);
     private static final MusicTrackCreditLine VOCALIST = new MusicTrackCreditLine(MusicCreditRole.VOCALIST, "한새벽", null);
 
@@ -69,7 +70,7 @@ class MusicTrackTest {
     void updatesInfo() {
         MusicTrack track = MusicTrack.create(OWNER, ARTIST, DETAILS, List.of());
 
-        track.updateInfo(new MusicTrackDetails("막차", null, null, null, null, true, AiDisclosure.DECLARED_AI));
+        track.updateInfo(new MusicTrackDetails("막차", null, null, null, null, false, true, AiDisclosure.DECLARED_AI));
 
         assertEquals("막차", track.getTitle());
         assertNull(track.getIsrc());
@@ -83,7 +84,7 @@ class MusicTrackTest {
     @Test
     @DisplayName("제목에 보이는 글자가 없으면 거절한다")
     void rejectsInvisibleTitle() {
-        MusicTrackDetails details = new MusicTrackDetails("\u200B", null, null, null, null, false, AiDisclosure.NOT_DECLARED);
+        MusicTrackDetails details = new MusicTrackDetails("\u200B", null, null, null, null, false, false, AiDisclosure.NOT_DECLARED);
 
         BusinessException e = assertThrows(BusinessException.class, () -> MusicTrack.create(OWNER, ARTIST, details, List.of()));
         assertEquals(MusicErrorCode.TRACK_TITLE_INVALID, e.getErrorCode());
@@ -92,7 +93,7 @@ class MusicTrackTest {
     @Test
     @DisplayName("제목이 201자면 거절한다")
     void rejectsTooLongTitle() {
-        MusicTrackDetails details = new MusicTrackDetails("가".repeat(201), null, null, null, null, false, AiDisclosure.NOT_DECLARED);
+        MusicTrackDetails details = new MusicTrackDetails("가".repeat(201), null, null, null, null, false, false, AiDisclosure.NOT_DECLARED);
 
         BusinessException e = assertThrows(BusinessException.class, () -> MusicTrack.create(OWNER, ARTIST, details, List.of()));
         assertEquals(MusicErrorCode.TRACK_TITLE_INVALID, e.getErrorCode());
@@ -101,7 +102,7 @@ class MusicTrackTest {
     @Test
     @DisplayName("제목에 NUL 문자가 있으면 거절한다")
     void rejectsNulInTitle() {
-        MusicTrackDetails details = new MusicTrackDetails("첫\0차", null, null, null, null, false, AiDisclosure.NOT_DECLARED);
+        MusicTrackDetails details = new MusicTrackDetails("첫\0차", null, null, null, null, false, false, AiDisclosure.NOT_DECLARED);
 
         BusinessException e = assertThrows(BusinessException.class, () -> MusicTrack.create(OWNER, ARTIST, details, List.of()));
         assertEquals(MusicErrorCode.TRACK_TITLE_INVALID, e.getErrorCode());
@@ -110,7 +111,7 @@ class MusicTrackTest {
     @Test
     @DisplayName("언어 태그의 형식이 아니면 거절한다")
     void rejectsMalformedLanguage() {
-        MusicTrackDetails details = new MusicTrackDetails("첫차", null, "한국어", null, null, false, AiDisclosure.NOT_DECLARED);
+        MusicTrackDetails details = new MusicTrackDetails("첫차", null, "한국어", null, null, false, false, AiDisclosure.NOT_DECLARED);
 
         assertThrows(IllegalArgumentException.class, () -> MusicTrack.create(OWNER, ARTIST, details, List.of()));
     }
@@ -119,7 +120,7 @@ class MusicTrackTest {
     @DisplayName("가사가 20,001자면 거절하고, 함께 보낸 제목도 바꾸지 않는다")
     void rejectsTooLongLyrics() {
         MusicTrack track = MusicTrack.create(OWNER, ARTIST, DETAILS, List.of());
-        MusicTrackDetails details = new MusicTrackDetails("막차", null, null, null, "가".repeat(20_001), false, AiDisclosure.NOT_DECLARED);
+        MusicTrackDetails details = new MusicTrackDetails("막차", null, null, null, "가".repeat(20_001), false, false, AiDisclosure.NOT_DECLARED);
 
         BusinessException e = assertThrows(BusinessException.class, () -> track.updateInfo(details));
         assertEquals(MusicErrorCode.TRACK_LYRICS_INVALID, e.getErrorCode());
@@ -129,9 +130,51 @@ class MusicTrackTest {
     @Test
     @DisplayName("AI 창작물 표시가 없으면 거절한다")
     void rejectsMissingAiDisclosure() {
-        MusicTrackDetails details = new MusicTrackDetails("첫차", null, null, null, null, false, null);
+        MusicTrackDetails details = new MusicTrackDetails("첫차", null, null, null, null, false, false, null);
 
         assertThrows(IllegalArgumentException.class, () -> MusicTrack.create(OWNER, ARTIST, details, List.of()));
+    }
+
+    // ---- 연주곡
+
+    @Test
+    @DisplayName("가사와 가사 언어가 없는 연주곡을 만들 수 있다")
+    void createsInst() {
+        MusicTrackDetails details = new MusicTrackDetails("새벽 산책", null, null, null, null, true, false, AiDisclosure.NOT_DECLARED);
+
+        MusicTrack track = MusicTrack.create(OWNER, ARTIST, details, List.of());
+
+        assertTrue(track.isInst());
+        assertFalse(track.isExplicit());
+    }
+
+    @Test
+    @DisplayName("연주곡에 가사가 있으면 거절한다")
+    void rejectsInstWithLyrics() {
+        MusicTrackDetails details = new MusicTrackDetails("새벽 산책", null, null, null, "새벽 네 시의 정류장", true, false, AiDisclosure.NOT_DECLARED);
+
+        BusinessException e = assertThrows(BusinessException.class, () -> MusicTrack.create(OWNER, ARTIST, details, List.of()));
+        assertEquals(MusicErrorCode.TRACK_INST_LYRICS_NOT_ALLOWED, e.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("연주곡에 가사 언어가 있으면 거절한다")
+    void rejectsInstWithLanguage() {
+        MusicTrackDetails details = new MusicTrackDetails("새벽 산책", null, "ko", null, null, true, false, AiDisclosure.NOT_DECLARED);
+
+        BusinessException e = assertThrows(BusinessException.class, () -> MusicTrack.create(OWNER, ARTIST, details, List.of()));
+        assertEquals(MusicErrorCode.TRACK_INST_LYRICS_NOT_ALLOWED, e.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("연주곡이 아니어도 가사를 비워 둘 수 있다")
+    void acceptsSongWithoutLyrics() {
+        MusicTrackDetails details = new MusicTrackDetails("첫차", null, null, null, null, false, false, AiDisclosure.NOT_DECLARED);
+
+        MusicTrack track = MusicTrack.create(OWNER, ARTIST, details, List.of());
+
+        assertFalse(track.isInst());
+        assertNull(track.getLyrics());
     }
 
     // ---- 크레딧

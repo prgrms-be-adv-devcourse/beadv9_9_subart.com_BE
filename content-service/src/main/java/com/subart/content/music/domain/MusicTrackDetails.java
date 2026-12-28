@@ -8,6 +8,7 @@ public record MusicTrackDetails(
     String language,            // 선택
     MusicGenreCode genre,       // 선택
     String lyrics,              // 선택
+    boolean inst,               // 연주곡이면 true. 이때 lyrics와 language는 null이어야 한다
     boolean explicit,
     AiDisclosure aiDisclosure
 ) {

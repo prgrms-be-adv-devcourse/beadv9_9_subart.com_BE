@@ -14,6 +14,7 @@ public record UpdateTrackCommand(
     String language,
     String genreCode,
     String lyrics,
+    Boolean inst,
     Boolean explicit,
     AiDisclosure aiDisclosure,
     List<TrackCreditCommand> credits  // null이 아니면 크레딧 전체를 이 목록으로 바꾼다

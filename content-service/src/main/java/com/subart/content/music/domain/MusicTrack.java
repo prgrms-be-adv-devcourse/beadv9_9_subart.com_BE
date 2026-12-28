@@ -57,6 +57,9 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     private String lyrics;                  // 선택. 가사
 
     @Column(nullable = false)
+    private boolean isInst;                 // 연주곡 표시. 연주곡에는 가사와 가사 언어가 없다
+
+    @Column(nullable = false)
     private boolean isExplicit;             // 청소년 유해 표시
 
     @Enumerated(EnumType.STRING)
@@ -126,12 +129,14 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
         checkTitle(details.title());
         checkLanguage(details.language());
         checkLyrics(details.lyrics());
+        checkInst(details);
 
         this.title = details.title();
         this.isrc = details.isrc();
         this.language = details.language();
         this.genre = details.genre();
         this.lyrics = details.lyrics();
+        this.isInst = details.inst();
         this.isExplicit = details.explicit();
         this.aiDisclosure = details.aiDisclosure();
     }
@@ -204,6 +209,13 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     private static void checkLyrics(String lyrics) {
         if (lyrics != null && (lyrics.length() > MAX_LYRICS_LENGTH || NulCharacter.existIn(lyrics)))
             throw new BusinessException(MusicErrorCode.TRACK_LYRICS_INVALID);
+    }
+
+    // 연주곡인데 가사나 가사 언어가 있으면 어느 쪽이 맞는지 알 수 없다. 가사를 몰래 지우지 않고 거절한다.
+    // 반대로 연주곡이 아닌데 가사가 없는 것은 괜찮다. 가사는 선택이다.
+    private static void checkInst(MusicTrackDetails details) {
+        if (details.inst() && (details.lyrics() != null || details.language() != null))
+            throw new BusinessException(MusicErrorCode.TRACK_INST_LYRICS_NOT_ALLOWED);
     }
 
     private static void checkCredits(List<MusicTrackCreditLine> lines) {

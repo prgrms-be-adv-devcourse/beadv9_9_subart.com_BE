@@ -16,6 +16,7 @@ public enum MusicErrorCode implements ErrorCode {
     GENRE_CODE_INVALID(ErrorCategory.INVALID, "장르 코드의 형식이 올바르지 않습니다."),
     TRACK_TITLE_INVALID(ErrorCategory.INVALID, "제목은 보이는 글자가 하나 이상 있어야 하고 200자를 넘을 수 없습니다."),
     TRACK_LYRICS_INVALID(ErrorCategory.INVALID, "가사는 20,000자를 넘을 수 없습니다."),
+    TRACK_INST_LYRICS_NOT_ALLOWED(ErrorCategory.INVALID, "연주곡에는 가사와 가사 언어를 넣을 수 없습니다."),
     TRACK_CREDIT_INVALID(ErrorCategory.INVALID, "크레딧은 50개까지이고, 표기 이름이 올바르며 같은 역할과 이름이 겹치지 않아야 합니다."),
     TRACK_PRICE_INVALID(ErrorCategory.INVALID, "트랙 가격은 100원 이상 1,000,000원 이하이고 1원 단위여야 합니다."),
     ISRC_INVALID(ErrorCategory.INVALID, "ISRC의 형식이 올바르지 않습니다.");
