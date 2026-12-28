@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -38,8 +39,8 @@ public class PayoutEntry extends AssignedIdEntity<UUID> {
     @Column(nullable = false, updatable = false)
     private PayoutEntryType entryType;
 
-    @Column(nullable = false, updatable = false)
-    private long signedAmount;              // 부호 있는 금액
+    @Column(nullable = false, updatable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
+    private BigDecimal signedAmount;        // 부호 있는 금액
 
     @Column(nullable = false, updatable = false)
     private Instant occurredAt;             // 발생 시각

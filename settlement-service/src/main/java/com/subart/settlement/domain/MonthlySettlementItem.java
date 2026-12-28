@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 // 정산 항목. 정산서에 편입된 배분 한 건
@@ -27,11 +28,11 @@ public class MonthlySettlementItem {
     @Column(nullable = false, updatable = false)
     private UUID allocationId;              // Allocation.id
 
-    @Column(nullable = false, updatable = false)
-    private long creatorAmount;             // 편입 시점 금액
+    @Column(nullable = false, updatable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
+    private BigDecimal creatorAmount;       // 편입 시점 금액
 
     // 정산서(MonthlySettlement.addItem)를 거쳐서만 만든다
-    static MonthlySettlementItem of(MonthlySettlement monthlySettlement, UUID allocationId, long creatorAmount) {
+    static MonthlySettlementItem of(MonthlySettlement monthlySettlement, UUID allocationId, BigDecimal creatorAmount) {
         MonthlySettlementItem item = new MonthlySettlementItem();
         item.id = UuidV7.generate();
         item.monthlySettlement = monthlySettlement;

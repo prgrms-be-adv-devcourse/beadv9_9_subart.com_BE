@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -28,7 +29,7 @@ class PayoutRequestTest {
         @Test
         @DisplayName("REQUESTED 상태로 만들고 지급 의무 키와 지급사 멱등 키를 채운다")
         void createsRequested() {
-            PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, 800, NOW);
+            PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW);
 
             assertThat(request.getId()).isNotNull();
             assertThat(request.isNew()).isTrue();
@@ -37,7 +38,7 @@ class PayoutRequestTest {
             assertThat(request.getObligationKey()).isEqualTo("SETTLEMENT:" + SETTLEMENT_ID);
             assertThat(request.getProviderRequestKey()).isNotBlank();
             assertThat(request.getProviderTransferId()).isNull();
-            assertThat(request.getRequestedAmount()).isEqualTo(800);
+            assertThat(request.getRequestedAmount()).isEqualTo(new BigDecimal("800.00"));
             assertThat(request.getStatus()).isEqualTo(PayoutRequestStatus.REQUESTED);
             assertThat(request.getRequestedAt()).isEqualTo(NOW);
         }
@@ -45,28 +46,46 @@ class PayoutRequestTest {
         @Test
         @DisplayName("같은 정산서로 만들면 지급 의무 키는 같고 지급사 멱등 키는 다르다")
         void sameObligationKeyButDifferentProviderRequestKey() {
-            PayoutRequest first = PayoutRequest.forSettlement(SETTLEMENT_ID, 800, NOW);
-            PayoutRequest second = PayoutRequest.forSettlement(SETTLEMENT_ID, 800, NOW);
+            PayoutRequest first = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW);
+            PayoutRequest second = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW);
 
             assertThat(first.getObligationKey()).isEqualTo(second.getObligationKey());
             assertThat(first.getProviderRequestKey()).isNotEqualTo(second.getProviderRequestKey());
         }
 
         @ParameterizedTest(name = "요청 금액 {0}원")
-        @ValueSource(longs = {0, -1})
+        @ValueSource(strings = {"0", "0.00", "-1"})
         @DisplayName("요청 금액이 0 이하면 만들 수 없다")
-        void rejectsNonPositiveAmount(long amount) {
-            assertThatThrownBy(() -> PayoutRequest.forSettlement(SETTLEMENT_ID, amount, NOW))
+        void rejectsNonPositiveAmount(String amount) {
+            assertThatThrownBy(() -> PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal(amount), NOW))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
         @DisplayName("필수 값이 비어 있으면 만들 수 없다")
         void rejectsNullArguments() {
-            assertThatThrownBy(() -> PayoutRequest.forSettlement(null, 800, NOW))
+            assertThatThrownBy(() -> PayoutRequest.forSettlement(null, new BigDecimal("800"), NOW))
                     .isInstanceOf(NullPointerException.class);
-            assertThatThrownBy(() -> PayoutRequest.forSettlement(SETTLEMENT_ID, 800, null))
+            assertThatThrownBy(() -> PayoutRequest.forSettlement(SETTLEMENT_ID, null, NOW))
                     .isInstanceOf(NullPointerException.class);
+            assertThatThrownBy(() -> PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), null))
+                    .isInstanceOf(NullPointerException.class);
+        }
+
+        @ParameterizedTest(name = "요청 금액 {0}")
+        @ValueSource(strings = {"800", "800.0", "800.00", "800.000"})
+        @DisplayName("자릿수 표기가 달라도 요청 금액은 소수 둘째 자리로 맞춰 담는다")
+        void normalizesScale(String amount) {
+            PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal(amount), NOW);
+
+            assertThat(request.getRequestedAmount()).isEqualTo(new BigDecimal("800.00"));
+        }
+
+        @Test
+        @DisplayName("요청 금액의 소수가 둘째 자리를 넘으면 만들 수 없다")
+        void rejectsAmountWithTooManyDecimals() {
+            assertThatThrownBy(() -> PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800.005"), NOW))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -205,7 +224,7 @@ class PayoutRequestTest {
             assertThat(request.getRequestedAt()).isEqualTo(LATER);
             assertThat(request.getId()).isEqualTo(id);
             assertThat(request.getObligationKey()).isEqualTo(obligationKey);
-            assertThat(request.getRequestedAmount()).isEqualTo(800);
+            assertThat(request.getRequestedAmount()).isEqualTo(new BigDecimal("800.00"));
         }
 
         @Test
@@ -248,7 +267,7 @@ class PayoutRequestTest {
 
     // 공개된 전이 메서드만 써서 원하는 상태의 지급 요청을 만든다
     private static PayoutRequest requestIn(PayoutRequestStatus status) {
-        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, 800, NOW);
+        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW);
         switch (status) {
             case REQUESTED -> { }
             case PROCESSING -> request.startProcessing();

@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,8 +38,8 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
     @Column(nullable = false)
     private LocalDate scheduledPayoutDate;  // 지급 예정일. 당월 15일
 
-    @Column(nullable = false)
-    private long totalAmount;               // 정산 항목 창작자 몫 합계
+    @Column(nullable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
+    private BigDecimal totalAmount;         // 정산 항목 창작자 몫 합계
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -70,7 +71,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         settlement.periodStartDate = periodStartDate;
         settlement.periodEndDateExclusive = periodEndDateExclusive;
         settlement.scheduledPayoutDate = scheduledPayoutDate;
-        settlement.totalAmount = 0;
+        settlement.totalAmount = Amounts.ZERO;
         settlement.status = MonthlySettlementStatus.DRAFT;
         return settlement;
     }
@@ -115,8 +116,8 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
             return;
         }
         requireDraft("확정할 수 없는 상태");
-        long sum = sumOfItems();
-        if (totalAmount != sum) {
+        BigDecimal sum = sumOfItems();
+        if (totalAmount.compareTo(sum) != 0) {
             throw new IllegalStateException("합계가 항목의 합과 다르다: 합계 " + totalAmount + ", 항목 합 " + sum);
         }
         status = MonthlySettlementStatus.READY;
@@ -127,7 +128,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         if (status != MonthlySettlementStatus.READY) {
             throw new IllegalStateException("지급을 시작할 수 없는 상태: " + status);
         }
-        if (totalAmount == 0) {
+        if (totalAmount.signum() == 0) {
             throw new IllegalStateException("정산금이 0원이면 지급을 시작할 수 없다");
         }
         status = MonthlySettlementStatus.PROCESSING;
@@ -138,7 +139,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         if (status != MonthlySettlementStatus.READY) {
             throw new IllegalStateException("지급 없이 끝낼 수 없는 상태: " + status);
         }
-        if (totalAmount != 0) {
+        if (totalAmount.signum() != 0) {
             throw new IllegalStateException("정산금이 있으면 지급 없이 끝낼 수 없다: " + totalAmount);
         }
         status = MonthlySettlementStatus.PAID;
@@ -174,10 +175,10 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         }
     }
 
-    private long sumOfItems() {
-        long sum = 0;
+    private BigDecimal sumOfItems() {
+        BigDecimal sum = Amounts.ZERO;
         for (MonthlySettlementItem item : items) {
-            sum = Math.addExact(sum, item.getCreatorAmount());
+            sum = sum.add(item.getCreatorAmount());
         }
         return sum;
     }

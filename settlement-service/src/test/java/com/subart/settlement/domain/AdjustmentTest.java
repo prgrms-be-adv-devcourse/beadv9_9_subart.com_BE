@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -31,7 +32,7 @@ class AdjustmentTest {
         assertThat(adjustment.getAllocationId()).isEqualTo(allocation.getId());
         assertThat(adjustment.getOriginalPayoutEntryId()).isEqualTo(payoutEntry.getId());
         assertThat(adjustment.getSourceEventKey()).isEqualTo("REFUND:" + REFUND_ID);
-        assertThat(adjustment.getSignedAmount()).isEqualTo(-800);
+        assertThat(adjustment.getSignedAmount()).isEqualTo(new BigDecimal("-800.00"));
         assertThat(adjustment.getReasonCode()).isEqualTo("REFUND");
         assertThat(adjustment.getStatus()).isEqualTo(AdjustmentStatus.OPEN);
     }
@@ -72,7 +73,7 @@ class AdjustmentTest {
     }
 
     private static PayoutEntry transferEntry() {
-        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, 800, NOW);
+        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW);
         request.startProcessing();
         request.succeed("TR-0001");
         return PayoutEntry.transfer(request, NOW);
@@ -80,7 +81,7 @@ class AdjustmentTest {
 
     private static Allocation allocationIn(AllocationStatus status) {
         Allocation allocation = Allocation.calculate(
-                UUID.randomUUID(), CREATOR_ID, RevenueSourceType.RENTAL_SALE, 1000, NOW, NOW);
+                UUID.randomUUID(), CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"), NOW, NOW);
         switch (status) {
             case CALCULATED -> { }
             case HELD -> allocation.hold();

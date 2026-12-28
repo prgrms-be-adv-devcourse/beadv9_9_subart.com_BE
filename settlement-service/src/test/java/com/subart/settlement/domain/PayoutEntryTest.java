@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -30,7 +31,7 @@ class PayoutEntryTest {
         assertThat(entry.getPayoutRequestId()).isEqualTo(request.getId());
         assertThat(entry.getAdjustmentId()).isNull();
         assertThat(entry.getEntryType()).isEqualTo(PayoutEntryType.TRANSFER);
-        assertThat(entry.getSignedAmount()).isEqualTo(800);
+        assertThat(entry.getSignedAmount()).isEqualTo(new BigDecimal("800.00"));
         assertThat(entry.getOccurredAt()).isEqualTo(OCCURRED_AT);
     }
 
@@ -64,7 +65,7 @@ class PayoutEntryTest {
     }
 
     private static PayoutRequest requestIn(PayoutRequestStatus status) {
-        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, 800, REQUESTED_AT);
+        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), REQUESTED_AT);
         switch (status) {
             case REQUESTED -> { }
             case PROCESSING -> request.startProcessing();

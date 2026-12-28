@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -84,8 +85,8 @@ class MonthlySettlementTest {
             assertThat(item.getId()).isNotNull();
             assertThat(item.getMonthlySettlement()).isSameAs(settlement);
             assertThat(item.getAllocationId()).isEqualTo(allocation.getId());
-            assertThat(item.getCreatorAmount()).isEqualTo(800);
-            assertThat(settlement.getTotalAmount()).isEqualTo(800);
+            assertThat(item.getCreatorAmount()).isEqualTo(new BigDecimal("800.00"));
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
         }
 
         @Test
@@ -98,7 +99,24 @@ class MonthlySettlementTest {
             settlement.addItem(allocation(CREATOR_ID, 500));    // 400
 
             assertThat(settlement.getItems()).hasSize(3);
-            assertThat(settlement.getTotalAmount()).isEqualTo(1281);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("1281.00"));
+        }
+
+        @Test
+        @DisplayName("기준액의 자릿수 표기가 달라도 항목 금액과 합계는 소수 둘째 자리로 같고 확정된다")
+        void sumsAmountsOfDifferentScale() {
+            MonthlySettlement settlement = draft();
+
+            for (String basisAmount : new String[]{"1000", "1000.0", "1000.00"}) {
+                settlement.addItem(Allocation.calculate(UUID.randomUUID(), CREATOR_ID, RevenueSourceType.RENTAL_SALE,
+                        new BigDecimal(basisAmount), RECOGNIZED_AT, NOW));
+            }
+            settlement.confirm();
+
+            assertThat(settlement.getItems())
+                    .allSatisfy(item -> assertThat(item.getCreatorAmount()).isEqualTo(new BigDecimal("800.00")));
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("2400.00"));
+            assertThat(settlement.getStatus()).isEqualTo(MonthlySettlementStatus.READY);
         }
 
         @Test
@@ -144,7 +162,7 @@ class MonthlySettlementTest {
             assertThatThrownBy(() -> settlement.addItem(allocation))
                     .isInstanceOf(IllegalArgumentException.class);
             assertThat(settlement.getItems()).hasSize(1);
-            assertThat(settlement.getTotalAmount()).isEqualTo(800);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
         }
 
         @ParameterizedTest(name = "정산서가 {0}이면 불가")
@@ -156,7 +174,7 @@ class MonthlySettlementTest {
             assertThatThrownBy(() -> settlement.addItem(allocation(CREATOR_ID, 500)))
                     .isInstanceOf(IllegalStateException.class);
             assertThat(settlement.getItems()).hasSize(1);
-            assertThat(settlement.getTotalAmount()).isEqualTo(800);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
         }
     }
 
@@ -177,7 +195,7 @@ class MonthlySettlementTest {
 
             assertThat(settlement.getItems()).hasSize(1);
             assertThat(settlement.getItems().get(0).getAllocationId()).isEqualTo(second.getId());
-            assertThat(settlement.getTotalAmount()).isEqualTo(400);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("400.00"));
         }
 
         @Test
@@ -201,7 +219,7 @@ class MonthlySettlementTest {
 
             assertThatThrownBy(() -> settlement.removeItem(UUID.randomUUID()))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThat(settlement.getTotalAmount()).isEqualTo(800);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
         }
 
         @ParameterizedTest(name = "정산서가 {0}이면 불가")
@@ -214,7 +232,7 @@ class MonthlySettlementTest {
             assertThatThrownBy(() -> settlement.removeItem(allocationId))
                     .isInstanceOf(IllegalStateException.class);
             assertThat(settlement.getItems()).hasSize(1);
-            assertThat(settlement.getTotalAmount()).isEqualTo(800);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
         }
     }
 
@@ -241,7 +259,7 @@ class MonthlySettlementTest {
             settlement.confirm();
 
             assertThat(settlement.getStatus()).isEqualTo(MonthlySettlementStatus.READY);
-            assertThat(settlement.getTotalAmount()).isEqualTo(800);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
         }
 
         @Test
@@ -422,7 +440,7 @@ class MonthlySettlementTest {
             settlement.confirm();
 
             assertThat(settlement.getStatus()).isEqualTo(MonthlySettlementStatus.READY);
-            assertThat(settlement.getTotalAmount()).isEqualTo(400);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("400.00"));
         }
 
         @ParameterizedTest(name = "{0}에서는 불가")
@@ -473,7 +491,7 @@ class MonthlySettlementTest {
 
     private static Allocation allocation(UUID creatorId, long basisAmount) {
         return Allocation.calculate(
-                UUID.randomUUID(), creatorId, RevenueSourceType.RENTAL_SALE, basisAmount, RECOGNIZED_AT, NOW);
+                UUID.randomUUID(), creatorId, RevenueSourceType.RENTAL_SALE, BigDecimal.valueOf(basisAmount), RECOGNIZED_AT, NOW);
     }
 
     private static Allocation allocationIn(AllocationStatus status) {
