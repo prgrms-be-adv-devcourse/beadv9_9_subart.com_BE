@@ -58,15 +58,6 @@ erDiagram
         varchar reason
         timestamptz created_at
     }
-    outbox_event {
-        uuid id PK
-        varchar aggregate_type
-        uuid aggregate_id
-        varchar event_type
-        json payload
-        timestamptz published_at
-        timestamptz created_at
-    }
 ```
 
 ## 컬럼
@@ -147,20 +138,6 @@ erDiagram
 | `reason` | `varchar` | 미정 | 실패 이유. 코드 값으로 둘지는 미정 (Q25) |
 | `created_at` | `timestamptz` | 미정 | 바뀐 시각 |
 
-### `outbox_event`: 다른 서비스에 보낼 이벤트 하나
-
-| 컬럼 | 자료형 | NULL | 설명 |
-|---|---|---|---|
-| `id` | `uuid` | 불가 | |
-| `aggregate_type` | `varchar` | 미정 | `PAYMENT` 또는 `REFUND` |
-| `aggregate_id` | `uuid` | 미정 | 결제나 환불의 식별자 |
-| `event_type` | `varchar` | 미정 | 결제 확정, 환불 요청·거절·완료 |
-| `payload` | `json` | 미정 | 이벤트 내용. [spec.md의 9장](spec.md#9-다른-서비스에-보내는-이벤트) |
-| `published_at` | `timestamptz` | 가능 | 발행 시각. 비어 있으면 아직 보내지 않은 것이다 |
-| `created_at` | `timestamptz` | 미정 | 만든 시각 |
-
-`outbox_event`는 다른 서비스도 쓸 이름이라 팀 확인을 기다린다. 팀 README에는 `outbox_events`로 적혀 있다. (Q28)
-
 ## 상태값
 
 | enum | 값 | 뜻 |
@@ -213,6 +190,7 @@ FK는 `refund.payment_id`, `payment_history.payment_id`, `wallet_history.payment
 
 ## 만들지 않는 테이블
 
+- `outbox_event`: 다른 서비스에 보낼 이벤트는 주문이 기록하므로 [주문 erd.md](../order/erd.md#outbox_event-다른-서비스에-보낼-이벤트-하나)에 둔다.
 - `refund_items`: 환불 한 건이 회차 하나라서 나눌 항목이 없다.
 - `point_accounts`, `point_entries`: 포인트를 캐시와 함께 `wallet`, `wallet_history`에 둔다.
 - `provider_events`: PG 웹훅을 받지 않는다.

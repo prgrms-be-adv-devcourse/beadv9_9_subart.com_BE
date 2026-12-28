@@ -1,6 +1,6 @@
 # 주문 ERD
 
-기준일 2026-12-28. 테이블은 3개다. `rental_entitlement`를 지우고 `order_item.ends_at`을 더하는 `V20261228_2__order_move_rental_period.sql`까지 반영한 모양이다. 이 문서와 `order-service`의 마이그레이션이 다르면 마이그레이션이 맞다. 컬럼과 제약은 주문·결제 담당자끼리 정리한 안이며, 바꾸려면 새 마이그레이션이 필요하다.
+기준일 2026-12-28. 만든 테이블은 3개이고, `outbox_event`는 아직 만들지 않았다. `rental_entitlement`를 지우고 `order_item.ends_at`을 더하는 `V20261228_2__order_move_rental_period.sql`까지 반영한 모양이다. 이 문서와 `order-service`의 마이그레이션이 다르면 마이그레이션이 맞다. 컬럼과 제약은 주문·결제 담당자끼리 정리한 안이며, 바꾸려면 새 마이그레이션이 필요하다.
 
 상태가 바뀌는 조건은 [spec.md의 3장](spec.md#3-상태-전이), 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
 
@@ -32,13 +32,22 @@ erDiagram
         varchar status
         timestamptz ends_at "NULL 가능"
     }
+    outbox_event {
+        uuid id PK
+        varchar aggregate_type
+        uuid aggregate_id
+        varchar event_type
+        json payload
+        timestamptz published_at
+        timestamptz created_at
+    }
 ```
 
-`cart_item`은 다른 테이블과 연결하지 않는다. 주문할 때 서버가 그 시점의 가격을 읽어 `order_item`을 새로 만든다.
+`cart_item`과 `outbox_event`는 다른 테이블과 연결하지 않는다. 주문할 때 서버가 그 시점의 가격을 읽어 `order_item`을 새로 만든다.
 
 ## 컬럼
 
-DB 기본값은 없다. 모든 `id`는 UUID 기본 키다.
+만든 테이블에 DB 기본값은 없다. 모든 `id`는 UUID 기본 키다.
 
 ### `cart_item`: 장바구니에 담은 회차 하나
 
@@ -73,6 +82,22 @@ DB 기본값은 없다. 모든 `id`는 UUID 기본 키다.
 | `duration_seconds` | `bigint` | 불가 | 주문 시점의 대여 시간(초). 모든 회차가 같다 |
 | `status` | `varchar(255)` | 불가 | `PENDING`, `PAID`, `CANCELED`, `REFUNDED` |
 | `ends_at` | `timestamptz` | 가능 | 대여가 끝나는 시각. 결제가 확정될 때 채운다. 대여 중인 회차의 재주문을 막는 데 쓴다 |
+
+### `outbox_event`: 다른 서비스에 보낼 이벤트 하나
+
+**아직 만들지 않았다.** NULL 칸의 "미정"은 설계안에 적혀 있지 않은 것이다. (Q23)
+
+| 컬럼 | 자료형 | NULL | 설명 |
+|---|---|---|---|
+| `id` | `uuid` | 불가 | |
+| `aggregate_type` | `varchar` | 미정 | `PAYMENT` 또는 `REFUND` |
+| `aggregate_id` | `uuid` | 미정 | 결제나 환불의 식별자 |
+| `event_type` | `varchar` | 미정 | 결제 확정, 환불 요청·거절·완료 |
+| `payload` | `json` | 미정 | 이벤트 내용. [결제 spec.md의 9장](../payment/spec.md#9-다른-서비스에-보내는-이벤트) |
+| `published_at` | `timestamptz` | 가능 | 발행 시각. 비어 있으면 아직 보내지 않은 것이다 |
+| `created_at` | `timestamptz` | 미정 | 만든 시각 |
+
+`outbox_event`는 다른 서비스도 쓸 이름이라 팀 확인을 기다린다. 팀 README에는 `outbox_events`로 적혀 있다. (Q28)
 
 ## 상태값
 
@@ -111,6 +136,7 @@ DB 기본값은 없다. 모든 `id`는 UUID 기본 키다.
 | `creator_id` | 창작자 (user-service) |
 | `payment.order_id` → `orders.id` | 결제 패키지가 식별자만 갖는다 |
 | `refund.order_item_id` → `order_item.id` | 결제 패키지가 식별자만 갖는다 |
+| `outbox_event.aggregate_id` | 결제나 환불 (결제 패키지) |
 
 정산은 `order_item.id`를 `allocation.order_item_id`로 받는다. (팀) `content-service`의 이용권도 `order_item.id`로 어느 주문 항목에서 생겼는지 안다. (제안)
 

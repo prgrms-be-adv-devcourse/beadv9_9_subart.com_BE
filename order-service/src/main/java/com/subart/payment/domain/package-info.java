@@ -5,6 +5,6 @@
  *
  * <p>ERD v1.16 설계 영역: 장바구니·주문·결제(03) 중 결제·환불·지갑.
  *
- * <p>소유 테이블: payment, refund, wallet, wallet_history, payment_history, outbox_event
+ * <p>소유 테이블: payment, refund, wallet, wallet_history, payment_history
  */
 package com.subart.payment.domain;

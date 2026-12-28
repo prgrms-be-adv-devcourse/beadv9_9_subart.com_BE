@@ -33,7 +33,8 @@
 | 회차 하나 이상을 묶은 주문 생성 | 쿠폰, 할인, 배송 |
 | 결제 결과를 받아 주문을 확정하거나 실패 처리 | 사용자가 직접 주문을 취소하는 API |
 | 회차마다 대여가 끝나는 시각을 정하고, 대여 중인 회차의 재주문 막기 | 대여 이용권의 생성, 회수, 복원과 열람 확인 (`content-service`) |
-| 환불할 수 있는 항목인지 확인 (본인, 결제 확정, 7일 이내) | PG 연동, 지갑, 환불 금액 계산, 만료 스케줄러 (결제 패키지) |
+| 환불 요청을 받아 환불할 수 있는 항목인지 확인하고(본인, 결제 확정, 7일 이내) 결제에 환불을 맡기기 | 이용권 회수 호출, PG 연동, 지갑, 환불 처리, 만료 스케줄러 (결제 패키지) |
+| 콘텐츠와 정산에 보낼 이벤트를 `outbox_event`에 기록 | 이벤트를 받은 뒤의 처리 (`content-service`, 정산) |
 | 주문 조회 (MVP 포함 여부는 미정 Q26) | 다음 화 바로 대여 (따로 검토한다) |
 | | 첫 열람 기록, 지금 읽을 수 있는 회차 조회 (`content-service`, Q17) |
 | | 운영자 환불. 중복 결제나 콘텐츠 하자여도 이미 읽은 회차는 환불하지 못한다 |
@@ -145,30 +146,39 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 
 ## 7. 결제 패키지와의 계약
 
-같은 프로세스의 메서드 호출이고, 결제 쪽 트랜잭션에 참여한다. 의존은 `payment → order` 한 방향으로 둔다. 주문이 결제에 시킬 일은 주문이 인터페이스를 정의하고 결제가 구현한다. 이름은 모두 제안이다.
+주문과 결제는 같은 프로세스에서 실행된다. 의존은 `order → payment` 한 방향으로 둔다. 결제 패키지는 주문 패키지를 import하지 않는다. 이 방식은 주문 담당이 정했고 결제 담당의 확인이 필요하다. 이름은 모두 제안이다.
 
-**주문이 정의하고 결제가 구현 (`OrderPaymentPort`)**
+- **주문이 결제에 시킬 때:** 메서드를 직접 호출한다. 결과가 바로 필요하기 때문이다.
+- **결제가 결과를 알릴 때:** Spring Event로 발행하고 주문이 받는다.
 
-| 메서드 | 하는 일 |
-|---|---|
-| `prepare(orderId, memberId, amount)` | `READY` 결제를 만든다 |
-| `failIfReady(orderId)` | `READY` → `FAILED`. 바꿨으면 `true`, 이미 다른 상태면 `false` |
+이 문서에서 **내부 이벤트**는 결제가 주문에 알리는 Spring Event이고 이름이 `Event`로 끝난다. **외부 이벤트**는 `outbox_event`를 거쳐 다른 서비스로 가는 이벤트다.
 
-**주문이 제공하고 결제가 호출**
+**결제가 제공하고 주문이 호출 (`PaymentFacade`)**
 
-| 메서드 | 부르는 때 | 다시 불리면 |
+| 메서드 | 하는 일 | 트랜잭션 |
 |---|---|---|
-| `confirmPaid(orderId, paidAt)` | 결제 `CONFIRMED` | 이미 `PAID`면 바꾸지 않고 같은 값을 돌려준다. `FAILED`면 예외 |
-| `fail(orderId)` | 결제 거절·만료 | 이미 `FAILED`면 아무것도 하지 않는다. `PAID`면 예외 |
-| `checkRefundable(memberId, orderItemId)` | 환불 요청 | 아무것도 바꾸지 않는다. 본인 항목이 아니거나, `PAID`가 아니거나, 결제 후 7일이 지났으면 거절 |
-| `getRefundItem(orderItemId)` | 환불 이벤트를 만들 때 | 아무것도 바꾸지 않는다 |
-| `completeRefund(orderItemId)` | 환불 완료 | 이미 `REFUNDED`면 바꾸지 않고 같은 값을 돌려준다 |
+| `prepare(orderId, memberId, amount)` | `READY` 결제를 만든다 | 주문 생성 트랜잭션에 참여한다 |
+| `failIfReady(orderId)` | `READY` → `FAILED`. 바꿨으면 `true`, 이미 다른 상태면 `false`. 주문이 스스로 실패 처리하므로 내부 이벤트를 발행하지 않는다 | 주문 생성 트랜잭션에 참여한다 |
+| `requestRefund(orderId, orderItemId, memberId, amount)` | 환불을 시작하고 `refundId`와 상태를 돌려준다. `amount`는 항목의 `price`다 | 트랜잭션 없이 호출한다. 결제가 안에서 나눠 커밋한다 |
 
-**돌려주는 값:** `confirmPaid`는 항목마다, 환불 메서드 셋은 해당 항목의 `orderItemId`, `memberId`, `unitId`, `creatorId`, `price`, `endsAt`을 돌려준다. 결제는 주문 테이블을 읽을 수 없는데, 콘텐츠와 정산에 보내는 이벤트에 이 값이 필요하기 때문이다. 이벤트 항목은 [결제 spec.md의 9장](../payment/spec.md#9-다른-서비스에-보내는-이벤트)을 따른다.
+**결제가 발행하고 주문이 받음 (내부 이벤트)**
 
-읽었는지는 주문도 결제도 모른다. 그래서 환불은 `content-service`가 이용권을 회수한 뒤에만 진행한다.
+| 내부 이벤트 | 담는 값 | 발행하는 때 | 주문이 하는 일 |
+|---|---|---|---|
+| `PaymentConfirmedEvent` | `paymentId`, `orderId`, `approvedAt` | 회차 결제 `CONFIRMED` | 주문·항목 `PAID`, 같은 UPDATE에서 `ends_at` 기록, 장바구니 정리, `PaymentConfirmed` 기록 |
+| `PaymentFailedEvent` | `paymentId`, `orderId` | 회차 결제 거절·만료 | 주문 `FAILED`, 항목 `CANCELED` |
+| `RefundRequestedEvent` | `refundId`, `paymentId`, `orderItemId`, `occurredAt` | 카드 환불에서 이용권을 회수한 뒤, PG를 부르기 전 | `RefundRequested` 기록 |
+| `RefundCompletedEvent` | 위와 같음 | 환불 `COMPLETED` | 항목 `REFUNDED`, `RefundCompleted` 기록 |
+| `RefundRejectedEvent` | 위와 같음 | PG가 환불 거절 | 항목은 그대로 두고 `RefundRejected` 기록 |
 
-`confirmPaid`에서 `FAILED` 주문을 만나는 것은 돈은 나갔는데 주문이 없는 상태다. 조용히 넘기지 않고 예외로 롤백해 드러낸다. 그 뒤 처리는 미정이다. (Q24)
+- **함께 커밋한다:** 주문은 동기 `@EventListener`로 받아 결제의 트랜잭션에 참여한다. 리스너에서 예외가 나면 결제까지 롤백한다. `@Async`와 `@TransactionalEventListener(AFTER_COMMIT)`는 쓰지 않는다. 돈만 빠지고 주문이 `PENDING`으로 남을 수 있다.
+- **트랜잭션이 꼭 있어야 한다:** 리스너에 `@Transactional(propagation = MANDATORY)`를 붙인다. 결제가 트랜잭션 밖에서 발행하면 예외가 난다.
+- **다시 받으면:** 이미 그 상태로 바뀌어 있으면 아무것도 하지 않고 외부 이벤트도 다시 쓰지 않는다.
+- **맞지 않는 상태면:** `FAILED` 주문에 확정이 오거나 `PAID` 주문에 실패가 오면 예외로 롤백한다. 앞의 경우는 돈은 나갔는데 주문이 없는 상태라 조용히 넘기지 않는다. 그 뒤 처리는 미정이다. (Q24)
+
+**외부 이벤트는 모두 주문이 기록한다.** 콘텐츠와 정산에 필요한 `unitId`, `creatorId`, `price`, `endsAt`이 주문에 있기 때문이다. 결제가 가진 값은 내부 이벤트로 받는다. 이벤트 항목은 [결제 spec.md의 9장](../payment/spec.md#9-다른-서비스에-보내는-이벤트)을 따른다.
+
+**환불 요청은 주문이 받는다.** 본인 항목이 아니거나, `PAID`가 아니거나, 결제 후 7일이 지났으면 거절하고, 아니면 `requestRefund`를 호출한다. 읽었는지는 주문도 결제도 모른다. 그래서 결제는 `content-service`가 이용권을 회수한 뒤에만 돈을 돌려준다.
 
 ## 8. content-service와의 계약
 
@@ -187,7 +197,7 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 - **결제 직후의 틈:** 이벤트가 처리되기 전에는 결제했어도 읽을 수 없다. 독자에게 어떻게 보여 줄지는 미정이다. (Q33)
 - **열람 규칙:** 이용권이 없거나, 기간이 끝났거나, 회수됐으면 열 수 없다. 이미 읽은 회차는 기간 안이면 다시 열 수 있다. 무료인 1화는 이용권 없이 연다. 이 규칙의 확인은 `content-service`가 맡는다.
 
-호출과 재시도는 결제 패키지가 한다. 절차는 [결제 spec.md의 7장](../payment/spec.md#7-회차-환불)에 있다.
+이벤트는 주문이 기록하고, 회수 API의 호출과 재시도는 결제 패키지가 한다. 절차는 [결제 spec.md의 7장](../payment/spec.md#7-회차-환불)에 있다.
 
 ## 9. 외부에서 받는 값
 
@@ -217,11 +227,12 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 
 **결제 결과**
 
-- **B1.** `confirmPaid`를 부르면 주문·항목 `PAID`, 항목마다 `ends_at`은 `paidAt` + 72시간이다. 결제 확정 이벤트가 하나 저장되고, 장바구니에서 그 회차만 사라진다.
-- **B2.** `confirmPaid`를 두 번 불러도 `ends_at`과 저장된 이벤트 수가 바뀌지 않고, 두 번 모두 항목마다 `creatorId`와 `price` 700원을 돌려준다.
-- **B3.** `fail`을 부르면 주문 `FAILED`, 항목 `CANCELED`이고 같은 회차를 다시 주문할 수 있다. 장바구니는 그대로다.
-- **B4.** `FAILED` 주문에 `confirmPaid`를 부르면 예외가 나고 이벤트가 저장되지 않는다.
-- **B5.** `confirmPaid`가 커밋되기 직전에 같은 회차를 주문하면 409이고 `PENDING` 항목이 남지 않는다.
+- **B1.** `PaymentConfirmedEvent`를 받으면 주문·항목 `PAID`, 항목마다 `ends_at`은 `approvedAt` + 72시간이다. 외부 이벤트 `PaymentConfirmed`가 하나 저장되고, 장바구니에서 그 회차만 사라진다. 저장된 이벤트에는 항목마다 `creatorId`와 `price` 700원이 있다.
+- **B2.** 같은 `PaymentConfirmedEvent`를 두 번 받아도 `ends_at`과 저장된 외부 이벤트 수가 바뀌지 않는다.
+- **B3.** `PaymentFailedEvent`를 받으면 주문 `FAILED`, 항목 `CANCELED`이고 같은 회차를 다시 주문할 수 있다. 장바구니는 그대로다.
+- **B4.** `FAILED` 주문에 `PaymentConfirmedEvent`가 오면 예외가 나고 외부 이벤트가 저장되지 않는다. 결제도 `CONFIRMED`로 남지 않는다.
+- **B5.** 결제 확정이 커밋되기 직전에 같은 회차를 주문하면 409이고 `PENDING` 항목이 남지 않는다.
+- **B6.** 트랜잭션 밖에서 내부 이벤트를 발행하면 예외가 난다.
 
 **환불**
 
@@ -230,7 +241,7 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 - **C1.** 환불 처리 중이면 다시 주문할 수 없다.
 - **C2.** 환불이 거절되면 항목은 `PAID`이고 다시 주문할 수 없다. 복원 이벤트가 저장된다.
 - **C3.** 환불이 완료되면 항목 `REFUNDED`, 주문 `PAID`이고 대여 기간이 남아 있어도 다시 주문할 수 있다.
-- **C4.** `content-service`가 이미 읽었다고 답하면 환불이 거절되고 돈이 움직이지 않는다.
+- **C4.** `content-service`가 이미 읽었다고 답하면 환불이 거절되고 돈이 움직이지 않는다. 외부 이벤트도 저장되지 않는다.
 - **C5.** `content-service`가 답하지 않으면 돈이 움직이지 않는다. 같은 요청을 다시 보내 성공하면 환불은 한 번만 일어난다.
 - **C6.** 결제 후 7일이 지난 항목은 `content-service`를 부르지 않고 거절한다.
 
@@ -241,19 +252,19 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 이용권 테이블을 주�
 - **D1.** 남의 주문을 조회하면 404 `ORDER_NOT_FOUND`다.
 - **D2.** 같은 회차를 두 번 담으면 409 `CART_ITEM_DUPLICATED`이고 항목은 1개다.
 
-A3, A4, B5는 Testcontainers의 PostgreSQL로 확인한다. H2나 가짜 저장소로는 부분 유니크와 잠금 대기를 확인할 수 없다.
+B1과 B4는 주문과 결제를 함께 띄운 통합 테스트로도 확인한다. 리스너가 빠져도 컴파일 오류나 예외가 없기 때문이다. A3, A4, B5는 Testcontainers의 PostgreSQL로 확인한다. H2나 가짜 저장소로는 부분 유니크와 잠금 대기를 확인할 수 없다.
 
 ## 11. 구현 순서
 
-단계마다 PR 하나로 올리고 `./gradlew build`가 통과해야 다음으로 간다.
+단계마다 PR 하나로 올리고 `./gradlew build`가 통과해야 다음으로 간다. 3단계 전에 `PaymentFacade` 인터페이스와 내부 이벤트 클래스만 PR 하나로 먼저 합친다. 그 뒤에는 주문과 결제가 서로의 구현을 기다리지 않고 개발할 수 있다.
 
 | 단계 | 내용 | 끝났다고 보는 기준 | 상태 |
 |---|---|---|---|
 | 1 | Flyway 테이블, 엔터티와 상태 전이 | 매핑 `validate` 통과, 3장의 전이 단위 테스트 | 테이블과 엔터티는 있다. 상태 전이는 남았다 |
 | 2 | 장바구니 API | D2 | |
-| 3 | 주문 생성 (결제 포트는 임시 구현) | A1~A8 | |
-| 4 | `confirmPaid`, `fail`, 결제 확정 이벤트 저장 | B1~B5 | `outbox_event` 테이블이 먼저 필요하다 |
+| 3 | 주문 생성 (`PaymentFacade`는 임시 구현) | A1~A8 | |
+| 4 | 결제 확정·실패 리스너, 외부 이벤트 저장 | B1~B6 | `outbox_event` 테이블이 먼저 필요하다 |
 | 5 | 주문 조회 API | D1 | |
-| 6 | 환불 연동 | C1~C6 | `content-service`의 회수 API가 먼저 정해져야 한다 (Q30) |
+| 6 | 환불 요청 접수, 환불 결과 리스너 | C1~C6 | `content-service`의 회수 API가 먼저 정해져야 한다 (Q30) |
 
 2~5단계는 `content-service`의 조회 API가 생기고 대여 시간의 값(Q10)이 정해지면 `UnitReader`의 임시 구현만 갈아 끼우면 된다.
