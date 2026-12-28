@@ -2,6 +2,8 @@
 
 기준일 2026-12-28. 만든 테이블은 3개이고, `rental_entitlement`와 `outbox_event`는 아직 만들지 않았다. 처음 만든 `rental_entitlement`를 지우고 `order_item.ends_at`을 더하는 `V20261228_2__order_move_rental_period.sql`까지 반영한 모양이다. 이 문서와 `order-service`의 마이그레이션이 다르면 마이그레이션이 맞다. 컬럼과 제약은 주문·결제 담당자끼리 정리한 안이며, 바꾸려면 새 마이그레이션이 필요하다.
 
+dbdiagram.io에서 보려면 [order-erd.dbml](order-erd.dbml)을 붙여 넣는다. 테이블을 바꾸면 그 파일도 함께 고친다.
+
 상태가 바뀌는 조건은 [spec.md의 3장](spec.md#3-상태-전이), 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
 
 ```mermaid
