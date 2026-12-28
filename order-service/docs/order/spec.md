@@ -10,7 +10,7 @@
 | [결제 spec.md](../payment/spec.md) | 결제, 충전, 환불의 규칙과 다른 서비스에 보내는 이벤트 |
 | [open-questions.md](../open-questions.md) | 아직 정하지 않은 것(Q번호)과 팀 확인 상태 |
 
-**지금 상태:** 장바구니, 주문 생성, 주문 조회 API가 있다. 회차 정보와 결제는 임시 구현을 쓴다. 결제 결과 반영과 환불은 없다. 테이블 목록과 회차 대여만 파는 것은 팀 확인을 마쳤고, 나머지 규칙은 주문·결제 담당자끼리 정리한 안이라 바뀔 수 있다.
+**지금 상태:** 장바구니, 주문 생성, 주문 조회 API가 있고 결제 결과를 주문에 반영한다. 회차 정보와 결제는 임시 구현을 쓴다. 외부 이벤트 저장과 환불은 없다. 테이블 목록과 회차 대여만 파는 것은 팀 확인을 마쳤고, 나머지 규칙은 주문·결제 담당자끼리 정리한 안이라 바뀔 수 있다.
 
 ## 읽는 법
 
@@ -266,7 +266,7 @@ B1과 B4는 주문과 결제를 함께 띄운 통합 테스트로도 확인한�
 | 1 | Flyway 테이블, 엔터티와 상태 전이 | 매핑 `validate` 통과, 3장의 전이 단위 테스트 | 완료 |
 | 2 | 장바구니 API | D2 | 완료 |
 | 3 | 주문 생성 (`PaymentFacade`는 임시 구현) | A1~A8 | 완료. `UnitReader`와 `PaymentFacade`는 임시 구현이다 |
-| 4 | 결제 확정·실패 리스너, 이용권 생성, 외부 이벤트 저장 | B1~B6 | [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)이 먼저 병합돼야 한다. 리스너가 같은 트랜잭션에서 `EntitlementService.grant(order, paidAt)`를 부르고, `EntitlementGranted`는 `grant`가 저장한다 |
+| 4 | 결제 확정·실패 리스너, 이용권 생성, 외부 이벤트 저장 | B1~B6 | 리스너와 이용권 생성은 완료. 같은 트랜잭션에서 `EntitlementService.grant(paidItems, paidAt)`를 부른다. 외부 이벤트 저장이 남아 B1, B2, B4에서 외부 이벤트 부분은 아직 확인하지 않았다. `outbox_event`와 `EntitlementGranted`는 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만들고, `PaymentConfirmed`는 그 뒤에 리스너에서 저장한다 |
 | 5 | 주문 조회 API | D1 | 완료. 목록 응답의 모양은 초안이다 (Q12) |
 | 6 | 환불 요청 접수, 환불 결과 리스너 | C1~C6 | `content-service`의 열람 정지 API가 먼저 정해져야 한다 (Q30) |
 

@@ -9,6 +9,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,7 +41,7 @@ class CartItemRepositoryAdapter implements CartItemRepository {
     }
 
     @Override
-    public void delete(UUID memberId, UUID unitId) {
-        jpaRepository.deleteItem(memberId, unitId);
+    public void delete(UUID memberId, Collection<UUID> unitIds) {
+        jpaRepository.deleteItems(memberId, unitIds);
     }
 }

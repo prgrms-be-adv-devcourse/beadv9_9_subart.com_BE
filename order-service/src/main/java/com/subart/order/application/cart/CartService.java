@@ -29,6 +29,6 @@ public class CartService {
 
     @Transactional
     public void remove(UUID memberId, UUID unitId) {
-        cartItems.delete(memberId, unitId);
+        cartItems.delete(memberId, List.of(unitId));
     }
 }

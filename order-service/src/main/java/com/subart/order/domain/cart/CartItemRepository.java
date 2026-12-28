@@ -1,5 +1,6 @@
 package com.subart.order.domain.cart;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,5 +14,5 @@ public interface CartItemRepository {
     CartItem save(CartItem item);
 
     // 담겨 있지 않으면 아무 일도 하지 않는다.
-    void delete(UUID memberId, UUID unitId);
+    void delete(UUID memberId, Collection<UUID> unitIds);
 }
