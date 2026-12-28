@@ -1,5 +1,6 @@
 package com.subart.content.music.domain;
 
+import com.subart.common.error.BusinessException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import lombok.AccessLevel;
@@ -21,10 +22,10 @@ public class Isrc {
 
     public Isrc(String value) {
         if (value == null)
-            throw new IllegalArgumentException("ISRC 형식 오류");
+            throw new BusinessException(MusicErrorCode.ISRC_INVALID);
         String normalized = value.replace("-", "");     // US-RC1-76-07839 → USRC17607839
         if (!normalized.matches("^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$"))
-            throw new IllegalArgumentException("ISRC 형식 오류");
+            throw new BusinessException(MusicErrorCode.ISRC_INVALID);
         this.value = normalized;
     }
 }

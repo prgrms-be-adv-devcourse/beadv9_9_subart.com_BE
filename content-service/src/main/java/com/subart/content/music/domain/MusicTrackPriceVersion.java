@@ -35,4 +35,18 @@ public class MusicTrackPriceVersion {
 
     @Column(nullable = false)
     private UUID createdByCreatorId;        // 가격을 정한 창작자. user-service creators.id
+
+    // 트랙의 addPrice만 만든다. 그래서 public을 붙이지 않는다. 만든 뒤에 바꾸는 메서드는 두지 않는다.
+    MusicTrackPriceVersion(MusicTrack track, Money price, UUID policyVersionId, Instant effectiveAt) {
+        this.id = UuidV7.generate();
+        this.track = track;
+        this.price = price;
+        this.policyVersionId = policyVersionId;
+        this.effectiveAt = effectiveAt;
+        this.createdByCreatorId = track.getOwnerCreatorId();    // 가격은 소유 창작자만 정한다
+    }
+
+    boolean isSame(Money price, UUID policyVersionId) {
+        return this.price.equals(price) && this.policyVersionId.equals(policyVersionId);
+    }
 }
