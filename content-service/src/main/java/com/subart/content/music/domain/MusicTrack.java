@@ -202,7 +202,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     }
 
     private static void checkTitle(String title) {
-        if (title == null || !VisibleCharacters.existIn(title) || title.length() > MAX_TITLE_LENGTH || NulCharacter.existIn(title))
+        if (title == null || !VisibleCharacters.existIn(title) || title.length() > MAX_TITLE_LENGTH || ControlCharacters.existIn(title))
             throw new BusinessException(MusicErrorCode.TRACK_TITLE_INVALID);
     }
 
@@ -212,7 +212,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     }
 
     private static void checkLyrics(String lyrics) {
-        if (lyrics != null && (lyrics.length() > MAX_LYRICS_LENGTH || NulCharacter.existIn(lyrics)))
+        if (lyrics != null && (lyrics.length() > MAX_LYRICS_LENGTH || ControlCharacters.existIn(lyrics)))
             throw new BusinessException(MusicErrorCode.TRACK_LYRICS_INVALID);
     }
 
@@ -234,7 +234,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
             if (line == null || line.role() == null)
                 throw new IllegalArgumentException("크레딧이나 역할이 없음");
             String name = line.displayName();
-            if (name == null || !VisibleCharacters.existIn(name) || name.length() > MAX_CREDIT_NAME_LENGTH || NulCharacter.existIn(name))
+            if (name == null || !VisibleCharacters.existIn(name) || name.length() > MAX_CREDIT_NAME_LENGTH || ControlCharacters.existIn(name))
                 throw new BusinessException(MusicErrorCode.TRACK_CREDIT_INVALID);
             if (!seen.add(line.role() + " " + name))        // add는 이미 들어 있으면 false를 돌려준다
                 throw new BusinessException(MusicErrorCode.TRACK_CREDIT_INVALID);

@@ -117,6 +117,15 @@ class MusicTrackTest {
     }
 
     @Test
+    @DisplayName("가사에 백스페이스 문자가 있으면 거절한다")
+    void rejectsControlCharacterInLyrics() {
+        MusicTrackDetails details = new MusicTrackDetails("첫차", null, null, null, "새벽\b", false, false, AiDisclosure.NOT_DECLARED);
+
+        BusinessException e = assertThrows(BusinessException.class, () -> MusicTrack.create(OWNER, ARTIST, details, List.of()));
+        assertEquals(MusicErrorCode.TRACK_LYRICS_INVALID, e.getErrorCode());
+    }
+
+    @Test
     @DisplayName("가사가 20,001자면 거절하고, 함께 보낸 제목도 바꾸지 않는다")
     void rejectsTooLongLyrics() {
         MusicTrack track = MusicTrack.create(OWNER, ARTIST, DETAILS, List.of());

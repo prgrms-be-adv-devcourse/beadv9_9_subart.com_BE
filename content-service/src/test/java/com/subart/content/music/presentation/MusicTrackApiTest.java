@@ -274,6 +274,26 @@ class MusicTrackApiTest {
             {"title": "첫\\u0000차"}"""));
     }
 
+    @Test
+    @DisplayName("수정: 가사에 백스페이스 문자가 있으면 400 VALIDATION_FAILED이고 가사는 그대로다")
+    void updateRejectsControlCharacter() throws Exception {
+        assertProblem(400, "VALIDATION_FAILED", send(patch("/music/tracks/" + trackId), CREATOR, """
+            {"lyrics": "새벽\\b"}"""));
+
+        JsonNode track = json(send(get("/music/tracks/" + trackId), CREATOR, null));
+        assertEquals("새벽 네 시의 정류장", track.get("lyrics").asString());
+    }
+
+    @Test
+    @DisplayName("수정: 가사의 줄바꿈과 탭은 보낸 그대로 저장한다")
+    void updateKeepsLineBreaks() throws Exception {
+        send(patch("/music/tracks/" + trackId), CREATOR, """
+            {"lyrics": "새벽\\r\\n\\t정류장"}""");
+
+        JsonNode track = json(send(get("/music/tracks/" + trackId), CREATOR, null));
+        assertEquals("새벽\r\n\t정류장", track.get("lyrics").asString());
+    }
+
     // ---- 가격
 
     @Test

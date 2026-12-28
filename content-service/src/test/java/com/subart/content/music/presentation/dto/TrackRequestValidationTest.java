@@ -209,6 +209,22 @@ class TrackRequestValidationTest {
     }
 
     @Test
+    @DisplayName("등록: 가사에 백스페이스 문자가 있으면 거절한다")
+    void createRejectsControlCharacterInLyrics() {
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, "새벽\b", false, false, AI, null);
+
+        assertFalse(validator.validate(request).isEmpty());
+    }
+
+    @Test
+    @DisplayName("등록: 가사의 줄바꿈과 탭은 받는다")
+    void createAcceptsLineBreakInLyrics() {
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, "새벽\r\n\t정류장", false, false, AI, null);
+
+        assertTrue(validator.validate(request).isEmpty());
+    }
+
+    @Test
     @DisplayName("크레딧: 표기 이름에 NUL 문자가 있으면 거절한다")
     void rejectsCreditWithNul() {
         assertFalse(validator.validate(new TrackCreditRequest(MusicCreditRole.COMPOSER, "한\0새벽", null)).isEmpty());
