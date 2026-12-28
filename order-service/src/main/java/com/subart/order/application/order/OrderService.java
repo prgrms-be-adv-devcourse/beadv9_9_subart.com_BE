@@ -7,6 +7,7 @@ import com.subart.order.domain.order.OrderItem;
 import com.subart.order.domain.order.OrderRepository;
 import com.subart.payment.application.PaymentFacade;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -34,6 +35,13 @@ public class OrderService {
         if (items.isEmpty())
             throw new BusinessException(OrderErrorCode.ORDER_NOT_FOUND);
         return new OrderResult(items.getFirst().getOrder(), items, false);
+    }
+
+    public Page<OrderResult> getHistory(UUID memberId, int page, int size) {
+        Page<Order> history = orders.findPage(memberId, page, size);
+        Map<UUID, List<OrderItem>> itemsByOrder = orders.findItemsOf(history.map(Order::getId).getContent()).stream()
+                .collect(Collectors.groupingBy(item -> item.getOrder().getId()));
+        return history.map(order -> new OrderResult(order, itemsByOrder.get(order.getId()), false));
     }
 
     // 회차 조회는 외부 호출이라 트랜잭션 밖에서 한다.

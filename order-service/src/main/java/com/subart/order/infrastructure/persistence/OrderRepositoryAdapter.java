@@ -8,6 +8,9 @@ import com.subart.order.domain.order.OrderRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -23,6 +26,7 @@ class OrderRepositoryAdapter implements OrderRepository {
     private static final String PENDING_UNIQUE = "uq_order_item_member_unit_pending";
 
     private final EntityManager entityManager;
+    private final OrderJpaRepository jpaRepository;
 
     @Override
     public List<OrderItem> findItems(UUID orderId, UUID memberId) {
@@ -33,6 +37,18 @@ class OrderRepositoryAdapter implements OrderRepository {
                         """, OrderItem.class)
                 .setParameter("orderId", orderId)
                 .setParameter("memberId", memberId)
+                .getResultList();
+    }
+
+    @Override
+    public Page<Order> findPage(UUID memberId, int page, int size) {
+        return jpaRepository.findByMemberId(memberId, PageRequest.of(page, size, Sort.by("createdAt", "id").descending()));
+    }
+
+    @Override
+    public List<OrderItem> findItemsOf(Collection<UUID> orderIds) {
+        return entityManager.createQuery("select i from OrderItem i where i.order.id in :orderIds order by i.unitId", OrderItem.class)
+                .setParameter("orderIds", orderIds)
                 .getResultList();
     }
 
