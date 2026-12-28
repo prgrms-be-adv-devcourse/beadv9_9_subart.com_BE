@@ -15,7 +15,7 @@ import java.util.UUID;
 // 지급 원장. 성공한 이체와 상계를 한 줄씩 남긴다. 추가만 하고 고치지 않는다
 @Entity
 @Table(
-        name = "payout_entries",
+        name = "payout_entry",
         uniqueConstraints = {
                 @UniqueConstraint(columnNames = "payout_request_id"),
                 @UniqueConstraint(columnNames = "adjustment_id")

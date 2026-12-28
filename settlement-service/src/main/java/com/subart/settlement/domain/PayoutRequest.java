@@ -15,7 +15,7 @@ import java.util.UUID;
 // 지급 요청. 지급사에 보내는 이체 요청 한 건
 @Entity
 @Table(
-        name = "payout_requests",
+        name = "payout_request",
         uniqueConstraints = {
                 @UniqueConstraint(columnNames = "adjustment_id"),
                 @UniqueConstraint(columnNames = "obligation_key"),

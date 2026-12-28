@@ -7,9 +7,9 @@
  *
  * <p>ERD v1.16 설계 영역: 배분과 지급(05).
  *
- * <p>소유 테이블: allocations, adjustments, payout_entries, payout_holds, payout_requests, ad_revenues,
- * monthly_settlements, monthly_settlement_items
+ * <p>소유 테이블: allocation, adjustment, payout_entry, payout_hold, payout_request, ad_revenue,
+ * monthly_settlement, monthly_settlement_item
  *
- * <p>ad_revenues는 MVP 범위가 아니라 엔터티가 아직 없다. MVP는 회차별 판매만 다루고, 광고 매출은 이후에 추가한다.
+ * <p>ad_revenue는 MVP 범위가 아니라 엔터티가 아직 없다. MVP는 회차별 판매만 다루고, 광고 매출은 이후에 추가한다.
  */
 package com.subart.settlement.domain;

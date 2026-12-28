@@ -27,7 +27,7 @@ Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netf
 | --- | --- | --- | --- | --- |
 | `user-service` | 8081 | `subart_user` | 01 계정과 권리 + 08 OAuth 인증 인프라 | users, creators, series_favorites, creator_follows, user_blocks, user_reports, user_report_actions, user_sanctions, oauth_accounts |
 | `content-service` | 8082 | `subart_content` | 02 콘텐츠, 09 음악(v1.17) | series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews, banner_placements, content_reports, content_report_actions, music_genre, music_artist, music_artist_genre, music_release, music_release_track, music_track, music_track_credit, music_track_price_version, music_audio_version, music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant |
-| `settlement-service` | 8084 | `subart_settlement` | 05 배분과 지급 | allocations, adjustments, payout_entries, payout_holds, payout_requests, ad_revenues, monthly_settlements, monthly_settlement_items |
+| `settlement-service` | 8084 | `subart_settlement` | 05 배분과 지급 | allocation, adjustment, payout_entry, payout_hold, payout_request, ad_revenue, monthly_settlement, monthly_settlement_item |
 | `order-service` | 8085 | `subart_order` | 03 장바구니·주문·결제, 06 중 결제사 이벤트 | carts, cart_items, orders, order_items, rental_term_versions, rental_entitlements, payments, refunds, refund_items, point_accounts, point_entries, provider_events |
 | `policy-service` | 8086 | `subart_policy` | 06 중 정책 버전·감사 기록 | policy_versions, audit_events |
 | `consumption-service` | 8087 | `subart_consumption` | 04 감상 기록 | consumption_sessions, consumption_events, consumption_progress, bookmarks |

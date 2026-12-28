@@ -18,7 +18,7 @@ import java.util.UUID;
 // 월 정산서. 창작자 한 명의 한 달 치 배분을 모은 것
 @Entity
 @Table(
-        name = "monthly_settlements",
+        name = "monthly_settlement",
         uniqueConstraints = @UniqueConstraint(columnNames = {"creator_id", "period_start_date"})
 )
 @Getter
