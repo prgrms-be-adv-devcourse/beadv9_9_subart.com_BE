@@ -15,6 +15,9 @@ interface MonthlySettlementJpaRepository extends JpaRepository<MonthlySettlement
 
     Optional<MonthlySettlement> findByCreatorIdAndPeriodStartDate(UUID creatorId, LocalDate periodStartDate);
 
+    @Query("select s from MonthlySettlement s join s.items i where i.allocationId = :allocationId")
+    Optional<MonthlySettlement> findByItemAllocationId(@Param("allocationId") UUID allocationId);
+
     @Query("select s.id from MonthlySettlement s where s.periodStartDate = :periodStartDate and s.status = :status order by s.id")
     List<UUID> findIdsByPeriodStartDateAndStatus(@Param("periodStartDate") LocalDate periodStartDate,
                                                  @Param("status") MonthlySettlementStatus status);

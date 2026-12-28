@@ -26,6 +26,11 @@ class AllocationRepositoryAdapter implements AllocationRepository {
     }
 
     @Override
+    public List<Allocation> findByOrderItemId(UUID orderItemId) {
+        return jpaRepository.findByOrderItemIdOrderByIdAsc(orderItemId);
+    }
+
+    @Override
     public List<UUID> findCreatorIdsWithCalculatedBefore(Instant end) {
         return jpaRepository.findCreatorIdsByStatusAndRecognizedAtBefore(AllocationStatus.CALCULATED, end);
     }

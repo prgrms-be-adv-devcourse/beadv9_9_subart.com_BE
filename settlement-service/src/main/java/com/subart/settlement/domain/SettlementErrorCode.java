@@ -10,7 +10,10 @@ public enum SettlementErrorCode implements ErrorCode {
     ALLOCATION_CONFLICT(ErrorCategory.CONFLICT, "같은 주문 항목이 다른 금액, 매출 유형 또는 매출 인식 시각으로 이미 배분되었습니다."),
     SETTLEMENT_PERIOD_NOT_ENDED(ErrorCategory.INVALID, "아직 끝나지 않은 달은 정산할 수 없습니다."),
     MONTHLY_SETTLEMENT_NOT_FOUND(ErrorCategory.NOT_FOUND, "월 정산서를 찾을 수 없습니다."),
-    MONTHLY_SETTLEMENT_NOT_CONFIRMABLE(ErrorCategory.CONFLICT, "집계 중(DRAFT)인 월 정산서만 확정할 수 있습니다.");
+    MONTHLY_SETTLEMENT_NOT_CONFIRMABLE(ErrorCategory.CONFLICT, "집계 중(DRAFT)인 월 정산서만 확정할 수 있습니다."),
+    ALLOCATION_NOT_FOUND(ErrorCategory.NOT_FOUND, "그 주문 항목의 배분을 찾을 수 없습니다."),
+    REFUND_HOLD_NOT_ALLOWED(ErrorCategory.CONFLICT, "지급 중이거나 지급이 끝났거나 이미 무효가 된 배분은 보류할 수 없습니다."),
+    REFUND_HOLD_NOT_FOUND(ErrorCategory.NOT_FOUND, "그 환불로 건 지급 보류를 찾을 수 없습니다.");
 
     private final ErrorCategory category;
     private final String message;
