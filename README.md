@@ -26,14 +26,14 @@ Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netf
 | 도메인 서비스 | 포트 | DB | ERD v1.16 설계 영역 | 소유 테이블 |
 | --- | --- | --- | --- | --- |
 | `user-service` | 8081 | `subart_user` | 01 계정과 권리 + 08 OAuth 인증 인프라 | users, creators, series_favorites, creator_follows, user_blocks, user_reports, user_report_actions, user_sanctions, oauth_accounts |
-| `content-service` | 8082 | `subart_content` | 02 콘텐츠, 09 음악(v1.17) | series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews, banner_placements, content_reports, content_report_actions, music_genre, music_artist, music_artist_genre, music_release, music_release_track, music_track, music_track_credit, music_track_price_version, music_audio_version, music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant, rental_entitlement |
+| `content-service` | 8082 | `subart_content` | 10 소설(v1.19), 09 음악(v1.17) | novel_genre, novel_tag, novel_series, novel_series_tag, novel_season, novel_unit, novel_unit_version, novel_reading_eligibility, novel_series_stat, novel_comment, novel_comment_like, novel_series_review, novel_banner_placement, novel_change_history, content_report, content_report_action, music_genre, music_artist, music_artist_genre, music_release, music_release_track, music_track, music_track_credit, music_track_price_version, music_audio_version, music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant |
 | `settlement-service` | 8084 | `subart_settlement` | 05 배분과 지급 | allocation, adjustment, payout_entry, payout_hold, payout_request, ad_revenue, monthly_settlement, monthly_settlement_item |
-| `order-service` | 8085 | `subart_order` | 03 장바구니·주문·결제 | cart_item, orders, order_item, payment, refund, wallet, wallet_history, payment_history |
+| `order-service` | 8085 | `subart_order` | 03 장바구니·주문·결제 | cart_item, orders, order_item, rental_entitlement, payment, refund, wallet, wallet_history, payment_history |
 | `policy-service` | 8086 | `subart_policy` | 06 중 정책 버전·감사 기록 | policy_versions, audit_events |
-| `consumption-service` | 8087 | `subart_consumption` | 04 감상 기록 | consumption_sessions, consumption_events, consumption_progress, bookmarks |
+| `consumption-service` | 8087 | `subart_consumption` | 04 감상 기록 | consumption_session, consumption_event, consumption_progress, bookmark |
 | `notification-service` | 8088 | `subart_notification` | 07 알림 | notification_preferences, report_notifications |
 
-`order-service`의 테이블은 ERD v1.16과 다르다. 주문·결제 설계안에 따라 장바구니 묶음(`carts`), 대여 조건 버전(`rental_term_versions`), 환불 항목(`refund_items`) 테이블을 두지 않고, 포인트는 충전 캐시와 함께 지갑(`wallet`, `wallet_history`)에서 관리한다. 대여 이용권(`rental_entitlement`)은 회차를 읽을 수 있는지 판단하는 content-service가 갖는다. 그 밖에 ERD v1.16의 테이블 가운데 `outbox_events`만 위 표에 없다. 업무 데이터와 같은 트랜잭션으로 저장해야 하므로 이벤트를 발행하는 서비스의 DB에 각각 둔다. `music_`으로 시작하는 13개는 ERD v1.17에서 추가한 음악 테이블이다.
+`order-service`의 테이블은 ERD v1.16과 다르다. 주문·결제 설계안에 따라 장바구니 묶음(`carts`), 대여 조건 버전(`rental_term_versions`), 환불 항목(`refund_items`) 테이블을 두지 않고, 포인트는 충전 캐시와 함께 지갑(`wallet`, `wallet_history`)에서 관리한다. 대여 이용권(`rental_entitlement`)의 원본은 order-service가 갖고, content-service는 이벤트로 받은 사본(`novel_reading_eligibility`)으로 회차를 읽을 수 있는지 확인한다. 이용권 테이블은 지금 없고 대여 이벤트를 만드는 이슈에서 다시 만든다. 그 밖에 ERD v1.16의 테이블 가운데 `outbox_events`만 위 표에 없다. 업무 데이터와 같은 트랜잭션으로 저장해야 하므로 이벤트를 발행하는 서비스의 DB에 각각 둔다. `music_`으로 시작하는 13개는 ERD v1.17에서 추가한 음악 테이블이고, `novel_`로 시작하는 14개는 ERD v1.19에서 다시 정한 소설 테이블이다. content-service의 음악과 소설은 `outbox_event`, `inbox_event`, `api_call_log`를 함께 쓴다.
 
 ### ERD 영역을 모듈로 옮긴 기준
 

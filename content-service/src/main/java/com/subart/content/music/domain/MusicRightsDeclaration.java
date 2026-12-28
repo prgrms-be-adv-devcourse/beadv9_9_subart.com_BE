@@ -29,7 +29,7 @@ public class MusicRightsDeclaration {
     private UUID trackId;                   // 음원 버전의 트랙. MusicTrack.id
 
     @Column(nullable = false)
-    private UUID declaredByCreatorId;       // 확인한 창작자. user-service creators.id
+    private UUID declaredByCreatorId;       // 확인한 창작자. user-service creator.id
 
     @Column(nullable = false)
     private boolean ownsCompositionRights;  // 작사·작곡 권리 보유(본인 또는 크레딧의 공동 저작자)
