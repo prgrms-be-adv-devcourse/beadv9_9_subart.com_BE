@@ -123,7 +123,7 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 
 테이블은 엔터티가 아니라 마이그레이션 SQL 파일이 만든다. 서비스가 시작할 때 Flyway가 아직 적용하지 않은 파일을 버전 순서대로 실행하고, 그다음 JPA가 엔터티와 테이블이 맞는지 검사한다(`ddl-auto: validate`). 맞지 않으면 서비스가 뜨지 않는다.
 
-지금은 content-service에만 적용했다.
+지금은 content-service, settlement-service, order-service에 적용했다. 아래 표는 content-service의 예다.
 
 | 항목 | content-service |
 | --- | --- |
@@ -219,8 +219,8 @@ docker compose up -d
 
 **첫 엔터티를 만들기 전에 정할 것**
 
-- 테이블 생성 방식 — content-service는 Flyway와 `ddl-auto: validate`로 정했다([DB 테이블](#db-테이블)). 다른 서비스는 `ddl-auto`가 기본값(none)이라 엔터티를 만들어도 테이블이 생기지 않는다. 같은 방식을 쓸지 정해 `config-repo/`의 설정에 반영한다.
-- 테스트용 DB — content-service는 Testcontainers로 PostgreSQL을 띄운다. 다른 서비스는 `@DataJpaTest`가 기본적으로 내장 DB로 바꿔 실행하므로, H2 같은 내장 DB를 쓸지 Testcontainers를 쓸지 정해 의존성을 추가한다.
+- 테이블 생성 방식 — content-service, settlement-service, order-service는 Flyway와 `ddl-auto: validate`로 정했다([DB 테이블](#db-테이블)). 다른 서비스는 `ddl-auto`가 기본값(none)이라 엔터티를 만들어도 테이블이 생기지 않는다. 같은 방식을 쓸지 정해 `config-repo/`의 설정에 반영한다.
+- 테스트용 DB — content-service, settlement-service, order-service는 Testcontainers로 PostgreSQL을 띄운다. 다른 서비스는 `@DataJpaTest`가 기본적으로 내장 DB로 바꿔 실행하므로, H2 같은 내장 DB를 쓸지 Testcontainers를 쓸지 정해 의존성을 추가한다.
 - 공통 응답 형식 — 오류 응답은 정했다([공통 오류 응답](#공통-오류-응답)). 성공 응답은 감싸지 않고 DTO를 그대로 돌려준다. 목록 응답의 모양은 아직 정하지 않았다.
 
 **기능을 구현하면서 추가할 것**
