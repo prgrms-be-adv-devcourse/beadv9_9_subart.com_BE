@@ -7,12 +7,22 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // 테이블은 Flyway가 만든다(src/main/resources/db/migration). JPA는 validate로 검사만 한다.
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+
+    // 공통 식별자 생성기(UuidV7), 금액 자릿수(Amounts)와 공통 오류 응답 형식(RFC 9457 Problem Details). 핸들러는 자동으로 등록된다.
+    implementation project(':common')
 
     implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
     implementation 'org.springframework.cloud:spring-cloud-starter-config'
 
     runtimeOnly 'org.postgresql:postgresql'
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    // 마이그레이션 테스트가 실제 PostgreSQL을 Docker 컨테이너로 띄운다(Testcontainers).
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
 }

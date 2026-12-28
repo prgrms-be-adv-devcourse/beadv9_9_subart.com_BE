@@ -26,19 +26,19 @@ Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netf
 | 도메인 서비스 | 포트 | DB | ERD v1.16 설계 영역 | 소유 테이블 |
 | --- | --- | --- | --- | --- |
 | `user-service` | 8081 | `subart_user` | 01 계정과 권리 + 08 OAuth 인증 인프라 | users, creators, series_favorites, creator_follows, user_blocks, user_reports, user_report_actions, user_sanctions, oauth_accounts |
-| `content-service` | 8082 | `subart_content` | 02 콘텐츠, 09 음악(v1.17) | series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews, banner_placements, content_reports, content_report_actions, music_genre, music_artist, music_artist_genre, music_release, music_release_track, music_track, music_track_credit, music_track_price_version, music_audio_version, music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant |
+| `content-service` | 8082 | `subart_content` | 02 콘텐츠, 09 음악(v1.17) | series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews, banner_placements, content_reports, content_report_actions, music_genre, music_artist, music_artist_genre, music_release, music_release_track, music_track, music_track_credit, music_track_price_version, music_audio_version, music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant, rental_entitlement |
 | `settlement-service` | 8084 | `subart_settlement` | 05 배분과 지급 | allocation, adjustment, payout_entry, payout_hold, payout_request, ad_revenue, monthly_settlement, monthly_settlement_item |
-| `order-service` | 8085 | `subart_order` | 03 장바구니·주문·결제 | cart_items, orders, order_items, rental_entitlements, payments, refunds, wallets, wallet_histories, payment_histories |
+| `order-service` | 8085 | `subart_order` | 03 장바구니·주문·결제 | cart_item, orders, order_item, payment, refund, wallet, wallet_history, payment_history |
 | `policy-service` | 8086 | `subart_policy` | 06 중 정책 버전·감사 기록 | policy_versions, audit_events |
 | `consumption-service` | 8087 | `subart_consumption` | 04 감상 기록 | consumption_sessions, consumption_events, consumption_progress, bookmarks |
 | `notification-service` | 8088 | `subart_notification` | 07 알림 | notification_preferences, report_notifications |
 
-`order-service`의 테이블은 ERD v1.16과 다르다. 주문·결제 설계안에 따라 장바구니 묶음(`carts`), 대여 조건 버전(`rental_term_versions`), 환불 항목(`refund_items`) 테이블을 두지 않고, 포인트는 충전 캐시와 함께 지갑(`wallets`, `wallet_histories`)에서 관리한다. 그 밖에 ERD v1.16의 테이블 가운데 `outbox_events`만 위 표에 없다. 업무 데이터와 같은 트랜잭션으로 저장해야 하므로 이벤트를 발행하는 서비스의 DB에 각각 둔다. `music_`으로 시작하는 13개는 ERD v1.17에서 추가한 음악 테이블이다.
+`order-service`의 테이블은 ERD v1.16과 다르다. 주문·결제 설계안에 따라 장바구니 묶음(`carts`), 대여 조건 버전(`rental_term_versions`), 환불 항목(`refund_items`) 테이블을 두지 않고, 포인트는 충전 캐시와 함께 지갑(`wallet`, `wallet_history`)에서 관리한다. 대여 이용권(`rental_entitlement`)은 회차를 읽을 수 있는지 판단하는 content-service가 갖는다. 그 밖에 ERD v1.16의 테이블 가운데 `outbox_events`만 위 표에 없다. 업무 데이터와 같은 트랜잭션으로 저장해야 하므로 이벤트를 발행하는 서비스의 DB에 각각 둔다. `music_`으로 시작하는 13개는 ERD v1.17에서 추가한 음악 테이블이다.
 
 ### ERD 영역을 모듈로 옮긴 기준
 
 - **OAuth(08)는 user-service 안에 둔다** (`com.subart.user.infrastructure.oauth`). 가입할 때 `users`와 `oauth_accounts`를 한 트랜잭션으로 저장해야 하고, 로그인 직후 회원 상태(ACTIVE)와 역할을 확인해야 해서 로그인은 계정 도메인과 늘 함께 움직인다. 서비스를 나누면 가입마다 분산 트랜잭션이 생기는데, 소유 테이블은 하나뿐이고 따로 배포·확장할 이유가 아직 없다. 설계 문서도 OAuth를 업무 도메인이 아닌 인증 인프라로 규정하므로 infrastructure 어댑터로 두고, 패키지 경계를 유지해 나중에 떼어 낼 수 있게 했다.
-- **장바구니·주문·결제(03)는 order-service 하나에 둔다.** 주문과 결제는 서비스와 DB를 함께 쓰고 패키지로 나눈다. 장바구니·주문·이용권은 `com.subart.order`, 결제·환불·지갑은 `com.subart.payment`다. payment 패키지는 order 패키지의 테이블과 저장소를 직접 쓰지 않는다.
+- **장바구니·주문·결제(03)는 order-service 하나에 둔다.** 주문과 결제는 서비스와 DB를 함께 쓰고 패키지로 나눈다. 장바구니·주문은 `com.subart.order`, 결제·환불·지갑은 `com.subart.payment`다. payment 패키지는 order 패키지의 테이블과 저장소를 직접 쓰지 않는다.
 - **공통 기록(06)은 성격별로 나눴다.** 정책 버전·감사 기록은 policy-service, 발행 대기 이벤트는 각 서비스가 갖는다. 결제사 이벤트(`provider_events`)는 두지 않는다. 결제사 웹훅을 받지 않고 승인 응답과 조회로 결제를 확정하기 때문이다.
 - **서비스 경계를 넘는 FK는 DB 제약 없이 식별자로만 참조한다.** 다른 서비스의 데이터는 그 서비스의 API로 얻는다.
 
@@ -123,7 +123,7 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 
 테이블은 엔터티가 아니라 마이그레이션 SQL 파일이 만든다. 서비스가 시작할 때 Flyway가 아직 적용하지 않은 파일을 버전 순서대로 실행하고, 그다음 JPA가 엔터티와 테이블이 맞는지 검사한다(`ddl-auto: validate`). 맞지 않으면 서비스가 뜨지 않는다.
 
-지금은 content-service에만 적용했다.
+지금은 content-service, settlement-service, order-service에 적용했다. 아래 표는 content-service의 예다.
 
 | 항목 | content-service |
 | --- | --- |
@@ -219,8 +219,8 @@ docker compose up -d
 
 **첫 엔터티를 만들기 전에 정할 것**
 
-- 테이블 생성 방식 — content-service는 Flyway와 `ddl-auto: validate`로 정했다([DB 테이블](#db-테이블)). 다른 서비스는 `ddl-auto`가 기본값(none)이라 엔터티를 만들어도 테이블이 생기지 않는다. 같은 방식을 쓸지 정해 `config-repo/`의 설정에 반영한다.
-- 테스트용 DB — content-service는 Testcontainers로 PostgreSQL을 띄운다. 다른 서비스는 `@DataJpaTest`가 기본적으로 내장 DB로 바꿔 실행하므로, H2 같은 내장 DB를 쓸지 Testcontainers를 쓸지 정해 의존성을 추가한다.
+- 테이블 생성 방식 — content-service, settlement-service, order-service는 Flyway와 `ddl-auto: validate`로 정했다([DB 테이블](#db-테이블)). 다른 서비스는 `ddl-auto`가 기본값(none)이라 엔터티를 만들어도 테이블이 생기지 않는다. 같은 방식을 쓸지 정해 `config-repo/`의 설정에 반영한다.
+- 테스트용 DB — content-service, settlement-service, order-service는 Testcontainers로 PostgreSQL을 띄운다. 다른 서비스는 `@DataJpaTest`가 기본적으로 내장 DB로 바꿔 실행하므로, H2 같은 내장 DB를 쓸지 Testcontainers를 쓸지 정해 의존성을 추가한다.
 - 공통 응답 형식 — 오류 응답은 정했다([공통 오류 응답](#공통-오류-응답)). 성공 응답은 감싸지 않고 DTO를 그대로 돌려준다. 목록 응답의 모양은 아직 정하지 않았다.
 
 **기능을 구현하면서 추가할 것**
