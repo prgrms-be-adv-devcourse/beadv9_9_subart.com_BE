@@ -4,7 +4,7 @@
 //
 // 결정(2026-12-28): ND-01 원고는 EPUB으로 받는다. ND-02 파일은 지금 로컬 폴더에 두고 나중에 S3로 옮긴다. DB에는 파일 키와 해시, 크기만 둔다.
 // 결정(2026-12-28): 감상 기록은 consumption-service에서 다룬다. 여기에는 두지 않는다.
-// 결정(2026-12-28): 환불을 가르는 첫 열람은 소설이 본문을 처음 보낼 때 novel_reading_eligibility.first_delivered_at에 기록한다(ND-14).
+// 결정(2026-12-28): 환불을 가르는 첫 열람은 소설이 본문을 처음 보낼 때 novel_reading_eligibility.first_delivered_at에 기록하고, order-service에 이벤트로 알린다(ND-14).
 // 데이터 구조는 2026-12-28에 모두 정했다(ND-01~ND-15). 기능을 만들 때 정할 것은 소설 서비스 고도화 정의 7장(NP-02~NP-13)에 있다.
 // 식별자는 UUID v7이고 객체를 만들 때 넣는다. 값이 정해진 컬럼(상태, 종류, 서비스 이름 등)은 Java enum + varchar(255) + CHECK로 관리한다. 값의 기준은 Java enum이다.
 // 값을 늘리거나 빼면 Java enum과 CHECK를 바꾸는 마이그레이션을 같은 PR에 넣는다(2026-12-28 결정).
@@ -122,6 +122,7 @@ Enum outbox_event_type {
   NOVEL_UNIT_HIDDEN [note: '작가가 회차를 내림']
   NOVEL_UNIT_TAKEN_DOWN [note: '관리자가 회차를 중단함']
   NOVEL_UNIT_RESTORED [note: '내렸던 회차를 다시 공개함']
+  NOVEL_DELIVERY_STARTED [note: '대여한 회원에게 본문을 처음 보냄']
   AUDIT_RECORDED [note: '관리자가 무언가를 바꿈']
   CONTENT_REPORT_ACTION_TAKEN [note: '신고에 조치함']
   MUSIC_RELEASE_PUBLISHED [note: '음악 릴리스를 발매함']
@@ -326,7 +327,7 @@ Table novel_reading_eligibility {
   ends_at timestamptz [not null, note: '대여 기간이 끝나는 시각. 이 시각이 지나면 읽을 수 없다. order-service가 정한 값을 그대로 쓴다']
   suspended_at timestamptz [note: '환불 처리로 열람을 멈춘 시각']
   revoked_at timestamptz [note: '환불 완료 등으로 회수한 시각']
-  first_delivered_at timestamptz [note: '본문을 처음 내보낸 시각. 환불 가능 여부를 가르는 근거다']
+  first_delivered_at timestamptz [note: '본문을 처음 내보낸 시각. 환불 가능 여부를 가르는 근거다. 이 값을 적는 트랜잭션에서 NOVEL_DELIVERY_STARTED 이벤트를 저장해 order-service에 알린다']
   last_event_sequence bigint [not null, note: '원본의 순번. 이벤트와 order-service의 답에 모두 들어 있어야 한다. 이 값보다 작거나 같은 순번의 이벤트는 버린다']
   updated_at timestamptz [not null, note: '마지막 변경 시각']
   indexes {
@@ -507,7 +508,7 @@ Table outbox_event {
   }
   checks {
     `aggregate_type IN ('NOVEL_UNIT', 'NOVEL_READING_ELIGIBILITY', 'NOVEL_CHANGE_HISTORY', 'CONTENT_REPORT', 'MUSIC_RELEASE', 'MUSIC_TRACK', 'MUSIC_PLAYBACK_ELIGIBILITY')` [name: 'ck_outbox_event_aggregate_type']
-    `event_type IN ('NOVEL_UNIT_PUBLISHED', 'NOVEL_UNIT_HIDDEN', 'NOVEL_UNIT_TAKEN_DOWN', 'NOVEL_UNIT_RESTORED', 'AUDIT_RECORDED', 'CONTENT_REPORT_ACTION_TAKEN', 'MUSIC_RELEASE_PUBLISHED', 'MUSIC_TRACK_PUBLISHED', 'MUSIC_TRACK_PRICE_CHANGED', 'MUSIC_TRACK_HIDDEN', 'MUSIC_TRACK_TAKEN_DOWN', 'MUSIC_TRACK_RESTORED', 'MUSIC_DELIVERY_STARTED', 'MUSIC_DELIVERY_CHECK_RESULT')` [name: 'ck_outbox_event_event_type']
+    `event_type IN ('NOVEL_UNIT_PUBLISHED', 'NOVEL_UNIT_HIDDEN', 'NOVEL_UNIT_TAKEN_DOWN', 'NOVEL_UNIT_RESTORED', 'NOVEL_DELIVERY_STARTED', 'AUDIT_RECORDED', 'CONTENT_REPORT_ACTION_TAKEN', 'MUSIC_RELEASE_PUBLISHED', 'MUSIC_TRACK_PUBLISHED', 'MUSIC_TRACK_PRICE_CHANGED', 'MUSIC_TRACK_HIDDEN', 'MUSIC_TRACK_TAKEN_DOWN', 'MUSIC_TRACK_RESTORED', 'MUSIC_DELIVERY_STARTED', 'MUSIC_DELIVERY_CHECK_RESULT')` [name: 'ck_outbox_event_event_type']
     `attempt_count >= 0` [name: 'ck_outbox_event_attempt_count']
   }
   Note: '용어: 발행 대기 이벤트(OutboxEvent). 업무 데이터와 같은 트랜잭션으로 저장한 뒤 릴레이가 브로커로 보낸다. content-service에 하나만 두고 음악과 소설이 함께 쓴다.'

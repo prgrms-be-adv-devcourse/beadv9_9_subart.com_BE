@@ -32,14 +32,14 @@ ERD는 확정이 아니다. 만들면서 점검하고, 바꾸면 `novel-erd.dbml
 | 5 | 미정 | content | `outbox_event`, `inbox_event`, `api_call_log`와 릴레이. 음악과 함께 쓴다 | 이벤트를 잃거나 두 번 반영하지 않기 | 시작 전 |
 | 6 | 미정 | user | 필명과 회원 이름을 여러 명 한 번에 묻는 API | 호출 수 줄이기 | 시작 전 |
 | 7 | 미정 | content | 작품 목록과 상세, 회차 목록 | 상대 서비스가 멈춰도 보이는 목록 | 시작 전 |
-| 8 | 미정 | order | 대여 이용권 테이블, 대여·환불 이벤트 발행, 이용권 조회 API, 환불 전 확인 | 팀과 맞춘 계약 | 시작 전 |
+| 8 | #91 | order | 대여 이용권 테이블, 대여·환불 이벤트 발행, 이용권 조회 API, 환불 전 확인 | 팀과 맞춘 계약 | 진행 중 |
 | 9 | 미정 | content | 본문 읽기, 열람 자격, 판매 가능 확인, 환불 전 열람 정지 | 환불과 열람의 동시성 | 시작 전 |
 | 10 | 미정 | content | 회차와 시리즈의 댓글과 답글, 공감, 리뷰와 별점, 관리자의 가리기(`content_report_action`) | 본문을 연 대여 회원만 쓰는 리뷰 | 시작 전 |
 | 11 | 미정 | user, content | 찜 이벤트, 순위, 배너 | 동시에 바뀌는 수의 정확성 | 시작 전 |
 
 중점 목표는 기능을 시작할 때 직접 고른다. 회원의 신고 접수와 결과 통지, 게시 중단, 회원에 대한 조치, S3 전환은 이 뒤로 미룬다. MVP에서는 관리자가 댓글과 리뷰를 직접 보고 가리거나 되돌린다. 그래서 10번에서는 `content_report_action`만 만들고 `content_report`는 신고 접수를 만들 때 더한다. 신고와 조치의 코드는 음악과 함께 쓰므로 `content.report` 패키지에 둔다.
 
-6번, 8번, 11번은 다른 서비스의 코드를 고친다. 2026-12-28 팀 규칙에 따라 필요한 쪽이 구현하고 PR에서 팀의 리뷰를 받는다.
+6번, 8번, 11번은 다른 서비스의 코드를 고친다. 2026-12-28 팀 규칙에 따라 필요한 쪽이 구현하고 PR에서 팀의 리뷰를 받는다. 8번은 1번보다 먼저 시작했고, 자세한 계획은 `order-service/src/main/resources/docs/entitlement/PLAN-v1.md`에 둔다(2026-12-28 결정). 그 가운데 환불 전 확인은 환불을 만들 때 한다.
 
 ## 데이터 구조
 
@@ -87,6 +87,7 @@ NovelUnitVersion을 회차에 넣지 않은 이유는 셋이다. 버전은 바�
 | order → content | `EntitlementRevoked` | 환불이 끝났다. 열람 자격을 회수한다 |
 | user → content | `SeriesFavorited`, `SeriesUnfavorited` | 찜했거나 취소했다. 찜 수를 센다 |
 | content → notification | `NovelUnitPublished` | 회차를 처음 공개했다 |
+| content → order | `NovelDeliveryStarted` | 대여한 회원에게 본문을 처음 보냈다. 이용권마다 한 번이다 |
 | content → order | `NovelUnitHidden`, `NovelUnitTakenDown`, `NovelUnitRestored` | 회차를 내렸거나, 운영자가 중단했거나, 다시 공개했다 |
 
 ### API
@@ -95,7 +96,8 @@ NovelUnitVersion을 회차에 넣지 않은 이유는 셋이다. 버전은 바�
 | --- | --- | --- |
 | order → content | `GET /internal/contents/sellable?itemType=UNIT&itemId` | 주문하기 전에 공개 상태, 무료 여부, 대여 가격, 작품의 주인을 묻는다. 여러 회차를 한 번에 묻는 모양으로 맞춘다 |
 | order → content | `POST /internal/contents/rentals/{rentalEntitlementId}/suspend` | 환불을 확정하기 직전에 동기로 부른다. 본문을 보낸 적이 없으면 그 자리에서 열람을 멈추고 답한다 |
-| content → order | `GET /internal/orders/rentals?userId&unitId` | 이벤트가 아직 오지 않은 대여를 한 번 묻는다 |
+| order → content | `GET /internal/contents/rentals/{rentalEntitlementId}/first-delivery` | 첫 열람 이벤트가 늦거나 빠졌을 때 본문을 보낸 적이 있는지 묻는다. 답만 하고 아무것도 바꾸지 않는다 |
+| content → order | `GET /internal/orders/rentals?memberId&unitId` | 이벤트가 아직 오지 않은 대여를 한 번 묻는다 |
 | content → user | `GET /internal/creators?ids` | 작품 목록에 보일 필명. 응답의 식별자 필드는 `creatorId`다(2026-12-28 결정) |
 | content → user | `GET /internal/users?ids` | 댓글과 리뷰에 보일 회원 이름 |
 
@@ -120,7 +122,7 @@ NovelUnitVersion을 회차에 넣지 않은 이유는 셋이다. 버전은 바�
 | ND-11 | 독자의 글은 회차나 시리즈에 다는 댓글과 한 단계 답글만 둔다 | 테이블은 `novel_comment` 하나다. 제목이 있는 게시판은 두지 않는다 |
 | ND-12 | 별점은 1점부터 5점까지 정수다. 리뷰는 그 작품의 회차를 대여해 본문을 연 회원만 쓴다 | 근거가 된 대여를 리뷰에 남긴다. 본문을 열면 환불할 수 없어서 환불 때문에 가릴 리뷰가 생기지 않는다 |
 | ND-13 | 소설 배너를 지금 둔다 | 관리자만 편성한다. 끝 시각을 정하지 않으면 7일 동안 노출한다 |
-| ND-14 | 환불을 가르는 첫 열람은 소설이 본문을 처음 보낼 때 기록한다 | `novel_reading_eligibility.first_delivered_at`이다. 이 DB에만 남기고 이벤트로 알리지 않는다. 환불할 수 있는지는 환불 직전의 API가 확인하기 때문이다(ND-17). consumption-service의 감상 기록은 뷰어가 나중에 보내는 것이라 환불의 기준으로 쓰지 않는다 |
+| ND-14 | 환불을 가르는 첫 열람은 소설이 본문을 처음 보낼 때 기록한다 | `novel_reading_eligibility.first_delivered_at`이다. 같은 트랜잭션에서 이벤트를 저장해 order-service에 알리고, order-service는 주문 내역에 "환불 불가"를 미리 보여 준다. 이벤트는 늦을 수 있어서 환불할 수 있는지는 환불 직전의 API로 정한다(ND-17). consumption-service의 감상 기록은 뷰어가 나중에 보내는 것이라 환불의 기준으로 쓰지 않는다 |
 | ND-15 | 작품에 태그("회귀", "먼치킨" 등)를 여러 개 붙인다 | 대표 장르 하나로는 작품의 소재를 나타내기 어렵다. 장르는 그대로 둔다 |
 | ND-16 | 대여 기간은 결제할 때 시작한다. 환불은 한 번도 읽지 않았고 구매한 때부터 정해진 날짜 전일 때만 된다 | 날짜는 결제 시각을 아는 order-service가, 읽었는지는 소설이 확인한다. 날짜 수는 정하지 않았다(NP-07) |
 | ND-17 | 환불을 확정하기 직전에 order-service가 소설의 API를 동기로 부른다 | 읽지 않았으면 소설이 그 자리에서 열람을 막고 답한다. 본문을 보내는 일과 같은 행을 잠가 둘 중 하나만 된다. 답이 없으면 환불하지 않는다 |
