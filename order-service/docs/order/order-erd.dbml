@@ -1,7 +1,7 @@
 // 주문 도메인 ERD (order-service의 com.subart.order 패키지)
 // 기준: 2026-12-28, erd.md
 // 만든 테이블은 cart_item, orders, order_item이다. DDL은 src/main/resources/db/migration의 Flyway 파일이고, 이 파일과 다르면 DDL이 우선이다.
-// outbox_event는 아직 없고 컬럼은 설계안이다.
+// rental_entitlement는 PR 96에서 만든다. outbox_event는 아직 없고 컬럼은 설계안이다.
 // Q번호는 ../open-questions.md를 가리킨다. 결제 테이블은 ../payment/payment-erd.dbml에 있다.
 // 보는 법: https://dbdiagram.io 에 붙여 넣는다.
 //
@@ -77,11 +77,30 @@ Table order_item {
   Note: '주문 안의 회차 하나. 환불 단위'
 }
 
+Table rental_entitlement {
+  id uuid [pk, note: 'content-service가 rentalEntitlementId로 쓴다']
+  order_item_id uuid [not null]
+  member_id uuid [not null, note: '회원. user-service (FK 없음)']
+  unit_id uuid [not null, note: '회차. content-service (FK 없음)']
+  starts_at timestamptz [not null, note: '결제 확정 시각']
+  ends_at timestamptz [not null, note: '대여가 끝나는 시각. starts_at보다 뒤. order_item.ends_at과 같은 값']
+  first_read_at timestamptz [note: '첫 열람 시각의 사본. 원본은 content-service. 화면 안내에만 쓴다']
+  revoked_at timestamptz [note: '환불로 회수한 시각']
+  event_sequence bigint [not null, note: '마지막으로 알린 이벤트의 순번. 1 이상']
+
+  indexes {
+    order_item_id [unique, name: 'uq_rental_entitlement_order_item', note: '주문 항목마다 이용권은 하나다']
+    (member_id, unit_id, ends_at) [name: 'ix_rental_entitlement_member_unit_ends_at']
+  }
+
+  Note: '대여 이용권의 원본. PR 96에서 만든다'
+}
+
 Table outbox_event {
   id uuid [pk]
-  aggregate_type varchar [note: 'PAYMENT 또는 REFUND. NULL 미정']
-  aggregate_id uuid [note: '결제나 환불의 식별자 (FK 없음). NULL 미정']
-  event_type varchar [note: '결제 확정, 환불 요청·거절·완료. NULL 미정']
+  aggregate_type varchar [note: 'PAYMENT, REFUND, RENTAL_ENTITLEMENT. NULL 미정']
+  aggregate_id uuid [note: '결제, 환불, 이용권의 식별자 (FK 없음). NULL 미정']
+  event_type varchar [note: '결제 확정, 환불 요청·거절·완료, 이용권 생성·복원·회수. NULL 미정']
   payload json [note: '이벤트 내용. NULL 미정']
   published_at timestamptz [note: '발행 시각. 비어 있으면 아직 보내지 않은 것이다']
   created_at timestamptz [note: 'NULL 미정']
@@ -91,3 +110,4 @@ Table outbox_event {
 
 // DB에 FK가 있다
 Ref fk_order_item_orders: order_item.order_id > orders.id
+Ref fk_rental_entitlement_order_item: rental_entitlement.order_item_id - order_item.id
