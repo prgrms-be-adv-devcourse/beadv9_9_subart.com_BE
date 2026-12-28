@@ -10,7 +10,7 @@ import java.util.UUID;
 // 아티스트를 만들거나 고친 결과.
 public record MusicArtistInfo(
     UUID id,
-    UUID ownerCreatorId,  // 수익 귀속 창작자. user-service creators.id
+    UUID ownerCreatorId,  // 수익 귀속 창작자. user-service creator.id
     String name,
     String bio,
     String profileImageKey,

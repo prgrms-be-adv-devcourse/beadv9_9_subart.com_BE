@@ -34,7 +34,7 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
     private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(name = "owner_creator_id", nullable = false, updatable = false)
-    private UUID ownerCreatorId;            // user-service creators.id
+    private UUID ownerCreatorId;            // user-service creator.id
 
     @Column(nullable = false, length = 100) // 같은 크리에이터가 다른 활동명으로 활동 가능
     private String name;

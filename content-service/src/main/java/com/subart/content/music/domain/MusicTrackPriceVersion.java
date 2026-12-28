@@ -35,7 +35,7 @@ public class MusicTrackPriceVersion {
     private Instant effectiveAt;            // 시행 시각. 같은 트랙에서 겹치지 않는다
 
     @Column(nullable = false)
-    private UUID createdByCreatorId;        // 가격을 정한 창작자. user-service creators.id
+    private UUID createdByCreatorId;        // 가격을 정한 창작자. user-service creator.id
 
     // 트랙의 addPrice만 만든다. 그래서 public을 붙이지 않는다. 만든 뒤에 바꾸는 메서드는 두지 않는다.
     MusicTrackPriceVersion(MusicTrack track, Money price, UUID policyVersionId, Instant effectiveAt) {

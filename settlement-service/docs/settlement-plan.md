@@ -91,7 +91,8 @@
 ### 조정과 지급 보류
 
 - 환불 조정은 지급한 창작자 몫만큼의 음수 금액으로 만든다. 같은 환불로 두 번 만들지 않는다.
-- 지급 보류는 환불 요청으로 건다. 창작자를 지정하지 않으면 결제 전체를 보류한다. 환불 결과가 나오면 해제한다.
+- 지급 보류는 환불 요청으로 건다. 환불은 주문 항목 단위라서 보류는 멈춘 배분을 직접 가리킨다(`allocation_id`). 환불 결과가 나오면 해제한다.
+- 환불이 거절된 뒤 같은 환불로 다시 요청이 오면 보류를 새로 만들지 않고 풀렸던 보류를 다시 건다.
 
 ### 금액
 
@@ -114,7 +115,7 @@
 | 같은 달 정산서를 두 번 생성 | `monthly_settlement (creator_id, period_start_date)` 유니크 |
 | 한 정산서를 두 번 지급 | `payout_request (obligation_key)` 유니크, 지급사 멱등 키 |
 | 같은 이체를 원장에 두 번 기록 | `payout_entry (payout_request_id)` 유니크 |
-| 같은 환불로 조정·보류를 두 번 생성 | `adjustment (allocation_id, source_event_key)`, `payout_hold (payment_id, source_key)` 유니크 |
+| 같은 환불로 조정·보류를 두 번 생성 | `adjustment (allocation_id, source_event_key)`, `payout_hold (allocation_id, source_key)` 유니크 |
 | 동시에 같은 행을 수정 | 낙관적 잠금 |
 
 ## MVP에서 하지 않는 것
