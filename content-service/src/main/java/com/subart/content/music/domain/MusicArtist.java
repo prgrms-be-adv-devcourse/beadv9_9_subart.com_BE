@@ -1,6 +1,7 @@
 package com.subart.content.music.domain;
 
 import com.subart.common.error.BusinessException;
+import com.subart.common.id.UuidV7;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
