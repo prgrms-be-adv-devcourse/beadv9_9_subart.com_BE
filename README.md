@@ -27,9 +27,8 @@ Java 21 · Spring Boot 4.2.0 · Spring Cloud 2026.0.0 (Gateway · Config · Netf
 | --- | --- | --- | --- | --- |
 | `user-service` | 8081 | `subart_user` | 01 계정과 권리 + 08 OAuth 인증 인프라 | users, creators, series_favorites, creator_follows, user_blocks, user_reports, user_report_actions, user_sanctions, oauth_accounts |
 | `content-service` | 8082 | `subart_content` | 02 콘텐츠, 09 음악(v1.17) | series, seasons, units, unit_versions, unit_assets, feedback, comment_likes, reviews, banner_placements, content_reports, content_report_actions, music_genre, music_artist, music_artist_genre, music_release, music_release_track, music_track, music_track_credit, music_track_price_version, music_audio_version, music_audio_rendition, music_rights_declaration, music_playback_eligibility, music_playback_grant |
-| `payment-service` | 8083 | `subart_payment` | 03 중 결제·환불·포인트, 06 중 결제사 이벤트 | payments, refunds, refund_items, point_accounts, point_entries, provider_events |
 | `settlement-service` | 8084 | `subart_settlement` | 05 배분과 지급 | allocations, adjustments, payout_entries, payout_holds, payout_requests, ad_revenues, monthly_settlements, monthly_settlement_items |
-| `order-service` | 8085 | `subart_order` | 03 중 장바구니·주문·이용권 | carts, cart_items, orders, order_items, rental_term_versions, rental_entitlements |
+| `order-service` | 8085 | `subart_order` | 03 장바구니·주문·결제, 06 중 결제사 이벤트 | carts, cart_items, orders, order_items, rental_term_versions, rental_entitlements, payments, refunds, refund_items, point_accounts, point_entries, provider_events |
 | `policy-service` | 8086 | `subart_policy` | 06 중 정책 버전·감사 기록 | policy_versions, audit_events |
 | `consumption-service` | 8087 | `subart_consumption` | 04 감상 기록 | consumption_sessions, consumption_events, consumption_progress, bookmarks |
 | `notification-service` | 8088 | `subart_notification` | 07 알림 | notification_preferences, report_notifications |
@@ -39,8 +38,8 @@ ERD v1.16의 49개 테이블 가운데 `outbox_events`만 위 표에 없다. 업
 ### ERD 영역을 모듈로 옮긴 기준
 
 - **OAuth(08)는 user-service 안에 둔다** (`com.subart.user.infrastructure.oauth`). 가입할 때 `users`와 `oauth_accounts`를 한 트랜잭션으로 저장해야 하고, 로그인 직후 회원 상태(ACTIVE)와 역할을 확인해야 해서 로그인은 계정 도메인과 늘 함께 움직인다. 서비스를 나누면 가입마다 분산 트랜잭션이 생기는데, 소유 테이블은 하나뿐이고 따로 배포·확장할 이유가 아직 없다. 설계 문서도 OAuth를 업무 도메인이 아닌 인증 인프라로 규정하므로 infrastructure 어댑터로 두고, 패키지 경계를 유지해 나중에 떼어 낼 수 있게 했다.
-- **장바구니·주문·결제(03)는 둘로 나눴다.** 선택 목록과 주문, 주문 항목과 1:1인 이용권, 둘이 참조하는 대여 조건은 order-service가 갖는다. PG와 맞닿는 결제·환불과 포인트 원장은 payment-service가 갖는다.
-- **공통 기록(06)은 성격별로 나눴다.** 정책 버전·감사 기록은 policy-service, 결제사 이벤트는 결제와 함께 처리하므로 payment-service, 발행 대기 이벤트는 각 서비스가 갖는다.
+- **장바구니·주문·결제(03)는 order-service 하나에 둔다.** 주문과 결제는 서비스와 DB를 함께 쓰고 패키지로 나눈다. 장바구니·주문·이용권은 `com.subart.order`, 결제·환불·지갑은 `com.subart.payment`다. payment 패키지는 order 패키지의 테이블과 저장소를 직접 쓰지 않는다.
+- **공통 기록(06)은 성격별로 나눴다.** 정책 버전·감사 기록은 policy-service, 결제사 이벤트는 결제와 함께 처리하므로 order-service, 발행 대기 이벤트는 각 서비스가 갖는다.
 - **서비스 경계를 넘는 FK는 DB 제약 없이 식별자로만 참조한다.** 다른 서비스의 데이터는 그 서비스의 API로 얻는다.
 
 > 03·06 영역의 테이블 배치는 구현 제안이다. 설계 문서 v1.16은 장바구니 소속을 미정으로 두고, 서버는 단일 애플리케이션의 모듈 경계부터 유지하는 안을 적고 있다. 팀에서 확정하면 이 표와 각 서비스의 `domain/package-info.java`를 함께 고친다.

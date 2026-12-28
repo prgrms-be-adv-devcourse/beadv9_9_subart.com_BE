@@ -7,7 +7,7 @@
 Spring Cloud 기반 Gradle 멀티 모듈이다 (Java 21, Spring Boot 4.2.0, Spring Cloud 2026.0.0).
 
 - 인프라 서버: `eureka-server`, `config-server`, `gateway-server`
-- 도메인 서비스: `user-service`, `content-service`, `payment-service`, `settlement-service`, `order-service`, `policy-service`, `consumption-service`, `notification-service`
+- 도메인 서비스: `user-service`, `content-service`, `settlement-service`, `order-service`, `policy-service`, `consumption-service`, `notification-service`
 - 서비스 패키지: `com.subart.<서비스>.{presentation, application, domain, infrastructure}`
 - 서비스별 포트·DB와 게이트웨이 라우트: `config-server/src/main/resources/config-repo/`
 

@@ -26,7 +26,6 @@ body:
       options:
         - "user-service"
         - "content-service"
-        - "payment-service"
         - "settlement-service"
         - "order-service"
         - "policy-service"

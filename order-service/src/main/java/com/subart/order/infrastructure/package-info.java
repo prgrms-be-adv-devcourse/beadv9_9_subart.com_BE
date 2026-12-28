@@ -3,6 +3,6 @@
  *
  * <p>application·domain이 정의한 인터페이스를 구현한다. 업무 정책을 독자적으로 결정하지 않는다.
  *
- * <p>예: 콘텐츠·결제 서비스 호출 클라이언트.
+ * <p>예: 콘텐츠 서비스 호출 클라이언트.
  */
 package com.subart.order.infrastructure;
