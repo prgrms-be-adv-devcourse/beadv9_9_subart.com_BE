@@ -16,7 +16,7 @@ import java.util.UUID;
 // 조정. 지급이 끝난 배분을 고치지 않고 차액을 따로 남긴다
 @Entity
 @Table(
-        name = "adjustments",
+        name = "adjustment",
         uniqueConstraints = @UniqueConstraint(columnNames = {"allocation_id", "source_event_key"})
 )
 @Getter

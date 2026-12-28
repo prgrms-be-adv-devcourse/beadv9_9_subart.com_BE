@@ -16,7 +16,7 @@ import java.util.UUID;
 // 배분. 주문 항목 한 건의 매출을 창작자 몫과 플랫폼 몫으로 나눈 기록
 @Entity
 @Table(
-        name = "allocations",
+        name = "allocation",
         uniqueConstraints = @UniqueConstraint(columnNames = {"order_item_id", "creator_id"}),
         indexes = @Index(columnList = "status, recognized_at")   // 월 정산 배치: 기간 내 CALCULATED 배분 조회
 )

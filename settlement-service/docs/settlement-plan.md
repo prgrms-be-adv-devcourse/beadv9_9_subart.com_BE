@@ -8,9 +8,9 @@
 
 ## 범위
 
-- MVP는 회차 대여 판매 매출만 정산한다. 광고 매출(`ad_revenues`)은 MVP 이후다.
+- MVP는 회차 대여 판매 매출만 정산한다. 광고 매출(`ad_revenue`)은 MVP 이후다.
 - settlement-service가 맡는 일: 건별 배분, 월 정산, 지급, 조정, 지급 보류.
-- 소유 테이블 7개: `allocations`, `monthly_settlements`, `monthly_settlement_items`, `payout_requests`, `payout_entries`, `adjustments`, `payout_holds`.
+- 소유 테이블 7개: `allocation`, `monthly_settlement`, `monthly_settlement_item`, `payout_request`, `payout_entry`, `adjustment`, `payout_hold`.
 - 주문·결제·회원 테이블은 읽지 않는다. 식별자만 갖는다.
 
 ## 용어
@@ -109,12 +109,12 @@
 
 | 막는 것 | 장치 |
 | --- | --- |
-| 같은 주문 항목을 두 번 배분 | `allocations (order_item_id, creator_id)` 유니크 |
-| 같은 배분을 두 정산서에 편입 | `monthly_settlement_items (allocation_id)` 유니크, 정산서의 중복 검사 |
-| 같은 달 정산서를 두 번 생성 | `monthly_settlements (creator_id, period_start_date)` 유니크 |
-| 한 정산서를 두 번 지급 | `payout_requests (obligation_key)` 유니크, 지급사 멱등 키 |
-| 같은 이체를 원장에 두 번 기록 | `payout_entries (payout_request_id)` 유니크 |
-| 같은 환불로 조정·보류를 두 번 생성 | `adjustments (allocation_id, source_event_key)`, `payout_holds (payment_id, source_key)` 유니크 |
+| 같은 주문 항목을 두 번 배분 | `allocation (order_item_id, creator_id)` 유니크 |
+| 같은 배분을 두 정산서에 편입 | `monthly_settlement_item (allocation_id)` 유니크, 정산서의 중복 검사 |
+| 같은 달 정산서를 두 번 생성 | `monthly_settlement (creator_id, period_start_date)` 유니크 |
+| 한 정산서를 두 번 지급 | `payout_request (obligation_key)` 유니크, 지급사 멱등 키 |
+| 같은 이체를 원장에 두 번 기록 | `payout_entry (payout_request_id)` 유니크 |
+| 같은 환불로 조정·보류를 두 번 생성 | `adjustment (allocation_id, source_event_key)`, `payout_hold (payment_id, source_key)` 유니크 |
 | 동시에 같은 행을 수정 | 낙관적 잠금 |
 
 ## MVP에서 하지 않는 것

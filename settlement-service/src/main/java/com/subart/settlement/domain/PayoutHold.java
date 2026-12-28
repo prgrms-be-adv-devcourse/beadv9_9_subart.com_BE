@@ -14,7 +14,7 @@ import java.util.UUID;
 // 지급 보류. 환불·신고·권리 분쟁으로 지급을 멈춘 기록
 @Entity
 @Table(
-        name = "payout_holds",
+        name = "payout_hold",
         uniqueConstraints = @UniqueConstraint(columnNames = {"payment_id", "source_key"}),
         indexes = @Index(columnList = "creator_id, is_active")   // 지급 전 활성 보류 확인
 )
