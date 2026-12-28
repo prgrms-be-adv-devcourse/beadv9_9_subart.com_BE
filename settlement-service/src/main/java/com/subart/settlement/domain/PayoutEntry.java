@@ -1,6 +1,7 @@
 package com.subart.settlement.domain;
 
 import com.subart.common.id.UuidV7;
+import com.subart.common.money.Amounts;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
