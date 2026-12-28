@@ -5,6 +5,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -33,17 +35,17 @@ public class Allocation extends AssignedIdEntity<UUID> {
     @Column(nullable = false, updatable = false)
     private RevenueSourceType revenueSourceType;
 
-    @Column(nullable = false, updatable = false)
-    private long basisAmount;               // 배분 기준액
+    @Column(nullable = false, updatable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
+    private BigDecimal basisAmount;         // 배분 기준액
 
     @Column(nullable = false, updatable = false)
     private int creatorRateBps;             // 창작자 비율. 8000 = 80%
 
-    @Column(nullable = false, updatable = false)
-    private long creatorAmount;             // 창작자 몫
+    @Column(nullable = false, updatable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
+    private BigDecimal creatorAmount;       // 창작자 몫. 원 단위
 
-    @Column(nullable = false, updatable = false)
-    private long platformAmount;            // 플랫폼 몫
+    @Column(nullable = false, updatable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
+    private BigDecimal platformAmount;      // 플랫폼 몫
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -59,17 +61,18 @@ public class Allocation extends AssignedIdEntity<UUID> {
     @Column(nullable = false)
     private long version;                   // 낙관적 잠금
 
-    private static final int BPS_DENOMINATOR = 10_000;   // 10000bps = 100%
+    private static final BigDecimal BPS_DENOMINATOR = BigDecimal.valueOf(10_000);   // 10000bps = 100%
 
     // 배분 계산. 비율은 매출 유형이 정한다. 창작자 몫은 원 단위로 반올림하고, 플랫폼 몫은 기준액에서 창작자 몫을 뺀 나머지다
     public static Allocation calculate(UUID orderItemId, UUID creatorId, RevenueSourceType revenueSourceType,
-                                       long basisAmount, Instant recognizedAt, Instant now) {
+                                       BigDecimal basisAmount, Instant recognizedAt, Instant now) {
         Objects.requireNonNull(orderItemId, "orderItemId");
         Objects.requireNonNull(creatorId, "creatorId");
         Objects.requireNonNull(revenueSourceType, "revenueSourceType");
+        Objects.requireNonNull(basisAmount, "basisAmount");
         Objects.requireNonNull(recognizedAt, "recognizedAt");
         Objects.requireNonNull(now, "now");
-        if (basisAmount <= 0) {
+        if (basisAmount.signum() <= 0) {
             throw new IllegalArgumentException("기준액은 0보다 커야 한다: " + basisAmount);
         }
 
@@ -78,10 +81,10 @@ public class Allocation extends AssignedIdEntity<UUID> {
         allocation.orderItemId = orderItemId;
         allocation.creatorId = creatorId;
         allocation.revenueSourceType = revenueSourceType;
-        allocation.basisAmount = basisAmount;
+        allocation.basisAmount = Amounts.normalize(basisAmount, "기준액");
         allocation.creatorRateBps = revenueSourceType.getCreatorRateBps();
-        allocation.creatorAmount = roundHalfUp(basisAmount, allocation.creatorRateBps);
-        allocation.platformAmount = basisAmount - allocation.creatorAmount;
+        allocation.creatorAmount = roundHalfUp(allocation.basisAmount, allocation.creatorRateBps);
+        allocation.platformAmount = allocation.basisAmount.subtract(allocation.creatorAmount);
         allocation.status = AllocationStatus.CALCULATED;
         allocation.recognizedAt = recognizedAt;
         allocation.calculatedAt = now;
@@ -130,7 +133,9 @@ public class Allocation extends AssignedIdEntity<UUID> {
     }
 
     // 기준액 × 비율(bps)을 원 단위로 반올림한다. 0.5원은 올린다
-    private static long roundHalfUp(long basisAmount, int rateBps) {
-        return Math.addExact(Math.multiplyExact(basisAmount, rateBps), BPS_DENOMINATOR / 2) / BPS_DENOMINATOR;
+    private static BigDecimal roundHalfUp(BigDecimal basisAmount, int rateBps) {
+        return basisAmount.multiply(BigDecimal.valueOf(rateBps))
+                .divide(BPS_DENOMINATOR, 0, RoundingMode.HALF_UP)
+                .setScale(Amounts.SCALE);
     }
 }
