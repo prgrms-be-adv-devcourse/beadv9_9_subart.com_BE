@@ -21,7 +21,7 @@ public record AllocationResponse(
     @Schema(description = "창작자 몫. 기준액 × 비율을 원 단위로 반올림", example = "800.00") BigDecimal creatorAmount,
     @Schema(description = "플랫폼 몫. 기준액 - 창작자 몫", example = "200.00") BigDecimal platformAmount,
     @Schema(description = "배분 상태") AllocationStatus status,
-    @Schema(description = "매출 인식 시각") Instant recognizedAt,
+    @Schema(description = "매출 인식 시각. 요청의 approvedAt(결제 승인 시각)이다") Instant recognizedAt,
     @Schema(description = "배분 계산 시각") Instant calculatedAt
 ) {
 

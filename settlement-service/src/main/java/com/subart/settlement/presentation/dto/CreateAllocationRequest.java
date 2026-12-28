@@ -27,11 +27,12 @@ public record CreateAllocationRequest(
     @Schema(description = "배분 기준액(원). 0보다 크고 소수 둘째 자리까지", example = "1000")
     @NotNull @Positive @Digits(integer = 17, fraction = 2) BigDecimal basisAmount,   // numeric(19,2)에 들어가는 범위
 
-    @Schema(description = "매출 인식 시각(결제 승인 시각). 월 정산 기간을 이 값으로 판단한다", example = "2026-12-15T01:00:00Z")
-    @NotNull Instant recognizedAt
+    // 주문·결제와 맞춘 이름이다. 정산 안에서는 이 값을 매출 인식 시각(recognizedAt)으로 쓴다
+    @Schema(description = "결제 승인 시각. 정산은 이 값을 매출 인식 시각으로 삼아 어느 달 정산에 넣을지 판단한다", example = "2026-12-15T01:00:00Z")
+    @NotNull Instant approvedAt
 ) {
 
     public CreateAllocationCommand toCommand() {
-        return new CreateAllocationCommand(orderItemId, creatorId, revenueSourceType, basisAmount, recognizedAt);
+        return new CreateAllocationCommand(orderItemId, creatorId, revenueSourceType, basisAmount, approvedAt);
     }
 }

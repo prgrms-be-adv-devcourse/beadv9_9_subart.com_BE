@@ -120,7 +120,7 @@ class AllocationApiTest {
     }
 
     @Test
-    @DisplayName("같은 주문 항목을 다른 매출 인식 시각으로 보내면 409 ALLOCATION_CONFLICT")
+    @DisplayName("같은 주문 항목을 다른 결제 승인 시각으로 보내면 409 ALLOCATION_CONFLICT")
     void rejectsDifferentRecognizedAt() throws Exception {
         send(body("1000")).andExpect(status().isCreated());
 
@@ -159,9 +159,19 @@ class AllocationApiTest {
     void rejectsMissingField() throws Exception {
         String withoutCreator = """
             {"orderItemId": "%s", "revenueSourceType": "RENTAL_SALE",
-             "basisAmount": 1000, "recognizedAt": "2026-12-15T01:00:00Z"}""".formatted(orderItemId);
+             "basisAmount": 1000, "approvedAt": "2026-12-15T01:00:00Z"}""".formatted(orderItemId);
 
         send(withoutCreator)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        assertThat(countAllocations()).isZero();
+    }
+
+    @Test
+    @DisplayName("결제 승인 시각을 옛 이름(recognizedAt)으로 보내면 필수 값 누락으로 400이다")
+    void rejectsOldFieldName() throws Exception {
+        send(body("1000").replace("approvedAt", "recognizedAt"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
@@ -232,7 +242,7 @@ class AllocationApiTest {
     private String body(String basisAmount) {
         return """
             {"orderItemId": "%s", "creatorId": "%s", "revenueSourceType": "RENTAL_SALE",
-             "basisAmount": %s, "recognizedAt": "2026-12-15T01:00:00Z"}"""
+             "basisAmount": %s, "approvedAt": "2026-12-15T01:00:00Z"}"""
             .formatted(orderItemId, creatorId, basisAmount);
     }
 
