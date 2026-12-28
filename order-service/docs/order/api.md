@@ -1,20 +1,32 @@
 # 주문 API
 
-기준일 2026-12-29. **장바구니 API 3개와 주문 생성은 구현했다. 주문 조회와 주문 내역의 응답 모양은 제안이고 아직 구현하지 않았다.** 규칙은 [spec.md](spec.md)에, 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
+기준일 2026-12-29. 규칙은 [spec.md](spec.md)에, 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
 
-| API | 하는 일 | 성공 |
-|---|---|---|
-| [`GET /me/cart`](#장바구니-조회-get-mecart) | 장바구니 조회 | 200 |
-| [`POST /me/cart/items`](#장바구니-담기-post-mecartitems) | 장바구니 담기 | 201 |
-| [`DELETE /me/cart/items/{unitId}`](#장바구니-빼기-delete-mecartitemsunitid) | 장바구니 빼기 | 204 |
-| [`POST /orders`](#주문-생성-post-orders) | 주문 생성 | 201, 200 |
-| [`GET /orders/{orderId}`](#주문-조회-get-ordersorderid) | 주문 한 건 조회 | 200 |
-| [`GET /me/orders`](#주문-내역-조회-get-meorders) | 주문 내역 조회 | 200 |
+## 구현 상태
+
+| API | 하는 일 | 성공 | 구현 상태 | PR |
+|---|---|---|---|---|
+| [`GET /me/cart`](#장바구니-조회-get-mecart) | 장바구니 조회 | 200 | 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`POST /me/cart/items`](#장바구니-담기-post-mecartitems) | 장바구니 담기 | 201 | 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`DELETE /me/cart/items/{unitId}`](#장바구니-빼기-delete-mecartitemsunitid) | 장바구니 빼기 | 204 | 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`POST /orders`](#주문-생성-post-orders) | 주문 생성 | 201, 200 | 일부 임시. 회차 정보는 고정값이고 결제는 저장하지 않는다 | [106](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/106) |
+| [`GET /orders/{orderId}`](#주문-조회-get-ordersorderid) | 주문 한 건 조회 | 200 | 완료 | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
+| [`GET /me/orders`](#주문-내역-조회-get-meorders) | 주문 내역 조회 | 200 | 완료. 목록을 감싸는 모양은 초안이다 (Q12) | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
+| 경로 미정 | 회차 환불 요청 | | 미정 (Q6) | |
+| 경로 미정 | 내 대여 조회 | | 미정 (Q17) | |
+| `GET /internal/orders/rentals` (소설 쪽 초안) | 대여 확인. 서비스 사이의 호출 | | 미정. [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다 | |
+
+- **완료:** 이 문서대로 동작하고 테스트가 있다.
+- **일부 임시:** 부를 수 있지만 다른 서비스나 패키지가 없어 일부를 임시 구현으로 채웠다.
+- **미구현:** 요청과 응답을 정했고 코드가 없다. 지금은 해당하는 API가 없다.
+- **미정:** 경로나 요청, 응답을 아직 정하지 않았다.
+
+API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을 `memberId` 헤더로 받는 것은 모든 API에 해당하는 임시 방식이라 표에 따로 적지 않는다. (Q14)
 
 아직 정하지 않은 API:
 
 - 내 대여 조회. 대여 이용권의 원본을 `order-service`가 가지므로 주문의 API로 두는 것을 제안한다 (Q17)
-- 대여 확인(서비스 사이의 호출). 이벤트가 늦을 때 `content-service`가 회원과 회차로 대여를 묻는다. 소설 쪽 초안은 `GET /internal/orders/rentals`이고, 경로와 응답은 소설 담당과 맞춘 뒤 적는다
+- 대여 확인. 이벤트가 늦을 때 `content-service`가 회원과 회차로 대여를 묻는다. 경로와 응답은 소설 담당과 맞춘 뒤 적는다
 - 회차 환불 요청. 결제가 아니라 주문의 API로 두는 것을 제안한다. 경로, 요청, 응답은 결제 담당과 맞춘 뒤 적는다 (Q6)
 - 결제, 충전, 지갑 (Q6). 정해지면 `docs/payment/api.md`를 만든다.
 
@@ -87,7 +99,7 @@
 |---|---|---|---|
 | `memberId` | UUID | 필수 | 요청한 회원. 임시 헤더 (Q14) |
 
-**성공 응답:** 200. 항목 배열이고, 담은 것이 없으면 빈 배열이다. 배열을 그대로 줄지는 목록 응답의 모양(Q12)이 정해지면 맞춘다.
+**성공 응답:** 200. 항목 배열이고, 담은 것이 없으면 빈 배열이다. 쪽을 나누지 않는 목록이라 감싸지 않는다. (Q12)
 
 | 필드 | 자료형 | null | 설명 |
 |---|---|---|---|
@@ -358,7 +370,7 @@
 
 ## 주문 내역 조회: `GET /me/orders`
 
-내 주문을 최신순으로 돌려준다. 로그인한 회원이 부른다. MVP에 넣을지는 미정이고 임시로 넣는다. (Q26)
+내 주문을 최신순으로 돌려준다. 로그인한 회원이 부른다. MVP에 넣는다. (Q26)
 
 규칙: [주문 내역](spec.md#6-장바구니와-조회-규칙)
 
@@ -368,15 +380,29 @@
 |---|---|---|---|
 | `memberId` | UUID | 필수 | 요청한 회원. 임시 헤더 (Q14) |
 
-**쿼리 파라미터:** 쪽 나누기 방식이 미정이라 아직 없다. (Q12)
+**쿼리 파라미터**
 
-**성공 응답:** 200. 실패하거나 환불한 주문도 상태와 함께 나온다. 주문 하나의 모양은 [주문 응답](#주문-응답)과 같게 하는 것을 제안한다. 목록을 감싸는 모양은 미정이라 예시를 적지 않는다. (Q12)
+| 이름 | 자료형 | 필수 | 설명 |
+|---|---|---|---|
+| `page` | 정수 | 선택 | 쪽 번호. 0부터 센다. 기본 0, 최대 1,000,000 |
+| `size` | 정수 | 선택 | 한 쪽의 개수. 1~100, 기본 20 |
+
+**성공 응답:** 200. 실패하거나 환불한 주문도 상태와 함께 나온다. 주문이 없으면 `items`가 빈 배열이다. 목록을 감싸는 모양은 팀에서 정하기 전의 초안이다. (Q12)
+
+| 필드 | 자료형 | null | 설명 |
+|---|---|---|---|
+| `items` | 배열 | 불가 | 이 쪽의 주문. 하나의 모양은 [주문 응답](#주문-응답)과 같다 |
+| `page` | 숫자 | 불가 | 쪽 번호. 0부터 센다 |
+| `size` | 숫자 | 불가 | 한 쪽의 개수 |
+| `totalElements` | 숫자 | 불가 | 전체 주문 수 |
+| `totalPages` | 숫자 | 불가 | 전체 쪽 수 |
 
 **오류 응답**
 
 | 상태 | `code` | 언제 |
 |---|---|---|
-| 400 | `BAD_REQUEST` | `memberId`가 UUID 형식이 아니다 |
+| 400 | `VALIDATION_FAILED` | `page`나 `size`가 범위를 벗어났다 |
+| 400 | `BAD_REQUEST` | `memberId`가 UUID 형식이 아니거나 `page`, `size`가 숫자가 아니다 |
 | 401 | `LOGIN_REQUIRED` | `memberId` 헤더가 없다 |
 
 ## 오류 코드 모음
@@ -386,7 +412,7 @@
 | 코드 | 상태 | 두는 곳 | 내는 API |
 |---|---|---|---|
 | `BAD_REQUEST` | 400 | `common`이 자동으로 붙인다 | 모두 |
-| `VALIDATION_FAILED` | 400 | `common` | 장바구니 담기, 주문 생성 |
+| `VALIDATION_FAILED` | 400 | `common` | 장바구니 담기, 주문 생성, 주문 내역 조회 |
 | `LOGIN_REQUIRED` | 401 | `common` | 모두 |
 | `ORDER_NOT_FOUND` | 404 | `OrderErrorCode` | 주문 조회 |
 | `CART_ITEM_DUPLICATED` | 409 | `OrderErrorCode` | 장바구니 담기 |

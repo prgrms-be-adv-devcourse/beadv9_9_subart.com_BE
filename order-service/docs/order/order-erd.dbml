@@ -53,6 +53,7 @@ Table orders {
 
   indexes {
     order_no [unique, name: 'uq_orders_order_no']
+    (member_id, created_at, id) [name: 'ix_orders_member_created_at', note: '주문 내역을 최신순으로 읽는다']
   }
 
   Note: '주문 한 건. order는 SQL 예약어라 이 테이블만 복수형이다'
