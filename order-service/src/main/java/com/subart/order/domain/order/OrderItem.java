@@ -1,5 +1,6 @@
 package com.subart.order.domain.order;
 
+import com.subart.common.id.UuidV7;
 import com.subart.common.money.Amounts;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -17,7 +18,7 @@ import java.util.UUID;
 public class OrderItem {
 
     @Id
-    private UUID id;
+    private UUID id = UuidV7.generate();    // DB에서 읽을 때는 JPA가 저장된 값으로 덮어쓴다
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_id", nullable = false, updatable = false)
