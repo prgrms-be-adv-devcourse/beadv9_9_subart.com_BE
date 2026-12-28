@@ -46,7 +46,7 @@ Table cart_item {
 Table orders {
   id uuid [pk]
   member_id uuid [not null, note: '회원. user-service (FK 없음)']
-  order_no varchar(255) [not null, note: '고객 화면과 문의 응대에 쓰는 번호. 형식은 미정 (Q11)']
+  order_no varchar(255) [not null, note: '고객 화면과 문의 응대에 쓰는 번호. 한국 날짜와 무작위 8자리. 예: 20261229-7K3M9QXT (Q11)']
   total_amount "numeric(19,2)" [not null, note: '항목 price의 합. 0보다 크다']
   status order_status [not null]
   created_at timestamptz [not null, note: '주문 시각']

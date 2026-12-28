@@ -78,7 +78,7 @@ erDiagram
 |---|---|---|---|
 | `id` | `uuid` | 불가 | |
 | `member_id` | `uuid` | 불가 | 회원 |
-| `order_no` | `varchar(255)` | 불가 | 고객 화면과 문의 응대에 쓰는 번호. 형식은 미정 (Q11) |
+| `order_no` | `varchar(255)` | 불가 | 고객 화면과 문의 응대에 쓰는 번호. 한국 날짜와 무작위 8자리. 예: `20261229-7K3M9QXT` (Q11) |
 | `total_amount` | `numeric(19,2)` | 불가 | 항목 `price`의 합 |
 | `status` | `varchar(255)` | 불가 | `PENDING`, `PAID`, `FAILED` |
 | `created_at` | `timestamptz` | 불가 | 주문 시각 |
