@@ -195,7 +195,7 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 - 결제가 제공: `PaymentFacade`의 `prepare`, `failIfReady`, `requestRefund`
 - 결제가 발행: `PaymentConfirmedEvent`, `PaymentFailedEvent`, `RefundRequestedEvent`, `RefundCompletedEvent`, `RefundRejectedEvent`
 
-내부 이벤트 클래스는 결제 패키지에 둔다. 상태를 바꾸는 트랜잭션 안에서 발행하고, 주문 리스너의 예외를 잡아서 넘기지 않는다.
+`PaymentFacade`는 `com.subart.payment.application`에, 내부 이벤트 클래스는 그 아래 `event` 패키지에 둔다. 상태를 바꾸는 트랜잭션 안에서 발행하고, 주문 리스너의 예외를 잡아서 넘기지 않는다.
 
 환불을 시작할 때의 열람 정지는 결제가 `content-service`의 API를 직접 부르고, 복원과 회수는 주문이 기록한 이벤트로 알린다. 기대하는 동작은 [주문 spec.md의 8장](../order/spec.md#8-content-service와의-계약)에 있다.
 
