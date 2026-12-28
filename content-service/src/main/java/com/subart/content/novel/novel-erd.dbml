@@ -1,0 +1,744 @@
+// Subart v1.19 · 10 소설 도메인 보기 · 2026-12-28
+// content-service(subart_content) 원본에서 소설 테이블과 함께 쓰는 기록 테이블(outbox_event, inbox_event, api_call_log)을 골라 만든 파일이다. 원본: builder/v1.19/erd/src/content-service.dbml
+// 보는 법: https://dbdiagram.io 에 붙여 넣는다.
+//
+// 결정(2026-12-28): ND-01 원고는 EPUB으로 받는다. ND-02 파일은 지금 로컬 폴더에 두고 나중에 S3로 옮긴다. DB에는 파일 키와 해시, 크기만 둔다.
+// 결정(2026-12-28): 감상 기록은 consumption-service에서 다룬다. 여기에는 두지 않는다.
+// 결정(2026-12-28): 환불을 가르는 첫 열람은 소설이 본문을 처음 보낼 때 novel_reading_eligibility.first_delivered_at에 기록한다(ND-14).
+// 데이터 구조는 2026-12-28에 모두 정했다(ND-01~ND-15). 기능을 만들 때 정할 것은 소설 서비스 고도화 정의 7장(NP-02~NP-13)에 있다.
+// 식별자는 UUID v7이고 객체를 만들 때 넣는다. 값이 정해진 컬럼(상태, 종류, 서비스 이름 등)은 Java enum + varchar(255) + CHECK로 관리한다. 값의 기준은 Java enum이다.
+// 값을 늘리거나 빼면 Java enum과 CHECK를 바꾸는 마이그레이션을 같은 PR에 넣는다(2026-12-28 결정).
+// 상태 전이와 불변식은 domain이 검사하고, 여기의 제약은 마지막 방어선이다.
+// 외부 참조(content_report_action, content_report, users, bookmark, cart_item, consumption_progress, consumption_session, order_item, creator, series_favorite, rental_entitlement)는 관계에 쓰는 컬럼만 둔 stub이다. 다른 서비스 테이블에는 FK를 만들지 않는다.
+// novel_reading_eligibility의 원본은 order-service에 있고 이벤트로만 고친다. 작가 필명과 회원 표시 이름은 저장하지 않고 API로 묻는다. 회차의 대여 가격은 novel_unit에 있다.
+// 데이터 변경, 이벤트 송수신, 다른 서비스와 주고받은 API는 DB에 기록하고 지우지 않는다(2026-12-28 결정). 독자의 조회는 서버 로그에 둔다.
+
+Project subart_v1_19_novel {
+  database_type: 'PostgreSQL'
+  Note: '''
+  Subart v1.19 소설 도메인. 소설 소유 14개 테이블 + 음악과 함께 쓰는 기록 테이블 3개, 외부 참조 11개.
+  시리즈 > 시즌 > 회차 > 회차 버전. 독자가 읽는 본문은 언제나 공개된 버전 하나다.
+  애그리거트: NovelSeries(NovelSeason 포함) / NovelUnit / NovelUnitVersion(회차와 별개, 추가만) / NovelReadingEligibility / NovelComment(회차 또는 시리즈) / NovelSeriesReview / NovelBannerPlacement.
+  기준 정보: NovelGenre, NovelTag. 집계: NovelSeriesStat. 이력: NovelChangeHistory.
+  '''
+}
+
+// ───────────── enum ─────────────
+
+Enum ai_disclosure {
+  DECLARED_AI [note: '창작자가 AI 사용을 표시함']
+  NOT_DECLARED [note: '표시하지 않음. AI를 쓰지 않았다는 인증은 아니다']
+}
+
+Enum novel_publication_status {
+  DRAFT [note: '작성 중. 작가만 본다']
+  SCHEDULED [note: '공개를 예약함. publish_at에 PUBLISHED로 바뀐다']
+  PUBLISHED [note: '공개됨. 무료로 읽거나 대여할 수 있다']
+  HIDDEN [note: '작가가 내림. 목록과 새 대여에서 빠진다']
+  TAKEN_DOWN [note: '관리자가 중단함. 아무도 새로 읽지 못한다. 신고 기능과 함께 쓴다']
+}
+
+Enum novel_serialization_status {
+  ONGOING [note: '연재 중']
+  HIATUS [note: '휴재']
+  COMPLETED [note: '완결']
+}
+
+Enum novel_eligibility_status {
+  ACTIVE [note: '읽을 수 있음. 결제할 때 시작해 ends_at 전까지 읽는다']
+  SUSPENDED [note: '환불을 처리하는 동안 열람을 멈춤']
+  REVOKED [note: '환불 완료 등으로 회수됨']
+}
+
+Enum novel_visibility {
+  VISIBLE [note: '보임']
+  HIDDEN [note: '관리자가 가림. 누가 언제 왜 가렸는지는 hide_action_id로 찾는다']
+  DELETED [note: '작성자가 지움. 행은 남기고 화면에서 뺀다']
+}
+
+Enum novel_banner_status {
+  DRAFT [note: '작성 중']
+  SCHEDULED [note: '노출 예약']
+  PUBLISHED [note: '노출 중']
+  ENDED [note: '끝남']
+}
+
+Enum novel_history_target {
+  GENRE [note: '소설 장르']
+  TAG [note: '소설 태그. 작품에 붙이고 뗀 일은 시리즈의 이력으로 적는다']
+  SERIES [note: '시리즈']
+  SEASON [note: '시즌']
+  UNIT [note: '회차. 버전을 올린 일도 회차의 이력으로 적는다']
+  COMMENT [note: '댓글이나 답글']
+  REVIEW [note: '리뷰']
+  BANNER [note: '배너 편성']
+}
+
+Enum novel_history_action {
+  CREATED [note: '새로 만듦']
+  UPDATED [note: '값을 고침']
+  DELETED [note: '지움']
+  VERSION_ADDED [note: '회차에 새 원고 버전을 올림']
+  SCHEDULED [note: '공개나 노출을 예약함']
+  SCHEDULE_CANCELED [note: '예약을 취소함']
+  PUBLISHED [note: '공개하거나 노출을 시작함']
+  PUBLISHED_VERSION_CHANGED [note: '독자가 읽는 버전을 바꿈']
+  HIDDEN [note: '내리거나 가림']
+  RESTORED [note: '다시 보이게 함']
+  TAKEN_DOWN [note: '관리자가 게시를 중단함']
+  ENDED [note: '배너 노출을 끝냄']
+}
+
+Enum novel_history_actor {
+  CREATOR [note: '작품의 작가']
+  MEMBER [note: '글을 쓴 회원']
+  ADMIN [note: '관리자. 이유가 필수']
+  SYSTEM [note: '예약 공개 같은 자동 작업']
+}
+
+Enum service_name {
+  USER_SERVICE [note: '회원·창작자']
+  CONTENT_SERVICE [note: '소설·음악']
+  ORDER_SERVICE [note: '주문·이용권']
+  PAYMENT_SERVICE [note: '결제. 저장소에서는 주문과 합쳐졌다']
+  SETTLEMENT_SERVICE [note: '정산']
+  POLICY_SERVICE [note: '정책 버전·감사 기록']
+  CONSUMPTION_SERVICE [note: '감상 기록']
+  NOTIFICATION_SERVICE [note: '알림']
+}
+
+Enum outbox_aggregate_type {
+  NOVEL_UNIT [note: 'aggregate_id가 novel_unit.id']
+  NOVEL_READING_ELIGIBILITY [note: 'aggregate_id가 novel_reading_eligibility.rental_entitlement_id']
+  NOVEL_CHANGE_HISTORY [note: 'aggregate_id가 novel_change_history.id']
+  CONTENT_REPORT [note: 'aggregate_id가 content_report.id']
+  MUSIC_RELEASE [note: 'aggregate_id가 music_release.id']
+  MUSIC_TRACK [note: 'aggregate_id가 music_track.id']
+  MUSIC_PLAYBACK_ELIGIBILITY [note: 'aggregate_id가 music_playback_eligibility의 식별자']
+}
+
+Enum outbox_event_type {
+  NOVEL_UNIT_PUBLISHED [note: '회차를 처음 공개함']
+  NOVEL_UNIT_HIDDEN [note: '작가가 회차를 내림']
+  NOVEL_UNIT_TAKEN_DOWN [note: '관리자가 회차를 중단함']
+  NOVEL_UNIT_RESTORED [note: '내렸던 회차를 다시 공개함']
+  AUDIT_RECORDED [note: '관리자가 무언가를 바꿈']
+  CONTENT_REPORT_ACTION_TAKEN [note: '신고에 조치함']
+  MUSIC_RELEASE_PUBLISHED [note: '음악 릴리스를 발매함']
+  MUSIC_TRACK_PUBLISHED [note: '트랙을 공개함']
+  MUSIC_TRACK_PRICE_CHANGED [note: '트랙 가격이 바뀜']
+  MUSIC_TRACK_HIDDEN [note: '창작자가 트랙을 내림']
+  MUSIC_TRACK_TAKEN_DOWN [note: '관리자가 트랙을 중단함']
+  MUSIC_TRACK_RESTORED [note: '트랙을 다시 공개함']
+  MUSIC_DELIVERY_STARTED [note: '소장한 회원에게 전곡을 처음 제공함']
+  MUSIC_DELIVERY_CHECK_RESULT [note: '환불 전 확인에 대한 답']
+}
+
+Enum inbox_consumer {
+  NOVEL_READING_ELIGIBILITY [note: '소설 열람 자격에 반영']
+  NOVEL_SERIES_STAT [note: '소설 찜 수에 반영']
+  MUSIC_PLAYBACK_ELIGIBILITY [note: '음악 재생 자격에 반영']
+}
+
+Enum inbox_event_type {
+  ENTITLEMENT_GRANTED [note: '대여나 소장이 생김']
+  ENTITLEMENT_REFUND_REQUESTED [note: '환불을 요청함. 지금 설계에서는 음악만 받는다']
+  ENTITLEMENT_RESTORED [note: '환불이 실패해 되돌림']
+  ENTITLEMENT_REVOKED [note: '환불이 끝나 회수함']
+  SERIES_FAVORITED [note: '작품을 찜함']
+  SERIES_UNFAVORITED [note: '찜을 취소함']
+}
+
+Enum api_call_target {
+  UNIT [note: '소설 회차']
+  TRACK [note: '음악 트랙']
+  RENTAL_ENTITLEMENT [note: '대여 이용권']
+}
+
+Enum inbox_status {
+  RECEIVED [note: '받아서 적었고 아직 반영하지 않음']
+  APPLIED [note: '업무 데이터에 반영함']
+  IGNORED [note: '순번이 늦었거나 이미 반영돼 반영하지 않음']
+  FAILED [note: '반영하다 실패함. 다시 시도한다']
+}
+
+Enum api_call_direction {
+  PROVIDED [note: '다른 서비스가 우리 API를 부름']
+  REQUESTED [note: '우리가 다른 서비스의 API를 부름']
+}
+
+Enum api_call_result {
+  SUCCEEDED [note: '정상으로 답함']
+  REJECTED [note: '요청이 틀렸거나 조건이 맞지 않아 거절함(4xx)']
+  FAILED [note: '서버 오류(5xx)이거나 연결하지 못함. 연결하지 못했으면 응답 코드가 비어 있다']
+  TIMED_OUT [note: '정한 시간 안에 답이 없음']
+}
+
+// ───────────── 테이블 ─────────────
+
+Table novel_genre {
+  code varchar(40) [pk, note: '장르 코드. 영문 소문자·숫자·밑줄(예: romance_fantasy). 한번 정하면 바꾸지 않는다']
+  display_name varchar(60) [not null, unique, note: '화면에 보이는 이름(예: 로맨스 판타지)']
+  sort_order smallint [not null, default: 0, note: '선택 목록 표시 순서. 작은 값이 먼저']
+  is_active boolean [not null, default: true, note: '새로 고를 수 있는지. 지우지 않고 끈다']
+  created_at timestamptz [not null, note: '생성 시각']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  checks {
+    `code ~ '^[a-z][a-z0-9_]{1,39}$'` [name: 'ck_novel_genre_code_format']
+  }
+  Note: '용어: 소설 장르(NovelGenre). 운영이 관리하는 기준 정보. 시리즈는 장르를 코드 값으로만 가진다. 음악의 장르(music_genre)와 목록을 공유하지 않는다(BR-N20).'
+}
+
+Table novel_tag {
+  code varchar(40) [pk, note: '태그 코드. 영문 소문자·숫자·밑줄(예: regression). 한번 정하면 바꾸지 않는다']
+  display_name varchar(60) [not null, unique, note: '화면에 보이는 이름(예: 회귀)']
+  sort_order smallint [not null, default: 0, note: '선택 목록 표시 순서. 작은 값이 먼저']
+  is_active boolean [not null, default: true, note: '새로 고를 수 있는지. 지우지 않고 끈다']
+  created_at timestamptz [not null, note: '생성 시각']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  checks {
+    `code ~ '^[a-z][a-z0-9_]{1,39}$'` [name: 'ck_novel_tag_code_format']
+  }
+  Note: '용어: 소설 태그(NovelTag). 작품의 소재와 분위기를 나타내는 말의 목록. 운영이 관리하는 기준 정보이고 작가는 목록에서 고르기만 한다(BR-N44).'
+}
+
+Table novel_series {
+  id uuid [pk, note: '시리즈 식별자. user-service의 찜과 감상 기록의 이어보기가 가리킨다']
+  owner_creator_id uuid [not null, note: '작품의 주인. user-service creator.id이며 user-service 응답의 creatorId를 넣는다. 만든 뒤에 바뀌지 않는다']
+  title varchar(200) [not null, note: '작품 제목']
+  description text [note: '선택. 작품 소개']
+  genre_code varchar(40) [note: '선택. 대표 장르 하나']
+  cover_object_key varchar(255) [note: '선택. 표지(썸네일) 이미지의 파일 키. 서버가 정한다']
+  cover_checksum_sha256 char(64) [note: '표지 파일 내용의 SHA-256. 파일 키와 함께 채운다']
+  serialization_status varchar(255) [not null, note: '연재 상태. novel_serialization_status의 값: ONGOING 연재 중 / HIATUS 휴재 / COMPLETED 완결. 화면에 보여 주기만 한다']
+  is_explicit boolean [not null, default: false, note: '청소년 유해 표시. 성인 확인 기능이 생기기 전에는 true인 작품의 회차를 공개하지 못한다']
+  revision bigint [not null, default: 0, note: '고칠 때마다 1 늘어나는 번호(JPA @Version). 두 곳에서 동시에 고치면 나중 요청을 거절한다. 시즌이나 태그만 고치면 이 행은 바뀌지 않으므로 그때도 1을 올린다']
+  created_at timestamptz [not null, note: '생성 시각']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  indexes {
+    owner_creator_id [name: 'ix_novel_series_owner_creator', note: '작가의 작품 목록']
+  }
+  checks {
+    `(cover_object_key IS NULL) = (cover_checksum_sha256 IS NULL)` [name: 'ck_novel_series_cover_pair']
+    `cover_checksum_sha256 ~ '^[0-9a-f]{64}$'` [name: 'ck_novel_series_cover_checksum']
+    `serialization_status IN ('ONGOING', 'HIATUS', 'COMPLETED')` [name: 'ck_novel_series_serialization_status']
+  }
+  Note: '용어: 시리즈(NovelSeries). 작품 하나. 시즌을 안에 가진다. 공개 여부는 따로 저장하지 않고, 공개된 회차가 있으면 독자에게 보인다(BR-N16).'
+}
+
+Table novel_series_tag {
+  series_id uuid [not null, note: '태그를 붙인 시리즈']
+  tag_code varchar(40) [not null, note: '태그 코드. novel_tag.code. 새로 붙일 때는 활성 코드만(domain 검증)']
+  indexes {
+    (series_id, tag_code) [pk]
+    tag_code [name: 'ix_novel_series_tag_tag', note: '이 태그가 붙은 작품 찾기']
+  }
+  Note: '용어: 시리즈 태그. NovelSeries 애그리거트 안의 값 목록(NovelTagCode)이라 식별자와 순서가 없다. 화면에는 novel_tag.sort_order 순서로 보여 준다. 시리즈마다 10개까지(domain 검증). 태그를 바꾸면 novel_series.revision도 올린다.'
+}
+
+Table novel_season {
+  id uuid [pk, note: '시즌 식별자']
+  series_id uuid [not null, note: '소속 시리즈']
+  season_no integer [not null, note: '시즌 번호. 시리즈 안에서 1부터 이어진다']
+  title varchar(200) [note: '선택. 비어 있으면 화면이 시즌 번호로 보여 준다']
+  free_through_episode_no integer [not null, default: 1, note: '이 시즌에서 이 번호의 회차까지 무료. 시즌 1은 1 이상이라 1화가 언제나 무료다(2026-12-28 결정). 시즌 2부터는 0이면 무료 회차가 없다. NovelSeries가 검사한다']
+  created_at timestamptz [not null, note: '생성 시각']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  indexes {
+    (series_id, season_no) [unique, name: 'uq_novel_season_series_no']
+  }
+  checks {
+    `season_no > 0` [name: 'ck_novel_season_no']
+    `free_through_episode_no >= 0` [name: 'ck_novel_season_free_through']
+    `season_no > 1 OR free_through_episode_no >= 1` [name: 'ck_novel_season_first_free']
+  }
+  Note: '용어: 시즌(NovelSeason). 회차를 묶는 중간 계층. 시리즈를 만들 때 시즌 1이 함께 생긴다(BR-N02). 무료 범위를 바꾸면 novel_series.revision도 올린다.'
+}
+
+Table novel_unit {
+  id uuid [pk, note: '회차 식별자. 주문(UNIT)과 감상 기록이 가리킨다. 원고를 고쳐도 바뀌지 않는다']
+  season_id uuid [not null, note: '소속 시즌. 시리즈는 시즌으로 찾는다']
+  episode_no integer [not null, note: '회차 번호. 시즌마다 1부터 시작한다(2026-12-28 결정). 화면에는 시즌 번호와 함께 보여 준다']
+  title varchar(200) [not null, note: '회차 제목']
+  thumbnail_object_key varchar(255) [note: '선택. 회차 썸네일의 파일 키. 비어 있으면 작품 표지를 보여 준다']
+  thumbnail_checksum_sha256 char(64) [note: '썸네일 파일 내용의 SHA-256. 파일 키와 함께 채운다']
+  rental_price_amount numeric(19,2) [note: '대여 가격(원). 값 객체 Money로 다룬다. 100원부터 1,000원까지, 원 단위(POL-12). 비어 있으면 아직 정하지 않은 것이고 대여할 수 없다. 바꾼 기록은 novel_change_history에 남고, 주문한 때의 가격은 order-service가 주문 항목에 복사한다']
+  status varchar(255) [not null, note: '게시 상태. novel_publication_status의 값: DRAFT 작성 중 / SCHEDULED 공개 예약 / PUBLISHED 공개 / HIDDEN 작가가 내림 / TAKEN_DOWN 관리자가 중단']
+  published_version_id uuid [note: '독자가 읽는 버전. 예약 상태면 공개될 버전. DRAFT일 때만 비어 있다']
+  publish_at timestamptz [note: '예약한 공개 시각. SCHEDULED면 필수']
+  published_at timestamptz [note: '처음 공개된 시각. 다시 공개해도 바뀌지 않는다']
+  event_sequence bigint [not null, default: 0, note: '이 회차가 보낸 이벤트의 마지막 순번. NovelUnit이 이벤트를 만들 때 스스로 1을 올리고 그 값을 outbox_event.aggregate_seq에 쓴다']
+  revision bigint [not null, default: 0, note: '고칠 때마다 1 늘어나는 번호(JPA @Version). 두 곳에서 동시에 고치면 나중 요청을 거절한다']
+  created_at timestamptz [not null, note: '생성 시각']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  indexes {
+    (season_id, episode_no) [unique, name: 'uq_novel_unit_season_episode_no', note: '한 시즌에서 같은 번호를 두 번 쓰지 못한다. 시즌의 회차 목록에도 쓴다']
+    (status, publish_at) [name: 'ix_novel_unit_publish_at', note: '예약 공개 작업이 공개할 회차를 찾는다. 실제 마이그레이션은 WHERE status = SCHEDULED 부분 인덱스']
+  }
+  checks {
+    `episode_no > 0` [name: 'ck_novel_unit_episode_no']
+    `(thumbnail_object_key IS NULL) = (thumbnail_checksum_sha256 IS NULL)` [name: 'ck_novel_unit_thumbnail_pair']
+    `thumbnail_checksum_sha256 ~ '^[0-9a-f]{64}$'` [name: 'ck_novel_unit_thumbnail_checksum']
+    `rental_price_amount BETWEEN 100 AND 1000` [name: 'ck_novel_unit_rental_price_range']
+    `rental_price_amount = trunc(rental_price_amount)` [name: 'ck_novel_unit_rental_price_whole_won']
+    `(status = 'DRAFT') = (published_version_id IS NULL)` [name: 'ck_novel_unit_published_version']
+    `(status IN ('DRAFT', 'SCHEDULED')) = (published_at IS NULL)` [name: 'ck_novel_unit_published_at']
+    `status <> 'SCHEDULED' OR publish_at IS NOT NULL` [name: 'ck_novel_unit_publish_at']
+    `status IN ('DRAFT', 'SCHEDULED', 'PUBLISHED', 'HIDDEN', 'TAKEN_DOWN')` [name: 'ck_novel_unit_status']
+  }
+  Note: '용어: 회차(NovelUnit). 공개·대여·환불의 단위. 다른 서비스가 가리키므로 공개한 뒤에는 지우지 않고 내린다(BR-N15).'
+}
+
+Table novel_unit_version {
+  id uuid [pk, note: '회차 버전 식별자. 감상 세션과 이어보기 위치가 가리킨다']
+  unit_id uuid [not null, note: '소속 회차']
+  version_no integer [not null, note: '버전 번호. 회차 안에서 1부터 이어진다']
+  source_object_key varchar(255) [not null, note: 'EPUB 원본의 파일 키. 서버가 정한다. 예: novel/units/{회차 id}/{버전 id}.epub. 폴더 경로나 주소를 넣지 않는다']
+  source_checksum_sha256 char(64) [not null, note: '파일 내용의 SHA-256(내용의 지문). 같은 파일을 다시 올렸는지, 저장한 파일이 바뀌지 않았는지 확인할 때 쓴다']
+  source_size_bytes bigint [not null, note: '파일 크기(바이트). 본문을 내려줄 때 전체 크기를 알리고, 저장이 중간에 끊기지 않았는지 비교한다']
+  epub_version varchar(8) [not null, note: 'EPUB 규격 판. 파일에서 읽는다(예: 3.0, 2.0). 뷰어가 어떻게 열지 정할 때 쓴다']
+  inspector_version varchar(20) [not null, note: '검사한 규칙의 판. 검사를 강화한 뒤 옛 규칙으로 통과한 파일을 골라 다시 검사할 때 쓴다']
+  character_count integer [not null, note: '서버가 EPUB에서 센 본문 글자 수(공백 포함)']
+  ai_disclosure varchar(255) [not null, note: '이 원고의 AI 창작물 표시. ai_disclosure의 값: DECLARED_AI AI 사용을 표시함 / NOT_DECLARED 표시하지 않음']
+  created_at timestamptz [not null, note: '생성 시각']
+  indexes {
+    (unit_id, version_no) [unique, name: 'uq_novel_unit_version_unit_no']
+    (unit_id, id) [unique, name: 'uq_novel_unit_version_unit_id_id', note: '회차의 복합 FK가 가리키는 짝']
+    source_object_key [unique, name: 'uq_novel_unit_version_source_key', note: '파일 하나는 버전 하나에만 속한다']
+  }
+  checks {
+    `version_no > 0` [name: 'ck_novel_unit_version_no']
+    `source_checksum_sha256 ~ '^[0-9a-f]{64}$'` [name: 'ck_novel_unit_version_checksum']
+    `source_size_bytes > 0` [name: 'ck_novel_unit_version_size']
+    `character_count >= 0` [name: 'ck_novel_unit_version_character_count']
+    `ai_disclosure IN ('DECLARED_AI', 'NOT_DECLARED')` [name: 'ck_novel_unit_version_ai_disclosure']
+  }
+  Note: '용어: 회차 버전(NovelUnitVersion). 회차와 별개의 애그리거트다. 저장한 뒤 바뀌지 않고 계속 쌓이는 기록이라 회차(NovelUnit) 안에 넣지 않는다. 회차와는 id로만 가리킨다. EPUB 원고의 개정본. 검사를 통과한 파일만 버전이 된다. 고치지 않고 새 버전을 더한다. 새 버전을 저장해도 공개 버전은 작가가 바꿀 때만 바뀐다(BR-N12).'
+}
+
+Table novel_reading_eligibility {
+  rental_entitlement_id uuid [pk, note: '대여 이용권 식별자. order-service rental_entitlement.id']
+  user_id uuid [not null, note: '대여한 회원. user-service users.id. 회차를 열 때 회원과 회차로 찾는다']
+  unit_id uuid [not null, note: '대여한 회차']
+  status varchar(255) [not null, note: '열람 자격 상태. novel_eligibility_status의 값: ACTIVE 읽을 수 있음 / SUSPENDED 환불 처리 중 / REVOKED 회수됨. 만료는 상태로 두지 않고 ends_at으로 판단한다']
+  granted_at timestamptz [not null, note: '대여가 생긴 시각(결제 승인)']
+  starts_at timestamptz [not null, note: '대여 기간이 시작된 시각. 결제한 시각이다(2026-12-28 결정)']
+  ends_at timestamptz [not null, note: '대여 기간이 끝나는 시각. 이 시각이 지나면 읽을 수 없다. order-service가 정한 값을 그대로 쓴다']
+  suspended_at timestamptz [note: '환불 처리로 열람을 멈춘 시각']
+  revoked_at timestamptz [note: '환불 완료 등으로 회수한 시각']
+  first_delivered_at timestamptz [note: '본문을 처음 내보낸 시각. 환불 가능 여부를 가르는 근거다']
+  last_event_sequence bigint [not null, note: '원본의 순번. 이벤트와 order-service의 답에 모두 들어 있어야 한다. 이 값보다 작거나 같은 순번의 이벤트는 버린다']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  indexes {
+    (user_id, unit_id, ends_at) [name: 'ix_novel_reading_eligibility_user_unit', note: '이 회원이 이 회차를 지금 읽을 수 있는지']
+    (user_id, rental_entitlement_id) [unique, name: 'uq_novel_reading_eligibility_user_id_id', note: '리뷰의 복합 FK가 가리키는 짝']
+    unit_id [name: 'ix_novel_reading_eligibility_unit']
+  }
+  checks {
+    `ends_at > starts_at` [name: 'ck_novel_reading_eligibility_period_order']
+    `status <> 'SUSPENDED' OR suspended_at IS NOT NULL` [name: 'ck_novel_reading_eligibility_suspended']
+    `status <> 'REVOKED' OR revoked_at IS NOT NULL` [name: 'ck_novel_reading_eligibility_revoked']
+    `status IN ('ACTIVE', 'SUSPENDED', 'REVOKED')` [name: 'ck_novel_reading_eligibility_status']
+  }
+  Note: '용어: 열람 자격(NovelReadingEligibility). order-service 대여 이용권의 사본(2026-12-28 결정). 이벤트가 아직 오지 않았으면 order-service에 한 번 묻는다. 음악의 재생 자격(music_playback_eligibility)과 같은 역할이다. 본문을 내보낼 때와 환불로 멈출 때 같은 행을 잠가 둘 중 하나만 확정한다. 같은 회차를 다시 대여하면 새 행이 생긴다. 감상 기록은 consumption-service에 있고 여기에 두지 않는다.'
+}
+
+Table novel_series_stat {
+  series_id uuid [pk, note: '시리즈 식별자']
+  favorite_count bigint [not null, default: 0, note: '찜 수. user-service의 찜 이벤트로 더하고 뺀다. 뺀 이벤트가 먼저 오면 잠시 0보다 작을 수 있어 CHECK를 두지 않는다']
+  review_count bigint [not null, default: 0, note: '보이는 리뷰 수']
+  rating_sum bigint [not null, default: 0, note: '보이는 리뷰의 별점을 모두 더한 값. review_count로 나누면 평균이다']
+  published_unit_count integer [not null, default: 0, note: '공개된 회차 수']
+  last_published_at timestamptz [note: '마지막으로 새 회차가 공개된 시각. 최신순 정렬에 쓴다']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  indexes {
+    favorite_count [name: 'ix_novel_series_stat_favorite']
+    last_published_at [name: 'ix_novel_series_stat_last_published']
+  }
+  checks {
+    `review_count >= 0 AND rating_sum BETWEEN review_count AND review_count * 5` [name: 'ck_novel_series_stat_rating']
+    `published_unit_count >= 0` [name: 'ck_novel_series_stat_published_units']
+  }
+  Note: '용어: 시리즈 집계(NovelSeriesStat). 찜순·별점순 순위와 최신순 정렬에 쓰는 수. 작가가 고치는 novel_series와 나누어, 찜이 늘 때마다 작가의 수정이 충돌하지 않게 한다. 조회수는 두지 않는다(v1.18 D-07).'
+}
+
+Table novel_comment {
+  id uuid [pk, note: '댓글 식별자']
+  series_id uuid [note: '시리즈 댓글이면 대상 시리즈. 회차 댓글이면 비어 있다. 답글도 상위 댓글과 같은 시리즈를 적는다']
+  unit_id uuid [note: '회차 댓글이면 대상 회차. 시리즈 댓글이면 비어 있다. 답글도 상위 댓글과 같은 회차를 적는다']
+  user_id uuid [not null, note: '작성한 회원. user-service users.id']
+  parent_comment_id uuid [note: '답글이면 상위 댓글. 답글에는 답글을 달 수 없다(NovelComment.isReply()로 검사한다)']
+  body text [not null, note: '본문. 길이 제한은 요청에서 검사한다']
+  status varchar(255) [not null, note: '댓글의 상태. novel_visibility의 값: VISIBLE 보임 / HIDDEN 가려짐 / DELETED 작성자가 지움']
+  hide_action_id uuid [note: '관리자가 가린 조치. content_report_action.id. 그 행에 관리자 id, 이유, 시각이 있다. 보이는 댓글이면 비어 있다']
+  like_count bigint [not null, default: 0, note: '공감 수. 공감을 누르거나 취소할 때 같은 트랜잭션에서 DB가 더하고 뺀다. revision은 올리지 않는다']
+  revision bigint [not null, default: 0, note: '낙관적 잠금']
+  created_at timestamptz [not null, note: '생성 시각']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  indexes {
+    (series_id, id) [unique, name: 'uq_novel_comment_series_id_id', note: '시리즈 답글의 복합 FK가 가리키는 짝']
+    (unit_id, id) [unique, name: 'uq_novel_comment_unit_id_id', note: '회차 답글의 복합 FK가 가리키는 짝']
+    (series_id, created_at) [name: 'ix_novel_comment_series_created', note: '시리즈의 댓글 목록']
+    (series_id, like_count) [name: 'ix_novel_comment_series_like', note: '시리즈의 베스트 댓글']
+    (unit_id, created_at) [name: 'ix_novel_comment_unit_created', note: '회차의 댓글 목록']
+    (unit_id, like_count) [name: 'ix_novel_comment_unit_like', note: '회차의 베스트 댓글']
+    parent_comment_id [name: 'ix_novel_comment_parent', note: '댓글의 답글 목록']
+    user_id [name: 'ix_novel_comment_user', note: '내가 쓴 댓글']
+  }
+  checks {
+    `num_nonnulls(series_id, unit_id) = 1` [name: 'ck_novel_comment_target']
+    `status <> 'HIDDEN' OR hide_action_id IS NOT NULL` [name: 'ck_novel_comment_hidden']
+    `status <> 'VISIBLE' OR hide_action_id IS NULL` [name: 'ck_novel_comment_visible']
+    `like_count >= 0` [name: 'ck_novel_comment_like_count']
+    `parent_comment_id <> id` [name: 'ck_novel_comment_not_self']
+    `status IN ('VISIBLE', 'HIDDEN', 'DELETED')` [name: 'ck_novel_comment_status']
+  }
+  Note: '용어: 댓글(NovelComment). 회차나 시리즈에 쓴 댓글과 한 단계 답글(2026-12-28 결정). 제목이 있는 게시판은 두지 않는다. 별점을 주는 리뷰와 다르다. 답글이 상위 댓글과 같은 회차나 같은 시리즈의 것인지 복합 FK 두 개가 지킨다. 값 설계: NovelCommentTarget(series_id, unit_id).'
+}
+
+Table novel_comment_like {
+  user_id uuid [not null, note: '공감한 회원. user-service users.id']
+  comment_id uuid [not null, note: '공감한 댓글']
+  created_at timestamptz [not null, note: '생성 시각']
+  indexes {
+    (user_id, comment_id) [pk]
+    comment_id [name: 'ix_novel_comment_like_comment', note: '공감한 회원 목록. 공감 수는 novel_comment.like_count를 본다']
+  }
+  Note: '용어: 댓글 공감(NovelCommentLike). 회원 한 명이 댓글 하나에 한 번만 누른다.'
+}
+
+Table novel_series_review {
+  id uuid [pk, note: '리뷰 식별자']
+  series_id uuid [not null, note: '대상 시리즈']
+  user_id uuid [not null, note: '작성한 회원. user-service users.id']
+  rental_entitlement_id uuid [not null, note: '리뷰를 쓸 수 있게 한 대여. 이 대여로 본문을 연 적이 있어야 한다(2026-12-28 결정)']
+  rating smallint [not null, note: '별점. 1부터 5까지의 정수(2026-12-28 결정)']
+  body text [note: '선택. 리뷰 글']
+  status varchar(255) [not null, note: '리뷰의 상태. novel_visibility의 값: VISIBLE 보임 / HIDDEN 가려짐 / DELETED 작성자가 지움']
+  hide_action_id uuid [note: '관리자가 가린 조치. content_report_action.id. 그 행에 관리자 id, 이유, 시각이 있다. 보이는 리뷰면 비어 있다. 가린 리뷰를 작성자가 지워도 값이 남아 다시 쓸 수 없다']
+  revision bigint [not null, default: 0, note: '낙관적 잠금']
+  created_at timestamptz [not null, note: '생성 시각']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  indexes {
+    (series_id, user_id) [unique, name: 'uq_novel_series_review_series_user', note: '회원 한 명이 시리즈 하나에 리뷰 하나. 지웠다가 다시 쓰면 같은 행을 쓴다']
+    (series_id, created_at) [name: 'ix_novel_series_review_series_created']
+  }
+  checks {
+    `rating BETWEEN 1 AND 5` [name: 'ck_novel_series_review_rating']
+    `status IN ('VISIBLE', 'HIDDEN', 'DELETED')` [name: 'ck_novel_series_review_status']
+    `status <> 'HIDDEN' OR hide_action_id IS NOT NULL` [name: 'ck_novel_series_review_hidden']
+    `status <> 'VISIBLE' OR hide_action_id IS NULL` [name: 'ck_novel_series_review_visible']
+  }
+  Note: '용어: 리뷰(NovelSeriesReview). 회원이 시리즈에 주는 별점과 글. 별점순 순위의 근거다. 그 작품의 회차를 대여해 본문을 한 번이라도 연 회원만 쓴다. 본문을 열면 환불할 수 없으므로 환불 때문에 가리는 리뷰는 없다. 근거가 된 대여가 작성자의 것인지는 복합 FK가 지키고, 이 작품의 회차인지와 본문을 연 적이 있는지는 domain이 검사한다.'
+}
+
+Table novel_banner_placement {
+  id uuid [pk, note: '배너 편성 식별자']
+  series_id uuid [not null, note: '홍보할 시리즈']
+  selected_by_user_id uuid [not null, note: '편성한 관리자. user-service users.id']
+  image_object_key varchar(255) [note: '선택. 배너 이미지의 파일 키. 비어 있으면 작품 표지를 쓴다']
+  image_checksum_sha256 char(64) [note: '배너 이미지 내용의 SHA-256. 파일 키와 함께 채운다']
+  sort_order smallint [not null, default: 0, note: '배너를 보여 주는 순서. 작은 값이 먼저']
+  status varchar(255) [not null, note: '편성 상태. novel_banner_status의 값: DRAFT 작성 중 / SCHEDULED 노출 예약 / PUBLISHED 노출 중 / ENDED 끝남']
+  starts_at timestamptz [note: '노출 시작 시각. 작성 중일 때만 비어 있을 수 있다']
+  ends_at timestamptz [note: '노출 끝 시각. 정하지 않으면 NovelBannerPlacement가 시작 시각에 7일을 더해 넣는다(2026-12-28 결정)']
+  created_at timestamptz [not null, note: '생성 시각']
+  updated_at timestamptz [not null, note: '마지막 변경 시각']
+  indexes {
+    (status, starts_at) [name: 'ix_novel_banner_placement_status_starts']
+    series_id [name: 'ix_novel_banner_placement_series']
+  }
+  checks {
+    `(starts_at IS NULL) = (ends_at IS NULL)` [name: 'ck_novel_banner_placement_period_pair']
+    `starts_at < ends_at` [name: 'ck_novel_banner_placement_period_order']
+    `status = 'DRAFT' OR starts_at IS NOT NULL` [name: 'ck_novel_banner_placement_started']
+    `(image_object_key IS NULL) = (image_checksum_sha256 IS NULL)` [name: 'ck_novel_banner_placement_image_pair']
+    `status IN ('DRAFT', 'SCHEDULED', 'PUBLISHED', 'ENDED')` [name: 'ck_novel_banner_placement_status']
+  }
+  Note: '용어: 배너 편성(NovelBannerPlacement). 메인 화면에 작품을 홍보하는 기록. 관리자만 편성한다. 유료 광고가 아니다.'
+}
+
+Table novel_change_history {
+  id uuid [pk, note: '변경 이력 식별자. UUID v7이라 시간순으로 정렬된다']
+  target_type varchar(255) [not null, note: '바뀐 대상의 종류. novel_history_target의 값: GENRE 장르 / TAG 태그 / SERIES 작품 / SEASON 시즌 / UNIT 회차 / COMMENT 댓글 / REVIEW 리뷰 / BANNER 배너']
+  target_id uuid [note: '바뀐 대상의 식별자. 대상이 여러 테이블이라 FK가 없다. 장르와 태그는 식별자가 코드라 target_code에 적는다']
+  target_code varchar(40) [note: '장르와 태그처럼 코드로 구분하는 대상의 코드']
+  action varchar(255) [not null, note: '한 일. novel_history_action의 값: CREATED 새로 만듦 / UPDATED 값을 고침 / DELETED 지움 / VERSION_ADDED 회차에 새 원고 버전을 올림 / SCHEDULED 공개나 노출을 예약함 / SCHEDULE_CANCELED 예약을 취소함 / PUBLISHED 공개하거나 노출을 시작함 / PUBLISHED_VERSION_CHANGED 독자가 읽는 버전을 바꿈 / HIDDEN 내리거나 가림 / RESTORED 다시 보이게 함 / TAKEN_DOWN 관리자가 게시를 중단함 / ENDED 배너 노출을 끝냄. 무엇이 바뀌었는지는 before_data와 after_data에 있다']
+  before_data jsonb [note: '바뀌기 전 값. 바뀐 항목만 적는다. 새로 만들었으면 비어 있다']
+  after_data jsonb [note: '바뀐 뒤 값. 바뀐 항목만 적는다. 원고 본문과 개인정보는 넣지 않는다']
+  actor_type varchar(255) [not null, note: '누가 바꿨는지. novel_history_actor의 값: CREATOR 작가 / MEMBER 회원 / ADMIN 관리자 / SYSTEM 자동 작업']
+  actor_user_id uuid [note: '바꾼 회원. SYSTEM이면 비어 있다']
+  reason text [note: '바꾼 이유. 관리자가 바꾸면 필수']
+  correlation_id uuid [not null, note: '요청 하나를 따라가는 번호. 이벤트와 API 호출 기록의 번호와 같다']
+  occurred_at timestamptz [not null, note: '바뀐 시각']
+  indexes {
+    (target_type, target_id, occurred_at) [name: 'ix_novel_change_history_target', note: '이 회차가 언제 어떻게 바뀌었는지']
+    correlation_id [name: 'ix_novel_change_history_correlation']
+    (actor_user_id, occurred_at) [name: 'ix_novel_change_history_actor']
+  }
+  checks {
+    `action IN ('CREATED', 'UPDATED', 'DELETED', 'VERSION_ADDED', 'SCHEDULED', 'SCHEDULE_CANCELED', 'PUBLISHED', 'PUBLISHED_VERSION_CHANGED', 'HIDDEN', 'RESTORED', 'TAKEN_DOWN', 'ENDED')` [name: 'ck_novel_change_history_action']
+    `num_nonnulls(target_id, target_code) = 1` [name: 'ck_novel_change_history_target']
+    `num_nonnulls(before_data, after_data) >= 1` [name: 'ck_novel_change_history_data']
+    `(actor_type = 'SYSTEM') = (actor_user_id IS NULL)` [name: 'ck_novel_change_history_actor_user']
+    `actor_type <> 'ADMIN' OR reason IS NOT NULL` [name: 'ck_novel_change_history_admin_reason']
+    `actor_type IN ('CREATOR', 'MEMBER', 'ADMIN', 'SYSTEM')` [name: 'ck_novel_change_history_actor_type']
+    `target_type IN ('GENRE', 'TAG', 'SERIES', 'SEASON', 'UNIT', 'COMMENT', 'REVIEW', 'BANNER')` [name: 'ck_novel_change_history_target_type']
+  }
+  Note: '용어: 변경 이력(NovelChangeHistory). 소설 데이터를 바꾼 모든 쓰기를 바뀐 데이터와 같은 트랜잭션으로 남긴다. 고치거나 지우지 않는다. 관리자가 한 일은 AuditRecorded 이벤트로 policy-service에도 보낸다.'
+}
+
+Table outbox_event {
+  id uuid [pk, note: '이벤트 식별자. 소비 쪽 inbox_event.event_id와 같은 값']
+  aggregate_type varchar(255) [not null, note: '이벤트가 생긴 대상의 종류. aggregate_id가 어느 테이블의 식별자인지 알려 준다. outbox_aggregate_type의 값: NOVEL_UNIT / NOVEL_READING_ELIGIBILITY / NOVEL_CHANGE_HISTORY / CONTENT_REPORT / MUSIC_RELEASE / MUSIC_TRACK / MUSIC_PLAYBACK_ELIGIBILITY']
+  aggregate_id uuid [not null, note: '대상의 식별자. NOVEL_UNIT이면 novel_unit.id다. 가리키는 테이블이 여러 개라 FK가 없다']
+  aggregate_seq bigint [not null, note: '그 대상에서 몇 번째로 생긴 이벤트인지. 받는 쪽은 이미 반영한 것보다 작은 순번을 버린다']
+  event_type varchar(255) [not null, note: '이벤트의 종류. outbox_event_type의 값. 예: NOVEL_UNIT_PUBLISHED 회차를 처음 공개함']
+  payload jsonb [not null, note: '이벤트 본문. 개인정보·비밀값 제외']
+  correlation_id uuid [not null, note: '이벤트를 만든 요청의 번호. 변경 이력과 API 호출 기록의 번호와 같다']
+  attempt_count integer [not null, default: 0, note: '브로커로 보내려고 시도한 횟수']
+  last_error varchar(500) [note: '마지막 발행 실패의 이유. 비밀값은 적지 않는다']
+  created_at timestamptz [not null, note: '업무 데이터와 같은 트랜잭션에서 저장한 시각']
+  published_at timestamptz [note: '메시지 브로커 전달 완료 시각. NULL이면 발행 대기']
+  indexes {
+    (aggregate_type, aggregate_id, aggregate_seq) [unique, name: 'uq_outbox_event_aggregate_seq']
+    (published_at, created_at) [name: 'ix_outbox_event_unpublished', note: '발행 대기 조회. 실제 마이그레이션은 WHERE published_at IS NULL 부분 인덱스']
+    correlation_id [name: 'ix_outbox_event_correlation']
+  }
+  checks {
+    `aggregate_type IN ('NOVEL_UNIT', 'NOVEL_READING_ELIGIBILITY', 'NOVEL_CHANGE_HISTORY', 'CONTENT_REPORT', 'MUSIC_RELEASE', 'MUSIC_TRACK', 'MUSIC_PLAYBACK_ELIGIBILITY')` [name: 'ck_outbox_event_aggregate_type']
+    `event_type IN ('NOVEL_UNIT_PUBLISHED', 'NOVEL_UNIT_HIDDEN', 'NOVEL_UNIT_TAKEN_DOWN', 'NOVEL_UNIT_RESTORED', 'AUDIT_RECORDED', 'CONTENT_REPORT_ACTION_TAKEN', 'MUSIC_RELEASE_PUBLISHED', 'MUSIC_TRACK_PUBLISHED', 'MUSIC_TRACK_PRICE_CHANGED', 'MUSIC_TRACK_HIDDEN', 'MUSIC_TRACK_TAKEN_DOWN', 'MUSIC_TRACK_RESTORED', 'MUSIC_DELIVERY_STARTED', 'MUSIC_DELIVERY_CHECK_RESULT')` [name: 'ck_outbox_event_event_type']
+    `attempt_count >= 0` [name: 'ck_outbox_event_attempt_count']
+  }
+  Note: '용어: 발행 대기 이벤트(OutboxEvent). 업무 데이터와 같은 트랜잭션으로 저장한 뒤 릴레이가 브로커로 보낸다. content-service에 하나만 두고 음악과 소설이 함께 쓴다.'
+}
+
+Table inbox_event {
+  event_id uuid [not null, note: '받은 이벤트의 식별자. 발행 서비스 outbox_event.id']
+  consumer varchar(255) [not null, note: '이벤트를 받아 처리하는 우리 코드가 적는 자기 이름. inbox_consumer의 값: NOVEL_READING_ELIGIBILITY 소설 열람 자격에 반영 / NOVEL_SERIES_STAT 소설 찜 수에 반영 / MUSIC_PLAYBACK_ELIGIBILITY 음악 재생 자격에 반영']
+  source_service varchar(255) [not null, note: '보낸 서비스. 메시지에 담겨 온 이름을 옮겨 적는다. service_name의 값']
+  event_type varchar(255) [not null, note: '이벤트의 종류. 우리가 처리하는 것만 저장한다. inbox_event_type의 값: ENTITLEMENT_GRANTED 대여나 소장이 생김 / ENTITLEMENT_REFUND_REQUESTED 환불을 요청함 / ENTITLEMENT_RESTORED 환불이 실패해 되돌림 / ENTITLEMENT_REVOKED 환불이 끝나 회수함 / SERIES_FAVORITED 작품을 찜함 / SERIES_UNFAVORITED 찜을 취소함']
+  aggregate_id uuid [not null, note: '발행 쪽 애그리거트 식별자']
+  aggregate_seq bigint [not null, note: '발행 쪽 애그리거트별 순번']
+  payload jsonb [not null, note: '받은 본문. 다시 반영하거나 원인을 찾을 때 본다']
+  correlation_id uuid [note: '발행 쪽이 준 요청 번호. 없을 수 있다']
+  status varchar(255) [not null, note: '처리 결과. inbox_status의 값: RECEIVED 받아서 적음 / APPLIED 반영함 / IGNORED 버림 / FAILED 실패']
+  attempt_count integer [not null, default: 0, note: '반영을 시도한 횟수']
+  last_error varchar(500) [note: '마지막 실패 이유']
+  received_at timestamptz [not null, note: '수신 시각']
+  processed_at timestamptz [note: '반영하거나 버리기로 한 시각']
+  indexes {
+    (event_id, consumer) [pk]
+    (status, received_at) [name: 'ix_inbox_event_status_received', note: '처리하지 못한 이벤트 조회']
+    correlation_id [name: 'ix_inbox_event_correlation']
+  }
+  checks {
+    `consumer IN ('NOVEL_READING_ELIGIBILITY', 'NOVEL_SERIES_STAT', 'MUSIC_PLAYBACK_ELIGIBILITY')` [name: 'ck_inbox_event_consumer']
+    `source_service IN ('USER_SERVICE', 'CONTENT_SERVICE', 'ORDER_SERVICE', 'PAYMENT_SERVICE', 'SETTLEMENT_SERVICE', 'POLICY_SERVICE', 'CONSUMPTION_SERVICE', 'NOTIFICATION_SERVICE')` [name: 'ck_inbox_event_source_service']
+    `event_type IN ('ENTITLEMENT_GRANTED', 'ENTITLEMENT_REFUND_REQUESTED', 'ENTITLEMENT_RESTORED', 'ENTITLEMENT_REVOKED', 'SERIES_FAVORITED', 'SERIES_UNFAVORITED')` [name: 'ck_inbox_event_event_type']
+    `(status IN ('APPLIED', 'IGNORED')) = (processed_at IS NOT NULL)` [name: 'ck_inbox_event_processed']
+    `attempt_count >= 0` [name: 'ck_inbox_event_attempt_count']
+    `status IN ('RECEIVED', 'APPLIED', 'IGNORED', 'FAILED')` [name: 'ck_inbox_event_status']
+  }
+  Note: '용어: 수신 이벤트(InboxEvent). 같은 이벤트를 두 번 받아도 한 번만 반영하는 기록. 업무 반영과 같은 트랜잭션으로 저장한다. 음악과 소설이 같은 이벤트를 각자 처리할 수 있어 키에 consumer를 넣었다. event_id만 키로 쓰면 한쪽이 처리한 이벤트를 다른 쪽이 이미 처리한 것으로 보고 건너뛴다.'
+}
+
+Table api_call_log {
+  id uuid [pk, note: '기록 식별자. UUID v7']
+  direction varchar(255) [not null, note: '누가 불렀는지. api_call_direction의 값: PROVIDED 다른 서비스가 우리를 부름 / REQUESTED 우리가 다른 서비스를 부름']
+  peer_service varchar(255) [not null, note: '상대 서비스. service_name의 값. 예: ORDER_SERVICE']
+  operation varchar(160) [not null, note: 'HTTP 메서드와 경로 틀. 예: GET /internal/contents/sellable. 실제 주소의 값은 넣지 않는다']
+  target_type varchar(255) [note: '물어본 대상의 종류. api_call_target의 값: UNIT 소설 회차 / TRACK 음악 트랙 / RENTAL_ENTITLEMENT 대여 이용권. 여러 건을 한 번에 물었으면 비어 있다']
+  target_id uuid [note: '물어본 대상의 식별자. FK 없음']
+  result varchar(255) [not null, note: '결과. api_call_result의 값: SUCCEEDED 성공 / REJECTED 거절(4xx) / FAILED 오류(5xx)나 연결 실패 / TIMED_OUT 시간 초과']
+  http_status smallint [note: '응답 코드. 답을 받지 못했으면 비어 있다']
+  answer jsonb [note: '판단에 쓰인 답만 적는다. 예: 판매 가능 여부, 무료 여부, 공개 버전. 개인정보와 토큰은 넣지 않는다']
+  duration_ms integer [not null, note: '걸린 시간(밀리초)']
+  correlation_id uuid [not null, note: '요청 하나를 따라가는 번호. 서비스 사이에 헤더로 넘긴다']
+  occurred_at timestamptz [not null, note: '부른 시각']
+  indexes {
+    (target_type, target_id, occurred_at) [name: 'ix_api_call_log_target', note: '이 회차를 누가 언제 물었고 무엇을 답했는지']
+    correlation_id [name: 'ix_api_call_log_correlation']
+    occurred_at [name: 'ix_api_call_log_occurred', note: '기간으로 찾기. 기록은 지우지 않는다']
+  }
+  checks {
+    `peer_service IN ('USER_SERVICE', 'CONTENT_SERVICE', 'ORDER_SERVICE', 'PAYMENT_SERVICE', 'SETTLEMENT_SERVICE', 'POLICY_SERVICE', 'CONSUMPTION_SERVICE', 'NOTIFICATION_SERVICE')` [name: 'ck_api_call_log_peer_service']
+    `target_type IN ('UNIT', 'TRACK', 'RENTAL_ENTITLEMENT')` [name: 'ck_api_call_log_target_type']
+    `http_status IS NOT NULL OR result IN ('FAILED', 'TIMED_OUT')` [name: 'ck_api_call_log_http_status']
+    `result <> 'TIMED_OUT' OR http_status IS NULL` [name: 'ck_api_call_log_timed_out']
+    `duration_ms >= 0` [name: 'ck_api_call_log_duration']
+    `direction IN ('PROVIDED', 'REQUESTED')` [name: 'ck_api_call_log_direction']
+    `result IN ('SUCCEEDED', 'REJECTED', 'FAILED', 'TIMED_OUT')` [name: 'ck_api_call_log_result']
+  }
+  Note: '용어: API 호출 기록(ApiCallLog). 다른 서비스와 주고받은 API 호출의 기록. 업무 트랜잭션이 취소돼도 남도록 따로 저장한다. 기록에 실패해도 답은 막지 않는다. 독자의 조회 요청은 여기 적지 않고 서버 로그에 둔다. 음악과 소설이 함께 쓴다.'
+}
+
+// ───────────── 외부 참조(이 보기의 도메인 밖) ─────────────
+
+Table content_report_action {
+  id uuid [pk]
+  Note: '외부 참조 · content-service content_report_action(같은 DB, FK 있음)'
+}
+
+Table content_report {
+  id uuid [pk]
+  unit_id uuid
+  comment_id uuid
+  review_id uuid
+  Note: '외부 참조 · content-service content_report(같은 DB, FK 있음)'
+}
+
+Table users {
+  id uuid [pk]
+  Note: '외부 참조 · user-service users. FK를 만들지 않는다'
+}
+
+Table bookmark {
+  id uuid [pk]
+  unit_id uuid [not null]
+  unit_version_id uuid [not null]
+  Note: '외부 참조 · consumption-service bookmark. FK를 만들지 않는다'
+}
+
+Table cart_item {
+  id uuid [pk]
+  unit_id uuid
+  Note: '외부 참조 · order-service cart_item. FK를 만들지 않는다'
+}
+
+Table consumption_progress {
+  unit_id uuid [not null]
+  unit_version_id uuid [not null]
+  Note: '외부 참조 · consumption-service consumption_progress. FK를 만들지 않는다'
+}
+
+Table consumption_session {
+  id uuid [pk]
+  unit_version_id uuid [not null]
+  Note: '외부 참조 · consumption-service consumption_session. FK를 만들지 않는다'
+}
+
+Table order_item {
+  id uuid [pk]
+  unit_id uuid
+  Note: '외부 참조 · order-service order_item. FK를 만들지 않는다'
+}
+
+Table creator {
+  id uuid [pk]
+  Note: '외부 참조 · user-service creator. FK를 만들지 않는다'
+}
+
+Table series_favorite {
+  series_id uuid [not null]
+  Note: '외부 참조 · user-service series_favorite. FK를 만들지 않는다'
+}
+
+Table rental_entitlement {
+  id uuid [pk]
+  Note: '외부 참조 · order-service rental_entitlement. FK를 만들지 않는다'
+}
+
+// ───────────── 관계 ─────────────
+
+Ref: novel_series.genre_code > novel_genre.code
+Ref: novel_series_tag.series_id > novel_series.id
+Ref: novel_series_tag.tag_code > novel_tag.code
+Ref: novel_season.series_id > novel_series.id
+Ref: novel_unit.season_id > novel_season.id
+Ref: novel_unit_version.unit_id > novel_unit.id
+Ref: novel_unit.(id, published_version_id) > novel_unit_version.(unit_id, id)
+Ref: novel_reading_eligibility.unit_id > novel_unit.id
+Ref: novel_series.id - novel_series_stat.series_id
+Ref: novel_comment.series_id > novel_series.id
+Ref: novel_comment.unit_id > novel_unit.id
+Ref: novel_comment.(series_id, parent_comment_id) > novel_comment.(series_id, id)
+Ref: novel_comment.(unit_id, parent_comment_id) > novel_comment.(unit_id, id)
+Ref: novel_comment_like.comment_id > novel_comment.id
+Ref: novel_series_review.series_id > novel_series.id
+Ref: novel_comment.hide_action_id > content_report_action.id
+Ref: novel_series_review.hide_action_id > content_report_action.id
+Ref: novel_series_review.(user_id, rental_entitlement_id) > novel_reading_eligibility.(user_id, rental_entitlement_id)
+Ref: novel_banner_placement.series_id > novel_series.id
+Ref: content_report.unit_id > novel_unit.id
+Ref: content_report.comment_id > novel_comment.id
+Ref: content_report.review_id > novel_series_review.id
+Ref: novel_banner_placement.selected_by_user_id > users.id
+Ref: bookmark.unit_id > novel_unit.id
+Ref: bookmark.unit_version_id > novel_unit_version.id
+Ref: cart_item.unit_id > novel_unit.id
+Ref: novel_comment_like.user_id > users.id
+Ref: consumption_progress.unit_id > novel_unit.id
+Ref: consumption_progress.unit_version_id > novel_unit_version.id
+Ref: consumption_session.unit_version_id > novel_unit_version.id
+Ref: novel_comment.user_id > users.id
+Ref: order_item.unit_id > novel_unit.id
+Ref: novel_series_review.user_id > users.id
+Ref: novel_series.owner_creator_id > creator.id
+Ref: series_favorite.series_id > novel_series.id
+Ref: rental_entitlement.id - novel_reading_eligibility.rental_entitlement_id
+Ref: novel_reading_eligibility.user_id > users.id
+Ref: novel_change_history.actor_user_id > users.id
+
+// ───────────── 묶음 ─────────────
+
+TableGroup novel_genre {
+  novel_genre
+}
+
+TableGroup novel_tag {
+  novel_tag
+}
+
+TableGroup novel_series {
+  novel_series
+  novel_series_tag
+  novel_season
+}
+
+TableGroup novel_unit {
+  novel_unit
+}
+
+TableGroup novel_unit_version {
+  novel_unit_version
+}
+
+TableGroup novel_community {
+  novel_comment
+  novel_comment_like
+  novel_series_review
+}
+
+TableGroup novel_curation {
+  novel_banner_placement
+  novel_series_stat
+}
+
+TableGroup novel_reading_eligibility {
+  novel_reading_eligibility
+}
+
+TableGroup novel_history {
+  novel_change_history
+}
+
+TableGroup messaging {
+  outbox_event
+  inbox_event
+  api_call_log
+}
+
+TableGroup external_refs {
+  content_report_action
+  content_report
+  users
+  bookmark
+  cart_item
+  consumption_progress
+  consumption_session
+  order_item
+  creator
+  series_favorite
+  rental_entitlement
+}
