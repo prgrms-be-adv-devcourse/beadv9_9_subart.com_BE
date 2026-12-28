@@ -1,7 +1,9 @@
 package com.subart.order.infrastructure;
 
+import com.subart.order.domain.order.OrderItem;
 import com.subart.order.domain.order.OrderItemStatus;
 import com.subart.order.domain.order.OrderStatus;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,9 +52,26 @@ class OrderSchemaMigrationTest {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    EntityManager entityManager;
+
     @Test
     @DisplayName("Flyway로 만든 테이블이 엔터티와 맞는다")
     void contextLoads() {
+    }
+
+    @Test
+    @DisplayName("DB에서 읽은 엔터티의 식별자는 새로 만든 값이 아니라 저장된 값이다")
+    void keepsStoredIdWhenLoaded() {
+        UUID orderItemId = insertOrderItem("PENDING");
+
+        OrderItem item = entityManager.createQuery("select i from OrderItem i join fetch i.order where i.memberId = :memberId", OrderItem.class)
+                .setParameter("memberId", memberId)
+                .getSingleResult();
+
+        assertThat(item.getId()).isEqualTo(orderItemId);
+        assertThat(item.getOrder().getId()).isEqualTo(jdbcTemplate.queryForObject(
+                "SELECT order_id FROM order_item WHERE id = ?", UUID.class, orderItemId));
     }
 
     // validate는 CHECK를 검사하지 않는다. enum만 바꾸고 마이그레이션을 빠뜨리면 이 테스트가 잡는다
