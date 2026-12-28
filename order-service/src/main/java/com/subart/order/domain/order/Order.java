@@ -36,4 +36,20 @@ public class Order {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;              // 주문 시각
+
+    // 결제가 확정됐다. 항목은 OrderItem.markPaid로 함께 바꾼다
+    public void markPaid() {
+        changeFromPending(OrderStatus.PAID);
+    }
+
+    // 결제가 거절·만료됐거나 겹치는 새 주문으로 교체됐다. 항목은 OrderItem.cancel로 함께 바꾼다
+    public void markFailed() {
+        changeFromPending(OrderStatus.FAILED);
+    }
+
+    private void changeFromPending(OrderStatus next) {
+        if (status != OrderStatus.PENDING)
+            throw new IllegalStateException("주문 상태를 " + status + "에서 " + next + "(으)로 바꿀 수 없음: " + id);
+        status = next;
+    }
 }
