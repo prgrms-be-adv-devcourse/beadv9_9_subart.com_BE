@@ -68,15 +68,14 @@ public class MusicArtistController {
         content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ArtistResponse.class)))
     @ApiResponse(responseCode = "400", description = """
         요청이 규칙에 맞지 않는다. `code`로 구분한다.
-        - `VALIDATION_FAILED`: 활동명이 비었거나 100자를 넘는다. 어떤 항목이 틀렸는지 `errors`에 있다
-        - `ARTIST_NAME_INVALID`: 활동명에 보이는 글자가 없다. 폭 없는 공백(U+200B)이나 한글 채움 문자(U+3164)만 보낸 경우다
-        - `ARTIST_GENRE_LIMIT_EXCEEDED`: 장르가 3개를 넘거나 같은 코드가 두 번 들어 있다
+        - `VALIDATION_FAILED`: 항목의 형식이 틀렸다. 어떤 항목인지 `errors`에 있다. 활동명에 보이는 글자가 없거나 100자를 넘는다, \
+        소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, NUL 문자(U+0000)가 있다
+        - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르 코드가 두 번 들어 있다
         - `GENRE_NOT_SELECTABLE`: 없는 장르 코드이거나 꺼 둔 장르다
         - `BAD_REQUEST`: 본문이 JSON이 아니거나 `creatorId`가 UUID 형식이 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = ArtistApiDocs.EXAMPLE_VALIDATION_FAILED),
-                @ExampleObject(name = "ARTIST_NAME_INVALID", value = ArtistApiDocs.EXAMPLE_NAME_INVALID),
                 @ExampleObject(name = "ARTIST_GENRE_LIMIT_EXCEEDED", value = ArtistApiDocs.EXAMPLE_GENRE_LIMIT_EXCEEDED),
                 @ExampleObject(name = "GENRE_NOT_SELECTABLE", value = ArtistApiDocs.EXAMPLE_GENRE_NOT_SELECTABLE)}))
     @ApiResponse(responseCode = "401", description = "`creatorId` 헤더가 없다. `code`는 `LOGIN_REQUIRED`",
@@ -106,15 +105,14 @@ public class MusicArtistController {
         content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ArtistResponse.class)))
     @ApiResponse(responseCode = "400", description = """
         요청이 규칙에 맞지 않는다. `code`로 구분한다.
-        - `VALIDATION_FAILED`: 활동명이 공백이거나 100자를 넘는다. 어떤 항목이 틀렸는지 `errors`에 있다
-        - `ARTIST_NAME_INVALID`: 활동명에 보이는 글자가 없다. 전각 공백(U+3000), 폭 없는 공백(U+200B), 한글 채움 문자(U+3164)만 보낸 경우다
-        - `ARTIST_GENRE_LIMIT_EXCEEDED`: 장르가 3개를 넘거나 같은 코드가 두 번 들어 있다
+        - `VALIDATION_FAILED`: 항목의 형식이 틀렸다. 어떤 항목인지 `errors`에 있다. 활동명에 보이는 글자가 없거나 100자를 넘는다, \
+        소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, NUL 문자(U+0000)가 있다
+        - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르 코드가 두 번 들어 있다
         - `GENRE_NOT_SELECTABLE`: 새로 넣은 코드가 없는 장르이거나 꺼 둔 장르다
         - `BAD_REQUEST`: 본문이 JSON이 아니거나 `artistId`, `creatorId`가 UUID 형식이 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = ArtistApiDocs.EXAMPLE_VALIDATION_FAILED),
-                @ExampleObject(name = "ARTIST_NAME_INVALID", value = ArtistApiDocs.EXAMPLE_NAME_INVALID),
                 @ExampleObject(name = "ARTIST_GENRE_LIMIT_EXCEEDED", value = ArtistApiDocs.EXAMPLE_GENRE_LIMIT_EXCEEDED),
                 @ExampleObject(name = "GENRE_NOT_SELECTABLE", value = ArtistApiDocs.EXAMPLE_GENRE_NOT_SELECTABLE)}))
     @ApiResponse(responseCode = "401", description = "`creatorId` 헤더가 없다. `code`는 `LOGIN_REQUIRED`",

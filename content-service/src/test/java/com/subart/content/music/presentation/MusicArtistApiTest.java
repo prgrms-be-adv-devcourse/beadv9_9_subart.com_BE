@@ -38,6 +38,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -229,14 +230,49 @@ class MusicArtistApiTest {
     }
 
     @Test
-    @DisplayName("등록: 보이는 글자가 없는 활동명은 요청 검증을 지나도 400 ARTIST_NAME_INVALID이고 저장되지 않는다")
+    @DisplayName("등록: 보이는 글자가 없는 활동명은 400 VALIDATION_FAILED이고 저장되지 않는다")
     void createRejectsInvisibleName() throws Exception {
         // 줄바꿈 없는 공백, 폭 없는 공백, 한글 채움 문자, 점자 빈칸, 섞은 것
         for (String name : List.of("\\u00A0", "\\u200B", "\\u3164", "\\u2800", "\\u200B\\u00A0\\u3164")) {
-            assertProblem(perform(post("/music/artists"), CREATOR, nameOnly(name)), 400, "ARTIST_NAME_INVALID");
+            assertRejectedField(perform(post("/music/artists"), CREATOR, nameOnly(name)), "name");
         }
 
         assertThat(countArtists()).isZero();
+    }
+
+    // PostgreSQL의 문자열은 NUL(U+0000)을 담지 못한다. 막지 않으면 저장하거나 조회할 때 실패해 500이 나간다
+    @Test
+    @DisplayName("등록: 활동명, 소개, 장르 코드에 NUL 문자가 있으면 400 VALIDATION_FAILED이고 저장되지 않는다")
+    void createRejectsNul() throws Exception {
+        assertRejectedField(perform(post("/music/artists"), CREATOR, nameOnly("새벽\\u0000라디오")), "name");
+        assertRejectedField(perform(post("/music/artists"), CREATOR, """
+            {"name": "새벽 라디오", "bio": "늦은 밤\\u0000"}"""), "bio");
+        assertRejectedField(perform(post("/music/artists"), CREATOR, """
+            {"name": "새벽 라디오", "genreCodes": ["rock", "fo\\u0000lk"]}"""), "genreCodes[1]");
+
+        assertEquals(0, countArtists());
+    }
+
+    @Test
+    @DisplayName("등록과 수정: 소개는 1,000자까지 받고 1,001자는 400이다")
+    void limitsBioLength() throws Exception {
+        UUID artistId = register(CREATOR, bioOnly("가".repeat(1000)));
+
+        assertRejectedField(perform(post("/music/artists"), CREATOR, bioOnly("가".repeat(1001))), "bio");
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, bioOnly("가".repeat(1001))), "bio");
+    }
+
+    @Test
+    @DisplayName("등록과 수정이 줄바꿈이 든 소개를 똑같이 받는다")
+    void createAndUpdateAcceptLineBreakInBio() throws Exception {
+        UUID artistId = register(CREATOR, """
+            {"name": "새벽 라디오", "bio": "첫 줄\\n둘째 줄"}""");
+
+        MockHttpServletResponse updated = perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"bio": "셋째 줄\\r\\n넷째 줄"}""");
+
+        assertEquals(200, updated.getStatus());
+        assertEquals("셋째 줄\r\n넷째 줄", json(updated).get("bio").asString());
     }
 
     @Test
@@ -260,17 +296,17 @@ class MusicArtistApiTest {
     }
 
     @Test
-    @DisplayName("등록: 장르가 4개이거나 같은 코드가 두 번이면 400 ARTIST_GENRE_LIMIT_EXCEEDED")
+    @DisplayName("등록: 장르가 4개면 400 VALIDATION_FAILED, 같은 코드가 두 번이면 400 ARTIST_GENRE_LIMIT_EXCEEDED")
     void createRejectsTooManyOrDuplicatedGenres() throws Exception {
-        assertProblem(perform(post("/music/artists"), CREATOR, """
-            {"name": "넷", "genreCodes": ["rock", "pop", "jazz", "folk"]}"""), 400, "ARTIST_GENRE_LIMIT_EXCEEDED");
+        assertRejectedField(perform(post("/music/artists"), CREATOR, """
+            {"name": "넷", "genreCodes": ["rock", "pop", "jazz", "folk"]}"""), "genreCodes");
         assertProblem(perform(post("/music/artists"), CREATOR, """
             {"name": "둘", "genreCodes": ["rock", "rock"]}"""), 400, "ARTIST_GENRE_LIMIT_EXCEEDED");
         assertThat(countArtists()).isZero();
     }
 
     @Test
-    @DisplayName("등록: 없는 장르, 형식이 틀린 코드, 꺼 둔 장르는 400 GENRE_NOT_SELECTABLE")
+    @DisplayName("등록: 없는 장르와 꺼 둔 장르는 400 GENRE_NOT_SELECTABLE, 형식이 틀린 코드는 400 VALIDATION_FAILED")
     void createRejectsUnselectableGenre() throws Exception {
         jdbcTemplate.update("update music_genre set is_active = false where code = 'jazz'");
 
@@ -278,8 +314,8 @@ class MusicArtistApiTest {
             {"name": "하나", "genreCodes": ["rock", "synthwave"]}""");
         assertProblem(unknown, 400, "GENRE_NOT_SELECTABLE");
         assertThat(json(unknown).get("detail").asString()).isEqualTo("고를 수 없는 장르입니다: synthwave");
-        assertProblem(perform(post("/music/artists"), CREATOR, """
-            {"name": "둘", "genreCodes": ["Rock!"]}"""), 400, "GENRE_NOT_SELECTABLE");
+        assertRejectedField(perform(post("/music/artists"), CREATOR, """
+            {"name": "둘", "genreCodes": ["Rock!"]}"""), "genreCodes[0]");
         assertProblem(perform(post("/music/artists"), CREATOR, """
             {"name": "셋", "genreCodes": ["jazz"]}"""), 400, "GENRE_NOT_SELECTABLE");
     }
@@ -375,24 +411,24 @@ class MusicArtistApiTest {
     }
 
     @Test
-    @DisplayName("수정: 활동명이 공백이면 400 VALIDATION_FAILED, 장르가 4개면 400 ARTIST_GENRE_LIMIT_EXCEEDED")
+    @DisplayName("수정: 활동명이 공백이거나 장르가 4개면 400 VALIDATION_FAILED")
     void updateRejectsInvalidValues() throws Exception {
         UUID artistId = register(CREATOR, DAWN_RADIO);
 
         MockHttpServletResponse blank = perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly("   "));
         assertProblem(blank, 400, "VALIDATION_FAILED");
         assertThat(fields(json(blank).get("errors"))).containsExactly("name");
-        assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, """
-            {"genreCodes": ["rock", "pop", "jazz", "folk"]}"""), 400, "ARTIST_GENRE_LIMIT_EXCEEDED");
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"genreCodes": ["rock", "pop", "jazz", "folk"]}"""), "genreCodes");
     }
 
     @Test
-    @DisplayName("수정: 활동명이 전각 공백뿐이면 요청 검증은 지나도 아티스트 규칙이 400 ARTIST_NAME_INVALID로 막고, 함께 보낸 것도 저장하지 않는다")
+    @DisplayName("수정: 활동명이 전각 공백뿐이면 등록과 똑같이 400 VALIDATION_FAILED이고, 함께 보낸 것도 저장하지 않는다")
     void updateRejectsFullWidthBlankName() throws Exception {
         UUID artistId = register(CREATOR, DAWN_RADIO);
 
-        assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, """
-            {"name": "\\u3000", "bio": "바뀐 소개", "genreCodes": ["rock"]}"""), 400, "ARTIST_NAME_INVALID");
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"name": "\\u3000", "bio": "바뀐 소개", "genreCodes": ["rock"]}"""), "name");
 
         entityManager.clear();
         assertThat(jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artistId)).isEqualTo("새벽 라디오");
@@ -404,16 +440,33 @@ class MusicArtistApiTest {
     }
 
     @Test
-    @DisplayName("수정: 보이는 글자가 없는 활동명은 400 ARTIST_NAME_INVALID이고 이름이 그대로다")
+    @DisplayName("수정: 보이는 글자가 없는 활동명은 400 VALIDATION_FAILED이고 이름이 그대로다")
     void updateRejectsInvisibleName() throws Exception {
         UUID artistId = register(CREATOR, DAWN_RADIO);
 
         for (String name : List.of("\\u00A0", "\\u200B", "\\u3164", "\\u2800", "\\u200B\\u00A0\\u3164")) {
-            assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly(name)), 400, "ARTIST_NAME_INVALID");
+            assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly(name)), "name");
         }
 
         entityManager.clear();
         assertThat(jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artistId)).isEqualTo("새벽 라디오");
+    }
+
+    @Test
+    @DisplayName("수정: 활동명, 소개, 장르 코드에 NUL 문자가 있으면 400 VALIDATION_FAILED이고 바뀌지 않는다")
+    void updateRejectsNul() throws Exception {
+        UUID artistId = register(CREATOR, DAWN_RADIO);
+
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly("한낮\\u0000라디오")), "name");
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"bio": "바뀐 소개\\u0000"}"""), "bio");
+        assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, """
+            {"genreCodes": ["fo\\u0000lk"]}"""), "genreCodes[0]");
+
+        entityManager.clear();
+        assertEquals("새벽 라디오", jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artistId));
+        assertEquals("늦은 밤에 듣기 좋은 포크를 만듭니다.",
+            jdbcTemplate.queryForObject("select bio from music_artist where id = ?", String.class, artistId));
     }
 
     @Test
@@ -422,7 +475,7 @@ class MusicArtistApiTest {
         UUID artistId = register(CREATOR, DAWN_RADIO);
 
         assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, """
-            {"name": "바뀐 이름", "bio": "바뀐 소개", "genreCodes": ["rock", "pop", "jazz", "folk"]}"""), 400, "ARTIST_GENRE_LIMIT_EXCEEDED");
+            {"name": "바뀐 이름", "bio": "바뀐 소개", "genreCodes": ["rock", "rock"]}"""), 400, "ARTIST_GENRE_LIMIT_EXCEEDED");
 
         entityManager.clear();      // 메모리에 남은 엔터티를 버린다. flush하지 않으므로 DB에는 요청이 남긴 것만 있다
         assertThat(jdbcTemplate.queryForObject("select name from music_artist where id = ?", String.class, artistId)).isEqualTo("새벽 라디오");
@@ -545,6 +598,12 @@ class MusicArtistApiTest {
         assertThat(json(response).get("code").asString()).isEqualTo(code);
     }
 
+    // 요청 검증이 그 항목 하나를 거절했는지 본다.
+    private void assertRejectedField(MockHttpServletResponse response, String field) throws Exception {
+        assertProblem(response, 400, "VALIDATION_FAILED");
+        assertEquals(List.of(field), fields(json(response).get("errors")));
+    }
+
     private UUID ownerOf(UUID artistId) {
         return jdbcTemplate.queryForObject("select owner_creator_id from music_artist where id = ?", UUID.class, artistId);
     }
@@ -555,6 +614,10 @@ class MusicArtistApiTest {
 
     private static String nameOnly(String name) {
         return "{\"name\": \"" + name + "\"}";
+    }
+
+    private static String bioOnly(String bio) {
+        return "{\"name\": \"새벽 라디오\", \"bio\": \"" + bio + "\"}";
     }
 
     private static List<String> strings(JsonNode array) {
