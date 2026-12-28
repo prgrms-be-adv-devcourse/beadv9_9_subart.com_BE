@@ -1,9 +1,11 @@
 package com.subart.order.infrastructure;
 
+import com.subart.order.domain.entitlement.RentalEntitlement;
 import com.subart.order.domain.order.OrderItem;
 import com.subart.order.domain.order.OrderItemStatus;
 import com.subart.order.domain.order.OrderStatus;
 import jakarta.persistence.EntityManager;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,6 +22,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -130,6 +133,65 @@ class OrderSchemaMigrationTest {
         insertOrderItem("PAID");
 
         assertThatThrownBy(() -> jdbcTemplate.update("UPDATE " + table + " SET " + assignment))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining(constraint);
+    }
+
+    @Test
+    @DisplayName("이용권을 저장하고 다시 읽으면 값이 그대로다")
+    void savesRentalEntitlement() {
+        UUID orderItemId = insertOrderItem("PAID");
+        RentalEntitlement created = RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200);
+        entityManager.persist(created);
+        entityManager.flush();
+        entityManager.clear();
+
+        RentalEntitlement found = entityManager.find(RentalEntitlement.class, created.getId());
+
+        assertThat(found.getOrderItemId()).isEqualTo(orderItemId);
+        assertThat(found.getMemberId()).isEqualTo(memberId);
+        assertThat(found.getUnitId()).isEqualTo(unitId);
+        assertThat(found.getStartsAt()).isEqualTo(Instant.parse("2026-12-28T08:00:00Z"));
+        assertThat(found.getEndsAt()).isEqualTo(Instant.parse("2026-12-31T08:00:00Z"));
+        assertThat(found.getFirstReadAt()).isNull();
+        assertThat(found.getRevokedAt()).isNull();
+        assertThat(found.getEventSequence()).isEqualTo(1);
+        assertThat(found.isNew()).isFalse();
+    }
+
+    @Test
+    @DisplayName("주문 항목 하나에 이용권은 하나만 저장된다")
+    void rejectsSecondRentalEntitlement() {
+        UUID orderItemId = insertOrderItem("PAID");
+        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+
+        assertThatThrownBy(() -> entityManager.flush())
+                .isInstanceOf(ConstraintViolationException.class)
+                .hasMessageContaining("uq_rental_entitlement_order_item");
+    }
+
+    @Test
+    @DisplayName("없는 주문 항목의 이용권을 거부한다")
+    void rejectsRentalEntitlementWithoutOrderItem() {
+        entityManager.persist(RentalEntitlement.create(UUID.randomUUID(), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+
+        assertThatThrownBy(() -> entityManager.flush())
+                .isInstanceOf(ConstraintViolationException.class)
+                .hasMessageContaining("fk_rental_entitlement_order_item");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "ends_at = starts_at, ck_rental_entitlement_period",
+            "event_sequence = 0, ck_rental_entitlement_event_sequence"
+    })
+    @DisplayName("끝이 시작보다 뒤가 아닌 기간과 1보다 작은 이벤트 순번을 DB가 거부한다")
+    void rejectsInvalidRentalEntitlement(String assignment, String constraint) {
+        entityManager.persist(RentalEntitlement.create(insertOrderItem("PAID"), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+        entityManager.flush();
+
+        assertThatThrownBy(() -> jdbcTemplate.update("UPDATE rental_entitlement SET " + assignment))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining(constraint);
     }
