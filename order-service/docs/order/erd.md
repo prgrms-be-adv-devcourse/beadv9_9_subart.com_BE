@@ -149,6 +149,7 @@ erDiagram
 |---|---|---|---|
 | `cart_item` | `UNIQUE (member_id, unit_id)` | `uq_cart_item_member_unit` | 같은 회차를 두 번 담지 못한다 |
 | `orders` | `UNIQUE (order_no)` | `uq_orders_order_no` | 주문번호 중복을 막는다 |
+| `orders` | `INDEX (member_id, created_at, id)` | `ix_orders_member_created_at` | 주문 내역을 최신순으로 읽는다 |
 | `orders` | `CHECK (total_amount > 0)` | `ck_orders_total_amount` | |
 | `order_item` | `FK (order_id) → orders (id)` | `fk_order_item_orders` | |
 | `order_item` | `UNIQUE (member_id, unit_id) WHERE status = 'PENDING'` | `uq_order_item_member_unit_pending` | 같은 회차의 결제 대기 항목은 하나다 |
