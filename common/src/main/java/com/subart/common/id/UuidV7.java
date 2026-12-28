@@ -1,4 +1,4 @@
-package com.subart.content.music.domain;
+package com.subart.common.id;
 
 import java.security.SecureRandom;
 import java.util.UUID;
