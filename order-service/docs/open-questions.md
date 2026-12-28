@@ -31,10 +31,10 @@
 | 번호 | 정한 내용 | 남은 일 |
 |---|---|---|
 | Q1 | 회차의 영문 이름은 `Unit`이다. 팀 README의 `units`, 게이트웨이의 `/units/**`와 같다 | 없음 |
-| Q2 | 주문·결제 테이블은 `cart_item`, `orders`, `order_item`, `payment`, `refund`, `wallet`, `wallet_history`, `payment_history`, `outbox_event` 9개다. 이름은 단수형이고, 단수형이 SQL 예약어인 `orders`만 복수형이다 | 처음에 확인받은 10개에서 `rental_entitlement`를 뺐다 (Q15). 결제 쪽 5개와 주문이 갖는 `outbox_event`는 아직 만들지 않았다 |
+| Q2 | 주문·결제 테이블은 `cart_item`, `orders`, `order_item`, `rental_entitlement`, `payment`, `refund`, `wallet`, `wallet_history`, `payment_history`, `outbox_event` 10개다. 이름은 단수형이고, 단수형이 SQL 예약어인 `orders`만 복수형이다 | `rental_entitlement`는 PR 83에서 지웠다가 다시 만들기로 했다 (Q15). 결제 쪽 5개와 `rental_entitlement`, 주문이 갖는 `outbox_event`는 아직 만들지 않았다 |
 | Q3 | 음악 소장은 이번 MVP에서 뺀다 | 음악의 재생 자격에는 구매(`PURCHASE`) 출처가 이미 있고 `permanent_entitlements`를 가리킨다. 이번에는 연동하지 않는다 |
 | Q29 | 회차 가격은 회차마다 다를 수 있고 대여 시간은 모든 회차가 같다. 현재 가격은 `content-service`가 회차 정보와 함께 갖고, `order-service`는 주문할 때 조회해 `order_item`에 복사한다. 2026-12-28에 주문 담당이 정했다 | 소설 담당의 확인은 아직 없다. [이슈 64](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/64)의 할 일 6번은 `order-service`에서 가격을 조회하는 것으로 읽혀 맞춰야 한다. 조회 API도 정해야 한다 |
-| Q15 | 대여 이용권(`rental_entitlement`)의 원본은 `order-service`에 둔다. `content-service`는 이벤트로 받은 사본(`novel_reading_eligibility`)으로 열람을 확인하고 첫 열람을 기록한다. 주문에 장애가 나도 이미 빌린 회차를 읽을 수 있다. 2026-12-28에 소설 담당과 합의했다. 앞서 `content-service`로 옮기기로 했던 것(PR 83, PR 84)을 되돌린 것이다 | 이용권 테이블을 새 마이그레이션으로 다시 만든다. 이벤트와 API의 모양을 맞춘다 (Q30~Q35) |
+| Q15 | 대여 이용권(`rental_entitlement`)의 원본은 `order-service`에 둔다. `content-service`는 이벤트로 받은 사본(`novel_reading_eligibility`)으로 열람을 확인하고 첫 열람을 기록한다. 주문에 장애가 나도 이미 빌린 회차를 읽을 수 있다. 2026-12-28에 소설 담당과 합의했다. 앞서 `content-service`로 옮기기로 했던 것(PR 83, PR 84)을 되돌린 것이다 | 이용권 테이블은 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 다시 만든다. 이벤트와 API의 모양을 맞춘다 (Q30~Q35) |
 
 ## 충돌
 
@@ -65,7 +65,7 @@
 | Q19 | 포인트 지급률 5%(임의 값). 만료가 없어 미사용 포인트가 계속 쌓이는 것을 팀이 아는지 | 팀 | 5%, 만료 없음 | |
 | Q20 | 충전 캐시를 환불하지 않는 것이 법적으로 가능한지 (전자상거래법 청약철회) | 팀 | 환불하지 않는다 | |
 | Q21 | 이벤트 이름과 담을 항목 | 정산 | [결제 spec.md](payment/spec.md#9-다른-서비스에-보내는-이벤트) 9장의 항목 | |
-| Q22 | 아웃박스 릴레이를 폴링으로 할지 CDC로 할지 | 직접 | 없음 | |
+| Q22 | 아웃박스 릴레이를 폴링으로 할지 CDC로 할지 | 콘텐츠(소설) | [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)의 계획은 폴링이다 | |
 | Q23 | 결제 테이블과 `outbox_event`에서 NULL 허용이 적혀 있지 않은 컬럼. 나머지 주문 테이블은 PR 75에서 정했다 | 결제. `outbox_event`는 직접 | [결제 erd.md](payment/erd.md#컬럼)와 [주문 erd.md](order/erd.md#컬럼)에 "미정"으로 표시 | 각 테이블을 만들기 전 |
 | Q24 | PG 승인 뒤 주문이 이미 `FAILED`라 결제 확정이 롤백됐을 때, 승인된 돈을 어떻게 처리하는지 | 결제 | 없음 | |
 | Q25 | 결제 이력에 최초 `READY`를 남기는지, `reason`을 코드 값으로 둘지 | 결제 | 없음 | |
@@ -73,10 +73,11 @@
 | Q28 | 아웃박스 테이블 이름. 설계안은 `outbox_event`, 팀 README는 `outbox_events`다 | 팀 | `outbox_event` | 4단계 전 |
 | Q30 | 환불할 때 열람을 멈추는 API. 소설 쪽 초안은 `POST /internal/contents/rentals/{rentalEntitlementId}/suspend`다. "멈춤", "이미 읽음", "열람 자격 없음"을 구분해 답하고, 다시 부르면 같은 결과를 돌려주도록 요청한다 | 콘텐츠(소설) | 가짜 구현 | 6단계 전 |
 | Q31 | 정지 요청에 답이 없을 때 얼마나 자주, 언제까지 다시 보내는지. 정지가 끝났는지를 `refund`에 어떻게 구분해 저장하는지 | 결제 | 돈을 돌려주지 않고 `REQUESTED`로 둔다 | 결제 테이블을 만들기 전 |
-| Q32 | `EntitlementGranted`, `EntitlementRestored`, `EntitlementRevoked`에 담을 값과 토픽, 형식. 제안은 [결제 spec.md](payment/spec.md#9-다른-서비스에-보내는-이벤트) 9장. 회원 식별자를 소설 쪽은 `userId`, 주문은 `memberId`로 적는다 | 콘텐츠(소설) | 9장의 항목 | 4단계 전 |
+| Q32 | `EntitlementGranted`, `EntitlementRestored`, `EntitlementRevoked`에 담을 값과 토픽, 형식. 제안은 [결제 spec.md](payment/spec.md#9-다른-서비스에-보내는-이벤트) 9장. 회원 식별자는 `memberId`로 적는다 | 콘텐츠(소설) | 9장의 항목 | 4단계 전 |
 | Q33 | 결제 직후 이벤트가 오지 않았고 주문의 이용권 조회도 답하지 않을 때 독자에게 무엇을 보여 줄지 | 콘텐츠(소설), 화면 | 없음 | 실제 연동 전 |
 | Q34 | `content-service`에 열람 자격이 생기기 전에 환불을 요청할 때. 제안: 잠시 뒤 다시 요청하게 하고 돈은 돌려주지 않는다. 이때 만든 `REQUESTED` 환불을 어떻게 끝낼지도 정한다 | 결제, 콘텐츠(소설) | 없음 | 6단계 전 |
 | Q35 | PG가 환불을 거절해 `EntitlementRestored`로 열람을 되돌릴 때, 멈춰서 읽지 못한 시간을 더해 줄지 | 콘텐츠(소설) | 더해 주지 않는다 | 6단계 전 |
+| Q40 | 첫 열람 시각의 사본(`first_read_at`)을 주문의 이용권에도 둘지. [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)의 계획은 `content-service`가 이벤트로 알리면 주문이 적어 주문 내역에 "환불 불가"를 보여 준다. 두지 않으면 주문은 환불을 요청할 때에야 읽었는지 안다 | 직접, 콘텐츠(소설) | 없음 | 이용권 테이블을 만들기 전 |
 
 ## 설계하면서 고른 것
 

@@ -96,7 +96,7 @@ erDiagram
 
 ### `rental_entitlement`: 회차 하나의 대여 이용권
 
-**아직 만들지 않았다.** PR 83에서 지웠고, 원본을 주문에 두기로 해서 새 마이그레이션으로 다시 만든다. 아래는 제안이다.
+**아직 만들지 않았다.** PR 83에서 지웠고, 원본을 주문에 두기로 해서 소설 담당이 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 새 마이그레이션으로 다시 만든다. 아래는 그 계획에 맞춘 제안이다.
 
 | 컬럼 | 자료형 | NULL | 설명 |
 |---|---|---|---|
@@ -109,11 +109,11 @@ erDiagram
 | `revoked_at` | `timestamptz` | 가능 | 환불이 완료돼 회수한 시각 |
 | `event_sequence` | `bigint` | 불가 | 이 이용권의 이벤트에 붙이는 순번. 이벤트를 쓸 때마다 1씩 커진다 |
 
-처음 테이블에 있던 `first_read_at`은 두지 않는다. 첫 열람은 `content-service`에만 기록한다.
+(`member_id`, `unit_id`, `ends_at`)에 인덱스를 둔다. 첫 열람의 원본은 `content-service`에 있고, 화면 안내용 사본인 `first_read_at`을 여기에도 둘지는 미정이다. (Q40)
 
 ### `outbox_event`: 다른 서비스에 보낼 이벤트 하나
 
-**아직 만들지 않았다.** NULL 칸의 "미정"은 설계안에 적혀 있지 않은 것이다. (Q23)
+**아직 만들지 않았다.** 이벤트를 보내는 릴레이와 함께 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다. 그 계획은 아래에 순번, 요청 번호, 시도 횟수, 마지막 오류를 더한다. NULL 칸의 "미정"은 설계안에 적혀 있지 않은 것이다. (Q23)
 
 | 컬럼 | 자료형 | NULL | 설명 |
 |---|---|---|---|

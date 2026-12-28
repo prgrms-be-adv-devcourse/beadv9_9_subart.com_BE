@@ -21,7 +21,7 @@
 3. 다른 서비스의 API와 필드는 실제 코드에서 확인한 것만 쓴다.
 4. 문서끼리 다르면 멈추고 묻는다.
 
-**대여 이용권의 원본은 주문이 관리한다.** `content-service`는 이벤트로 받은 사본으로 열람을 확인하고 첫 열람을 기록한다. 원본을 주문에 두는 것은 2026-12-28에 소설 담당과 합의했다. 이벤트와 API의 이름과 모양은 소설 쪽 초안([PR 88](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/88))을 따르며 바뀔 수 있다. 이용권 테이블은 아직 다시 만들지 않았다.
+**대여 이용권의 원본은 주문이 관리한다.** `content-service`는 이벤트로 받은 사본으로 열람을 확인하고 첫 열람을 기록한다. 원본을 주문에 두는 것은 2026-12-28에 소설 담당과 합의했다. 이벤트와 API의 이름과 모양은 소설 쪽 초안([PR 88](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/88))을 따르며 바뀔 수 있다. 이용권 테이블과 생성, 조회 API, `outbox_event`와 릴레이는 소설 담당이 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다.
 
 규칙 끝의 표시는 두 가지다. **`제안`은** 구현 기준을 쓰면서 보탠 것이라 검토가 더 필요하다. **`팀`은** 팀 저장소의 코드나 규칙에서 온 것이다. 표시가 없으면 주문·결제 설계안의 내용이다.
 
@@ -191,11 +191,11 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 대여 중인지를 이용�
 | 환불 시작 | `POST /internal/contents/rentals/{rentalEntitlementId}/suspend`를 부르고 응답을 기다린다 | 본문을 보낸 적이 없으면 열람을 멈추고 성공을 돌려준다. 보냈으면 거절한다. 같은 요청이 다시 오면 같은 결과를 돌려준다 |
 | 환불 거절 | `EntitlementRestored` 이벤트 | 멈춘 열람을 되돌린다 |
 | 환불 완료 | `EntitlementRevoked` 이벤트 | 열람 자격을 회수한다 |
-| 이벤트가 아직 오지 않았을 때 | `content-service`가 `GET /internal/orders/rentals?userId&unitId`를 부른다 | 주문이 이용권을 돌려준다 |
+| 유효한 사본이 없을 때 | `content-service`가 `GET /internal/orders/rentals?memberId&unitId`를 부른다 | 주문이 유효한 이용권을 돌려준다. 없으면 200과 `null`로 답한다 |
 
 - **환불 시작만 API로 부르는 이유:** 이벤트로 멈추면 도착하기 전에 읽고 환불까지 받을 수 있다. 멈췄다는 답을 받은 뒤에만 돈을 돌려준다.
 - **첫 열람과 정지가 겹칠 때:** `content-service`가 같은 행을 잠가 한쪽만 성공하게 한다.
-- **첫 열람은 주문에 없다:** `content-service`에만 기록하고 이벤트로도 알리지 않는다. 주문의 이용권에는 첫 열람 시각을 두지 않는다.
+- **첫 열람의 원본은 `content-service`에 있다:** 환불할 수 있는지는 열람 정지 API의 답으로만 정한다. 주문 내역에 "환불 불가"를 보여 주려고 주문에도 `first_read_at` 사본을 둘지는 미정이다. (Q40)
 - **순번:** 이벤트와 이용권 조회의 답에 이용권마다 커지는 순번을 담는다. `content-service`는 가진 순번보다 작거나 같은 이벤트를 버린다. 그래야 늦게 온 `EntitlementGranted`가 회수한 이용권을 되살리지 않는다.
 - **결제 직후의 틈:** 이벤트가 처리되기 전에는 `content-service`가 위의 조회로 한 번 묻는다. 답이 없을 때 독자에게 보여 줄 것은 미정이다. (Q33)
 - **열람 규칙:** 이용권이 없거나, 기간이 끝났거나, 멈췄거나, 회수됐으면 열 수 없다. 이미 읽은 회차는 기간 안이면 다시 열 수 있다. 무료 회차는 이용권 없이 연다. 이 규칙의 확인은 `content-service`가 맡는다.
@@ -266,7 +266,7 @@ B1과 B4는 주문과 결제를 함께 띄운 통합 테스트로도 확인한�
 | 1 | Flyway 테이블, 엔터티와 상태 전이 | 매핑 `validate` 통과, 3장의 전이 단위 테스트 | 테이블과 엔터티는 있다. 상태 전이는 남았다 |
 | 2 | 장바구니 API | D2 | |
 | 3 | 주문 생성 (`PaymentFacade`는 임시 구현) | A1~A8 | |
-| 4 | 결제 확정·실패 리스너, 이용권 생성, 외부 이벤트 저장 | B1~B6 | `rental_entitlement`와 `outbox_event` 테이블이 먼저 필요하다 |
+| 4 | 결제 확정·실패 리스너, 이용권 생성, 외부 이벤트 저장 | B1~B6 | [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)이 먼저 병합돼야 한다. 리스너가 같은 트랜잭션에서 `EntitlementService.grant(order, paidAt)`를 부르고, `EntitlementGranted`는 `grant`가 저장한다 |
 | 5 | 주문 조회 API | D1 | |
 | 6 | 환불 요청 접수, 환불 결과 리스너 | C1~C6 | `content-service`의 열람 정지 API가 먼저 정해져야 한다 (Q30) |
 
