@@ -26,7 +26,7 @@ public class MusicRelease extends AssignedIdEntity<UUID> {
     private UUID artistId;                  // 대표 아티스트. MusicArtist.id
 
     @Column(nullable = false, updatable = false)
-    private UUID ownerCreatorId;            // 수익 귀속 창작자. user-service creators.id
+    private UUID ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
 
     @Column(nullable = false, length = 200)
     private String title;

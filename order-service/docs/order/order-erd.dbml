@@ -1,0 +1,114 @@
+// 주문 도메인 ERD (order-service의 com.subart.order 패키지)
+// 기준: 2026-12-28, erd.md
+// 만든 테이블은 cart_item, orders, order_item이다. DDL은 src/main/resources/db/migration의 Flyway 파일이고, 이 파일과 다르면 DDL이 우선이다.
+// rental_entitlement는 PR 96에서 만든다. outbox_event는 아직 없고 컬럼은 설계안이다.
+// Q번호는 ../open-questions.md를 가리킨다. 결제 테이블은 ../payment/payment-erd.dbml에 있다.
+// 보는 법: https://dbdiagram.io 에 붙여 넣는다.
+//
+// 규칙
+// - 식별자는 모두 UUID v7이고 객체를 만들 때 넣는다.
+// - 금액은 numeric(19,2)다.
+// - enum은 DB에 varchar(255)와 CHECK로 저장한다.
+// - FK는 같은 패키지 안에서만 건다. 결제 패키지와 다른 서비스의 테이블은 식별자만 갖는다.
+// - "NULL 미정"은 NULL 허용을 아직 정하지 않은 컬럼이다 (Q23).
+
+Project order_domain {
+  database_type: 'PostgreSQL'
+  Note: '회차 대여의 장바구니와 주문'
+}
+
+Enum order_status {
+  PENDING [note: '결제 대기']
+  PAID [note: '결제 확정. 항목을 환불해도 유지한다']
+  FAILED [note: '결제 거절, 만료, 새 주문으로 교체']
+}
+
+Enum order_item_status {
+  PENDING [note: '결제 대기']
+  PAID [note: '결제 확정']
+  CANCELED [note: '결제되지 않고 끝남']
+  REFUNDED [note: '환불 완료']
+}
+
+Table cart_item {
+  id uuid [pk]
+  member_id uuid [not null, note: '회원. user-service (FK 없음)']
+  unit_id uuid [not null, note: '회차. content-service (FK 없음)']
+  created_at timestamptz [not null, note: '담은 시각']
+
+  indexes {
+    (member_id, unit_id) [unique, name: 'uq_cart_item_member_unit', note: '같은 회차를 두 번 담지 못한다']
+  }
+
+  Note: '장바구니에 담은 회차 하나'
+}
+
+Table orders {
+  id uuid [pk]
+  member_id uuid [not null, note: '회원. user-service (FK 없음)']
+  order_no varchar(255) [not null, note: '고객 화면과 문의 응대에 쓰는 번호. 한국 날짜와 무작위 8자리. 예: 20261229-7K3M9QXT (Q11)']
+  total_amount "numeric(19,2)" [not null, note: '항목 price의 합. 0보다 크다']
+  status order_status [not null]
+  created_at timestamptz [not null, note: '주문 시각']
+
+  indexes {
+    order_no [unique, name: 'uq_orders_order_no']
+    (member_id, created_at, id) [name: 'ix_orders_member_created_at', note: '주문 내역을 최신순으로 읽는다']
+  }
+
+  Note: '주문 한 건. order는 SQL 예약어라 이 테이블만 복수형이다'
+}
+
+Table order_item {
+  id uuid [pk]
+  order_id uuid [not null]
+  member_id uuid [not null, note: '회원. user-service (FK 없음). 부분 유니크와 조회를 위해 복사한다']
+  unit_id uuid [not null, note: '회차. content-service (FK 없음)']
+  creator_id uuid [not null, note: '주문 시점의 창작자. user-service (FK 없음)']
+  price "numeric(19,2)" [not null, note: '주문 시점의 가격. 0보다 크다']
+  duration_seconds bigint [not null, note: '주문 시점의 대여 시간(초). 0보다 크다']
+  status order_item_status [not null]
+  ends_at timestamptz [note: '대여가 끝나는 시각. PAID, REFUNDED일 때만 있다']
+
+  indexes {
+    (member_id, unit_id) [unique, name: 'uq_order_item_member_unit_pending', note: "부분 유니크: WHERE status = 'PENDING'. 같은 회차의 결제 대기 항목은 하나다"]
+    (member_id, unit_id, ends_at) [name: 'ix_order_item_member_unit_ends_at_paid', note: "부분 인덱스: WHERE status = 'PAID'. 대여 중인지 확인한다"]
+  }
+
+  Note: '주문 안의 회차 하나. 환불 단위'
+}
+
+Table rental_entitlement {
+  id uuid [pk, note: 'content-service가 rentalEntitlementId로 쓴다']
+  order_item_id uuid [not null]
+  member_id uuid [not null, note: '회원. user-service (FK 없음)']
+  unit_id uuid [not null, note: '회차. content-service (FK 없음)']
+  starts_at timestamptz [not null, note: '결제 확정 시각']
+  ends_at timestamptz [not null, note: '대여가 끝나는 시각. starts_at보다 뒤. order_item.ends_at과 같은 값']
+  first_read_at timestamptz [note: '첫 열람 시각의 사본. 원본은 content-service. 화면 안내에만 쓴다']
+  revoked_at timestamptz [note: '환불로 회수한 시각']
+  event_sequence bigint [not null, note: '마지막으로 알린 이벤트의 순번. 1 이상']
+
+  indexes {
+    order_item_id [unique, name: 'uq_rental_entitlement_order_item', note: '주문 항목마다 이용권은 하나다']
+    (member_id, unit_id, ends_at) [name: 'ix_rental_entitlement_member_unit_ends_at']
+  }
+
+  Note: '대여 이용권의 원본. PR 96에서 만든다'
+}
+
+Table outbox_event {
+  id uuid [pk]
+  aggregate_type varchar [note: 'PAYMENT, REFUND, RENTAL_ENTITLEMENT. NULL 미정']
+  aggregate_id uuid [note: '결제, 환불, 이용권의 식별자 (FK 없음). NULL 미정']
+  event_type varchar [note: '결제 확정, 환불 요청·거절·완료, 이용권 생성·복원·회수. NULL 미정']
+  payload json [note: '이벤트 내용. NULL 미정']
+  published_at timestamptz [note: '발행 시각. 비어 있으면 아직 보내지 않은 것이다']
+  created_at timestamptz [note: 'NULL 미정']
+
+  Note: '아직 없는 테이블. 다른 서비스에 보낼 이벤트 하나. 이름은 팀 확인 전 (Q28)'
+}
+
+// DB에 FK가 있다
+Ref fk_order_item_orders: order_item.order_id > orders.id
+Ref fk_rental_entitlement_order_item: rental_entitlement.order_item_id - order_item.id

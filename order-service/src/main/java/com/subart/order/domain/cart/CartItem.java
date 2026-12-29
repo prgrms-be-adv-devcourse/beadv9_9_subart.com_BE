@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 // 장바구니 항목. 회원이 담은 회차 하나
@@ -27,4 +28,12 @@ public class CartItem {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;              // 담은 시각
+
+    public static CartItem create(UUID memberId, UUID unitId) {
+        CartItem item = new CartItem();
+        item.memberId = memberId;
+        item.unitId = unitId;
+        item.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);  // DB의 정밀도에 맞춰 담을 때와 조회할 때의 값이 같게 한다
+        return item;
+    }
 }
