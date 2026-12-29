@@ -6,20 +6,20 @@
 
 | API | 하는 일 | 성공 | 구현 상태 | PR |
 |---|---|---|---|---|
-| [`GET /me/cart`](#장바구니-조회-get-mecart) | 장바구니 조회 | 200 | 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
-| [`POST /me/cart/items`](#장바구니-담기-post-mecartitems) | 장바구니 담기 | 201 | 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
-| [`DELETE /me/cart/items/{unitId}`](#장바구니-빼기-delete-mecartitemsunitid) | 장바구니 빼기 | 204 | 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
-| [`POST /orders`](#주문-생성-post-orders) | 주문 생성 | 201, 200 | 일부 임시. 회차 정보는 고정값이고 결제는 저장하지 않는다 | [106](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/106) |
-| [`GET /orders/{orderId}`](#주문-조회-get-ordersorderid) | 주문 한 건 조회 | 200 | 완료 | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
-| [`GET /me/orders`](#주문-내역-조회-get-meorders) | 주문 내역 조회 | 200 | 완료. 목록을 감싸는 모양은 초안이다 (Q12) | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
-| 경로 미정 | 회차 환불 요청 | | 미정 (Q6) | |
-| 경로 미정 | 내 대여 조회 | | 미정 (Q17) | |
-| `GET /internal/orders/rentals` (소설 쪽 초안) | 대여 확인. 서비스 사이의 호출 | | 미정. [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다 | |
+| [`GET /me/cart`](#장바구니-조회-get-mecart) | 장바구니 조회 | 200 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`POST /me/cart/items`](#장바구니-담기-post-mecartitems) | 장바구니 담기 | 201 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`DELETE /me/cart/items/{unitId}`](#장바구니-빼기-delete-mecartitemsunitid) | 장바구니 빼기 | 204 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`POST /orders`](#주문-생성-post-orders) | 주문 생성 | 201, 200 | 🟡 일부 임시 (회차 정보, 결제) | [106](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/106) |
+| [`GET /orders/{orderId}`](#주문-조회-get-ordersorderid) | 주문 한 건 조회 | 200 | ✅ 완료 | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
+| [`GET /me/orders`](#주문-내역-조회-get-meorders) | 주문 내역 조회 | 200 | ✅ 완료. 목록을 감싸는 모양은 초안이다 (Q12) | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
+| 경로 미정 | 회차 환불 요청 | | ❔ 미정 (Q6) | |
+| 경로 미정 | 내 대여 조회 | | ❔ 미정 (Q17) | |
+| `GET /internal/orders/rentals` (소설 쪽 초안) | 대여 확인. 서비스 사이의 호출 | | ❔ 미정. [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다 | |
 
-- **완료:** 이 문서대로 동작하고 테스트가 있다.
-- **일부 임시:** 부를 수 있지만 다른 서비스나 패키지가 없어 일부를 임시 구현으로 채웠다.
-- **미구현:** 요청과 응답을 정했고 코드가 없다. 지금은 해당하는 API가 없다.
-- **미정:** 경로나 요청, 응답을 아직 정하지 않았다.
+- ✅ **완료:** 이 문서대로 동작하고 테스트가 있다.
+- 🟡 **일부 임시:** 부를 수 있지만 다른 서비스나 패키지가 없어 일부를 임시 구현으로 채웠다. 괄호 안이 임시인 부분이다. 지금 주문 생성의 회차 정보는 고정값이고 결제는 저장하지 않는다.
+- ⬜ **미구현:** 요청과 응답을 정했고 코드가 없다. 지금은 해당하는 API가 없다.
+- ❔ **미정:** 경로나 요청, 응답을 아직 정하지 않았다.
 
 API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을 `memberId` 헤더로 받는 것은 모든 API에 해당하는 임시 방식이라 표에 따로 적지 않는다. (Q14)
 
