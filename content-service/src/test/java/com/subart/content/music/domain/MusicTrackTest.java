@@ -1,6 +1,7 @@
 package com.subart.content.music.domain;
 
 import com.subart.common.error.BusinessException;
+import com.subart.content.common.domain.AiDisclosure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

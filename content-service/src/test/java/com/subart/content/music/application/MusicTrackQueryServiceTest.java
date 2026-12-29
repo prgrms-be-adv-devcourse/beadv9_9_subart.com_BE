@@ -1,8 +1,8 @@
 package com.subart.content.music.application;
 
 import com.subart.common.error.BusinessException;
+import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.application.view.MusicTrackView;
-import com.subart.content.music.domain.AiDisclosure;
 import com.subart.content.music.domain.Money;
 import com.subart.content.music.domain.MusicErrorCode;
 import com.subart.content.music.domain.MusicTrack;

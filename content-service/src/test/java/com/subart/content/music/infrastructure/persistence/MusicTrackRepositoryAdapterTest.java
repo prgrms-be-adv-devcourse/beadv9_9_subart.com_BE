@@ -1,7 +1,7 @@
 package com.subart.content.music.infrastructure.persistence;
 
 import com.subart.common.error.BusinessException;
-import com.subart.content.music.domain.AiDisclosure;
+import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.domain.MusicErrorCode;
 import com.subart.content.music.domain.MusicTrack;
 import com.subart.content.music.domain.MusicTrackDetails;

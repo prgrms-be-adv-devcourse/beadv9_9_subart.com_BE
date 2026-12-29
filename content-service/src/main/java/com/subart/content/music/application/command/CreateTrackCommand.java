@@ -1,6 +1,7 @@
 package com.subart.content.music.application.command;
 
-import com.subart.content.music.domain.AiDisclosure;
+import com.subart.content.common.domain.AiDisclosure;
+
 
 import java.util.List;
 import java.util.UUID;

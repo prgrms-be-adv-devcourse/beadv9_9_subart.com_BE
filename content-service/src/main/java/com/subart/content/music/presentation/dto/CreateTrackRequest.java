@@ -1,7 +1,7 @@
 package com.subart.content.music.presentation.dto;
 
+import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.application.command.CreateTrackCommand;
-import com.subart.content.music.domain.AiDisclosure;
 import com.subart.content.music.domain.Isrc;
 import com.subart.content.music.domain.MusicGenreCode;
 import com.subart.content.music.domain.MusicTrack;

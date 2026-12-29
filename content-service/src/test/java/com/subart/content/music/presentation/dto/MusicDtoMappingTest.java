@@ -1,5 +1,6 @@
 package com.subart.content.music.presentation.dto;
 
+import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.application.command.CreateArtistCommand;
 import com.subart.content.music.application.command.CreateTrackCommand;
 import com.subart.content.music.application.command.DeclareRightsCommand;
@@ -13,7 +14,6 @@ import com.subart.content.music.application.info.MusicReleaseInfo;
 import com.subart.content.music.application.info.MusicReleaseTrackInfo;
 import com.subart.content.music.application.view.MusicArtistView;
 import com.subart.content.music.application.view.MusicGenreView;
-import com.subart.content.music.domain.AiDisclosure;
 import com.subart.content.music.domain.MusicCreditRole;
 import com.subart.content.music.domain.MusicPublicationStatus;
 import com.subart.content.music.domain.MusicReleaseType;

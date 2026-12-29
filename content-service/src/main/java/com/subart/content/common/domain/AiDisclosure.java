@@ -1,4 +1,4 @@
-package com.subart.content.music.domain;
+package com.subart.content.common.domain;
 
 public enum AiDisclosure {
     DECLARED_AI,    // 창작자가 AI 사용을 표시함

@@ -1,4 +1,4 @@
-package com.subart.content.music.domain;
+package com.subart.content.common.domain;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

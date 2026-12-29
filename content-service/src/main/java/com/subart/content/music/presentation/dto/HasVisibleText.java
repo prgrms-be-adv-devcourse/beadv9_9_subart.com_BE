@@ -1,6 +1,6 @@
 package com.subart.content.music.presentation.dto;
 
-import com.subart.content.music.domain.VisibleCharacters;
+import com.subart.content.common.domain.VisibleCharacters;
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;

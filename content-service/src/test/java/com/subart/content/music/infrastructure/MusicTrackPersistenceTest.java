@@ -1,6 +1,7 @@
 package com.subart.content.music.infrastructure;
 
 import com.subart.common.error.BusinessException;
+import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.application.MusicTrackCommandService;
 import com.subart.content.music.application.MusicTrackQueryService;
 import com.subart.content.music.application.command.AddTrackPriceCommand;
@@ -9,7 +10,6 @@ import com.subart.content.music.application.command.TrackCreditCommand;
 import com.subart.content.music.application.command.UpdateTrackCommand;
 import com.subart.content.music.application.info.MusicTrackPriceInfo;
 import com.subart.content.music.application.view.MusicTrackView;
-import com.subart.content.music.domain.AiDisclosure;
 import com.subart.content.music.domain.Isrc;
 import com.subart.content.music.domain.MusicArtist;
 import com.subart.content.music.domain.MusicArtistRepository;

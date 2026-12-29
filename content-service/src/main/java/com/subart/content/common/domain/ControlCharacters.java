@@ -1,4 +1,4 @@
-package com.subart.content.music.domain;
+package com.subart.content.common.domain;
 
 import java.util.regex.Pattern;
 
@@ -16,7 +16,7 @@ public final class ControlCharacters {
     private ControlCharacters() {
     }
 
-    static boolean existIn(String value) {
+    public static boolean existIn(String value) {
         return !FREE.matcher(value).matches();
     }
 }

@@ -1,8 +1,8 @@
 package com.subart.content.music.presentation.dto;
 
+import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.application.info.MusicTrackInfo;
 import com.subart.content.music.application.view.MusicTrackView;
-import com.subart.content.music.domain.AiDisclosure;
 import com.subart.content.music.domain.MusicPublicationStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
