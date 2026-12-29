@@ -1,6 +1,6 @@
 package com.subart.content.music.infrastructure;
 
-import com.subart.content.music.domain.AiDisclosure;
+import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.domain.Currency;
 import com.subart.content.music.domain.MusicAudioRejectionReason;
 import com.subart.content.music.domain.MusicAudioVersionStatus;

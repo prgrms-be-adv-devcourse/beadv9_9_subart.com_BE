@@ -1,5 +1,6 @@
 package com.subart.content.music.domain;
 
+import com.subart.content.common.domain.AssignedIdEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;

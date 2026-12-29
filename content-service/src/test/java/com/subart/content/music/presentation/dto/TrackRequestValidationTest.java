@@ -1,6 +1,6 @@
 package com.subart.content.music.presentation.dto;
 
-import com.subart.content.music.domain.AiDisclosure;
+import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.domain.MusicCreditRole;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;

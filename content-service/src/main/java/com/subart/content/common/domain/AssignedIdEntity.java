@@ -1,4 +1,4 @@
-package com.subart.content.music.domain;
+package com.subart.content.common.domain;
 
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PostLoad;
