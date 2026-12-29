@@ -2,6 +2,8 @@
 
 이 저장소에서 작업하는 AI 코딩 에이전트가 따르는 규칙이다. 사람에게 적용되는 협업 규칙은 [CONTRIBUTING.md](../CONTRIBUTING.md), 모듈 구성과 실행 방법은 [README.md](../README.md)에 있다.
 
+`.claude/skills/`의 스킬과 이 문서가 다르면 이 문서를 따른다.
+
 ## 프로젝트
 
 Spring Cloud 기반 Gradle 멀티 모듈이다 (Java 21, Spring Boot 4.2.0, Spring Cloud 2026.0.0).
