@@ -1,4 +1,4 @@
-package com.subart.content.common.presentation;
+package com.subart.content.common.presentation.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

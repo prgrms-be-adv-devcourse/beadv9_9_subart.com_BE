@@ -1,6 +1,6 @@
 package com.subart.content.music.presentation;
 
-import com.subart.content.common.presentation.ProblemResponse;
+import com.subart.content.common.presentation.dto.ProblemResponse;
 import com.subart.content.music.application.MusicArtistCommandService;
 import com.subart.content.music.application.MusicArtistQueryService;
 import com.subart.content.music.application.info.MusicArtistInfo;
