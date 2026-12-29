@@ -25,7 +25,7 @@ class OrderStatusTransitionTest {
         Order paid = order(OrderStatus.PENDING);
         Order failed = order(OrderStatus.PENDING);
 
-        paid.markPaid();
+        paid.markPaid(APPROVED_AT);
         failed.markFailed();
 
         assertThat(paid.getStatus()).isEqualTo(OrderStatus.PAID);
@@ -38,7 +38,7 @@ class OrderStatusTransitionTest {
     void rejectsFinishedOrder(OrderStatus status) {
         Order order = order(status);
 
-        assertThatIllegalStateException().isThrownBy(order::markPaid);
+        assertThatIllegalStateException().isThrownBy(() -> order.markPaid(APPROVED_AT));
         assertThatIllegalStateException().isThrownBy(order::markFailed);
         assertThat(order.getStatus()).isEqualTo(status);
     }
@@ -98,7 +98,7 @@ class OrderStatusTransitionTest {
         assertThat(item.getStatus()).isEqualTo(status);
     }
 
-    // 주문을 만드는 코드가 아직 없어 필드를 직접 채운다
+    // 여러 상태에서 시작해야 해서 필드를 직접 채운다
     private static Order order(OrderStatus status) {
         Order order = BeanUtils.instantiateClass(Order.class);
         ReflectionTestUtils.setField(order, "status", status);

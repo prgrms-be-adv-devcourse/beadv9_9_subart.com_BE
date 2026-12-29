@@ -91,6 +91,8 @@
 - **I9.** 금액은 `BigDecimal`이며 비교는 `compareTo`로 한다. (팀)
 - **I10.** 이용권은 주문 항목마다 최대 하나다.
 
+`Order`와 `OrderItem`은 한 애그리거트이고 루트는 `Order`다. 항목은 `Order`의 메서드로만 만들고 바꾼다. I1의 회차 중복과 I2는 `Order.create`가 지킨다. `CartItem`과 `RentalEntitlement`는 각각 따로 애그리거트이며, 이용권은 주문 항목을 식별자로만 가리킨다.
+
 다른 패키지(`com.subart.payment`)의 테이블과 저장소는 직접 쓰지 않는다.
 
 ## 5. 주문 생성 절차

@@ -13,10 +13,13 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-// 주문 한 건. 여러 회차를 묶는다
+// 주문 한 건. 여러 회차를 묶는다.
+// 애그리거트 루트다. 항목은 여기의 메서드로만 만들고 바꾼다
 @Entity
 @Table(name = "orders")
 @Getter
@@ -46,14 +49,25 @@ public class Order {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;              // 주문 시각
 
-    // 결제 대기 주문을 만든다. itemPrices는 주문할 항목들의 가격이다
-    public static Order create(UUID memberId, List<BigDecimal> itemPrices) {
+    // 주문 항목. 주문과 함께 저장된다
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    @OrderBy("unitId")
+    private List<OrderItem> items = new ArrayList<>();
+
+    // 결제 대기 주문을 항목과 함께 만든다. 합계는 항목 가격으로 계산한다
+    public static Order create(UUID memberId, List<OrderLine> lines) {
+        if (lines.isEmpty())
+            throw new IllegalArgumentException("주문할 회차가 없음");
+        if (lines.stream().map(OrderLine::unitId).distinct().count() != lines.size())
+            throw new IllegalArgumentException("한 주문에 같은 회차가 두 번 들어 있음");
+
         Order order = new Order();
         order.memberId = memberId;
         order.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);     // DB의 정밀도에 맞춘다
         order.orderNo = newOrderNo(order.createdAt);
-        order.totalAmount = itemPrices.stream().reduce(Amounts.ZERO, BigDecimal::add);
         order.status = OrderStatus.PENDING;
+        lines.forEach(line -> order.items.add(OrderItem.create(order, line)));
+        order.totalAmount = order.items.stream().map(OrderItem::getPrice).reduce(Amounts.ZERO, BigDecimal::add);
         return order;
     }
 
@@ -65,14 +79,21 @@ public class Order {
         return orderNo.toString();
     }
 
-    // 결제가 확정됐다. 항목은 OrderItem.markPaid로 함께 바꾼다
-    public void markPaid() {
-        changeFromPending(OrderStatus.PAID);
+    // 읽기 전용이다. 클래스의 @Getter가 만드는 getter를 대신한다
+    public List<OrderItem> getItems() {
+        return Collections.unmodifiableList(items);
     }
 
-    // 결제가 거절·만료됐거나 겹치는 새 주문으로 교체됐다. 항목은 OrderItem.cancel로 함께 바꾼다
+    // 결제가 확정됐다. 항목도 함께 바꾸고 대여가 끝나는 시각을 채운다
+    public void markPaid(Instant approvedAt) {
+        changeFromPending(OrderStatus.PAID);
+        items.forEach(item -> item.markPaid(approvedAt));
+    }
+
+    // 결제가 거절·만료됐거나 겹치는 새 주문으로 교체됐다. 항목도 함께 취소한다
     public void markFailed() {
         changeFromPending(OrderStatus.FAILED);
+        items.forEach(OrderItem::cancel);
     }
 
     private void changeFromPending(OrderStatus next) {
