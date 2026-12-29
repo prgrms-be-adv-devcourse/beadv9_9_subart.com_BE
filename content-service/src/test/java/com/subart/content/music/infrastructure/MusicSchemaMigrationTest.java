@@ -13,6 +13,11 @@ import com.subart.content.music.domain.MusicPublicationStatus;
 import com.subart.content.music.domain.MusicReleaseType;
 import com.subart.content.music.domain.MusicRenditionKind;
 import com.subart.content.music.domain.MusicTrustSociety;
+import com.subart.content.novel.domain.NovelHistoryAction;
+import com.subart.content.novel.domain.NovelHistoryActor;
+import com.subart.content.novel.domain.NovelHistoryTarget;
+import com.subart.content.novel.domain.NovelPublicationStatus;
+import com.subart.content.novel.domain.NovelSerializationStatus;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.metamodel.Attribute;
 import jakarta.persistence.metamodel.ManagedType;
@@ -147,6 +152,12 @@ class MusicSchemaMigrationTest {
         columns.put("music_playback_eligibility.source", MusicEligibilitySource.class);
         columns.put("music_playback_eligibility.status", MusicEligibilityStatus.class);
         columns.put("music_playback_grant.scope", MusicPlaybackScope.class);
+        columns.put("novel_series.serialization_status", NovelSerializationStatus.class);
+        columns.put("novel_unit.status", NovelPublicationStatus.class);
+        columns.put("novel_unit_version.ai_disclosure", AiDisclosure.class);
+        columns.put("novel_change_history.target_type", NovelHistoryTarget.class);
+        columns.put("novel_change_history.action", NovelHistoryAction.class);
+        columns.put("novel_change_history.actor_type", NovelHistoryActor.class);
         return columns;
     }
 
