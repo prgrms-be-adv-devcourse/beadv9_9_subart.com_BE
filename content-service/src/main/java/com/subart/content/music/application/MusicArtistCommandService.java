@@ -6,12 +6,8 @@ import com.subart.content.common.application.CreatorVerifier;
 import com.subart.content.music.application.command.CreateArtistCommand;
 import com.subart.content.music.application.command.UpdateArtistCommand;
 import com.subart.content.music.application.info.MusicArtistInfo;
-import com.subart.content.music.domain.MusicArtist;
-import com.subart.content.music.domain.MusicArtistRepository;
-import com.subart.content.music.domain.MusicErrorCode;
-import com.subart.content.music.domain.MusicGenre;
-import com.subart.content.music.domain.MusicGenreCode;
-import com.subart.content.music.domain.MusicGenreRepository;
+import com.subart.content.music.domain.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,17 +17,12 @@ import java.util.stream.Collectors;
 
 // 아티스트 등록과 수정(F-M01).
 @Service
+@RequiredArgsConstructor
 public class MusicArtistCommandService {
 
     private final MusicArtistRepository artists;
     private final MusicGenreRepository genres;
     private final CreatorVerifier creators;
-
-    public MusicArtistCommandService(MusicArtistRepository artists, MusicGenreRepository genres, CreatorVerifier creators) {
-        this.artists = artists;
-        this.genres = genres;
-        this.creators = creators;
-    }
 
     // 요청한 창작자의 아티스트를 만든다.
     // 확인하는 순서: 창작자인지 → 고를 수 있는 장르인지 → 같은 활동명이 있는지 → 만들 때의 규칙(장르 개수와 중복, domain).
