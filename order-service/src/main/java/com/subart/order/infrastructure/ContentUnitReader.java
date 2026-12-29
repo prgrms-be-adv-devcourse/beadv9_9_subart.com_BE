@@ -16,11 +16,13 @@ import java.util.UUID;
 class ContentUnitReader implements UnitReader {
 
     private static final UUID CREATOR_ID = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77");
+    private static final BigDecimal PRICE = new BigDecimal("700");
+    private static final Duration RENTAL_DURATION = Duration.ofHours(72);
 
     @Override
     public List<UnitSnapshot> findAll(Collection<UUID> unitIds) {
         return unitIds.stream()
-                .map(unitId -> new UnitSnapshot(unitId, CREATOR_ID, new BigDecimal("700"), Duration.ofHours(72).toSeconds(), true))
+                .map(unitId -> new UnitSnapshot(unitId, CREATOR_ID, PRICE, RENTAL_DURATION.toSeconds(), true))
                 .toList();
     }
 }

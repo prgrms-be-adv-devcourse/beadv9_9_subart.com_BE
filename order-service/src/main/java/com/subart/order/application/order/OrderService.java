@@ -49,14 +49,7 @@ public class OrderService {
         if (units.size() != unitIds.size())
             throw new BusinessException(OrderErrorCode.UNIT_NOT_FOR_SALE);
 
-        try {
-            return transaction.execute(status -> place(memberId, units));
-        } catch (BusinessException e) {
-            if (e.getErrorCode() != OrderErrorCode.ORDER_PAYMENT_IN_PROGRESS)
-                throw e;
-            // 동시 요청과 겹쳤을 수 있다. 그쪽이 끝난 상태를 보고 새 트랜잭션으로 한 번만 다시 한다.
-            return transaction.execute(status -> place(memberId, units));
-        }
+        return transaction.execute(status -> place(memberId, units));
     }
 
     private OrderResult place(UUID memberId, List<UnitSnapshot> units) {

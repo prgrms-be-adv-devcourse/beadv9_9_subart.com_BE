@@ -161,7 +161,7 @@ class PaymentResultListenerTest {
     }
 
     @Test
-    @DisplayName("B5. 확정이 커밋되기 직전에 같은 회차가 든 주문을 하면 대여 중이라 거절되고 결제 대기 항목이 남지 않는다")
+    @DisplayName("B5. 확정이 커밋되기 직전에 같은 회차가 든 주문을 하면 거절되고 결제 대기 항목이 남지 않는다. 다시 주문하면 대여 중이라 거절된다")
     void rejectsOrderDuringConfirmation() throws Exception {
         UUID orderId = order(unit2);
         CountDownLatch ordering = new CountDownLatch(1);
@@ -183,8 +183,10 @@ class PaymentResultListenerTest {
 
         assertThatThrownBy(() -> second.get(10, TimeUnit.SECONDS)).cause()
                 .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.UNIT_ALREADY_RENTED));
+                        e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.ORDER_PAYMENT_IN_PROGRESS));
         assertThat(count("SELECT count(*) FROM order_item WHERE member_id = ? AND status = 'PENDING'", memberId)).isZero();
+        assertThatThrownBy(() -> order(unit2, unit3)).isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.UNIT_ALREADY_RENTED));
     }
 
     @Test

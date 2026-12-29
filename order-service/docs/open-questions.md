@@ -34,7 +34,7 @@
 | Q1 | 회차의 영문 이름은 `Unit`이다. 팀 README의 `units`, 게이트웨이의 `/units/**`와 같다 | 없음 |
 | Q2 | 주문·결제 테이블은 `cart_item`, `orders`, `order_item`, `rental_entitlement`, `payment`, `refund`, `wallet`, `wallet_history`, `payment_history`, `outbox_event` 10개다. 이름은 단수형이고, 단수형이 SQL 예약어인 `orders`만 복수형이다 | `rental_entitlement`는 PR 83에서 지웠다가 다시 만들기로 했다 (Q15). 결제 쪽 5개와 `rental_entitlement`, 주문이 갖는 `outbox_event`는 아직 만들지 않았다 |
 | Q3 | 음악 소장은 이번 MVP에서 뺀다 | 음악의 재생 자격에는 구매(`PURCHASE`) 출처가 이미 있고 `permanent_entitlements`를 가리킨다. 이번에는 연동하지 않는다 |
-| Q29 | 회차 가격은 회차마다 다를 수 있고 대여 시간은 모든 회차가 같다. 현재 가격은 `content-service`가 회차 정보와 함께 갖고, `order-service`는 주문할 때 조회해 `order_item`에 복사한다. 2026-12-28에 주문 담당이 정했다 | 소설 담당의 확인은 아직 없다. [이슈 64](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/64)의 할 일 6번은 `order-service`에서 가격을 조회하는 것으로 읽혀 맞춰야 한다. 조회 API도 정해야 한다 |
+| Q29 | 회차 가격은 회차마다 다를 수 있고 대여 시간은 모든 회차가 같다. 현재 가격은 `content-service`가 회차 정보와 함께 갖고, `order-service`는 주문할 때 조회해 `order_item`에 복사한다. 2026-12-28에 주문 담당이 정했다 | [소설 계획 v2](../../content-service/src/main/resources/docs/novel/PLAN-v2.md)의 ND-07이 같은 내용이다. 조회 API의 모양은 [이슈 117](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/117)에서 맞춘다 |
 | Q15 | 대여 이용권(`rental_entitlement`)의 원본은 `order-service`에 둔다. `content-service`는 이벤트로 받은 사본(`novel_reading_eligibility`)으로 열람을 확인하고 첫 열람을 기록한다. 주문의 `first_read_at`은 화면 안내용 사본이다. 주문에 장애가 나도 이미 빌린 회차를 읽을 수 있다. 2026-12-28에 소설 담당과 합의했다. 앞서 `content-service`로 옮기기로 했던 것(PR 83, PR 84)을 되돌린 것이다 | 이용권 테이블은 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 다시 만든다. 이벤트와 API의 모양을 맞춘다 (Q30~Q35) |
 | Q16 | 대여 중이거나 무료인 회차도 장바구니에 담긴다. 주문할 때 거절한다. 2026-12-29에 주문 담당이 정했다 | 없음 |
 | Q36 | 장바구니 응답은 `unitId`와 담은 시각만 준다. 회차 제목과 현재 가격은 넣지 않는다. 2026-12-29에 주문 담당이 정했다 | `content-service`에 회차 조회 API가 생기면 필드를 더할지 다시 본다 |
@@ -64,8 +64,8 @@
 | Q8 | `payment_key`의 암호화 방식. 결과가 매번 달라지면 유니크가 중복을 막지 못한다 | 결제 | 없음 | |
 | Q9 | 대여 기간이 끝난 미열람 회차도 결제 후 72시간 안이면 환불하는지. 대여 시간(Q10)이 72시간 이상이면 이런 회차가 생기지 않는다. 환불한다면 기간이 끝난 회차의 열람 정지 요청에도 `content-service`가 읽었는지 답해야 한다 | 결제, 콘텐츠(소설) | 없음 | 6단계 전 |
 | Q10 | 대여 시간의 값과 그 값을 두는 곳. 가격은 Q29에서 정했다 | 콘텐츠(소설) | `UnitReader`의 임시 구현이 고정값을 준다 | 실제 연동 전 |
-| Q12 | 목록 응답의 모양 (이슈 39) | 팀 | 쪽을 나누는 목록은 `items`, `page`(0부터), `size`, `totalElements`, `totalPages`로 감싸고, 나누지 않는 목록은 배열을 그대로 준다. 주문 담당의 초안이다 | 실제 연동 전 |
-| Q14 | 로그인 헤더의 이름과 값 (이슈 39) | user-service | `memberId` 헤더 | 실제 연동 전 |
+| Q12 | 목록 응답의 모양 (이슈 39) | 팀 | 쪽을 나누는 목록은 `items`, `page`(0부터), `size`, `totalElements`, `totalPages`로 감싸고, 나누지 않는 목록은 배열을 그대로 준다. `size`는 기본 20, 최대 100이다. 주문 담당의 초안이고 주문 내역(`GET /me/orders`)이 이 모양을 쓴다 | 실제 연동 전 |
+| Q14 | 로그인 헤더의 이름과 값 (이슈 39) | user-service | `memberId` 헤더. 제안: 값은 `users`의 id(UUID)로 하고, 게이트웨이가 밖에서 온 값을 지운 뒤 로그인을 확인해 직접 채운다 | 실제 연동 전 |
 | Q17 | 지금 읽을 수 있는 회차의 목록을 어디서 보여 줄지. 이용권의 원본은 주문에 있고, 환불 중이라 멈춘 회차와 첫 열람은 `content-service`가 안다 | 콘텐츠(소설) | 없음 | 실제 연동 전 |
 | Q18 | 결제 만료 30분(임의 값)과 PG 인증 유효 시간, PG 조회 주기와 `APPROVING` 대기 시간 | 결제 | 30분. 조회 주기는 없음 | |
 | Q19 | 포인트 지급률 5%(임의 값). 만료가 없어 미사용 포인트가 계속 쌓이는 것을 팀이 아는지 | 팀 | 5%, 만료 없음 | |

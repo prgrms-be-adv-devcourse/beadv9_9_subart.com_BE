@@ -26,6 +26,8 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order {
 
+    public static final int MAX_ITEMS = 50;     // 한 주문에 담을 수 있는 회차 수 (Q13)
+
     private static final DateTimeFormatter ORDER_NO_DATE = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneId.of("Asia/Seoul"));
     private static final String ORDER_NO_CHARS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";    // 헷갈리는 I, L, O, U를 뺐다
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -58,6 +60,8 @@ public class Order {
     public static Order create(UUID memberId, List<OrderLine> lines) {
         if (lines.isEmpty())
             throw new IllegalArgumentException("주문할 회차가 없음");
+        if (lines.size() > MAX_ITEMS)
+            throw new IllegalArgumentException("한 주문의 회차는 최대 " + MAX_ITEMS + "개임: " + lines.size());
         if (lines.stream().map(OrderLine::unitId).distinct().count() != lines.size())
             throw new IllegalArgumentException("한 주문에 같은 회차가 두 번 들어 있음");
 

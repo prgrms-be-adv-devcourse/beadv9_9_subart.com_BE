@@ -139,21 +139,21 @@ class OrderCreateApiTest {
     }
 
     @Test
-    @DisplayName("A3. 같은 회차를 동시에 20번 주문하면 결제 대기 항목은 하나이고 모두 같은 주문을 받는다")
+    @DisplayName("A3. 같은 회차를 동시에 20번 주문하면 결제 대기 항목은 하나이고, 다시 주문하면 그 주문을 받는다")
     void createsOneOrderForConcurrentRequests() throws Exception {
         List<UUID[]> requests = IntStream.range(0, 20).mapToObj(i -> new UUID[]{unit2}).toList();
 
-        assertThat(orderConcurrently(requests)).hasSize(1);
+        assertThat(orderConcurrently(requests)).containsExactly(orderId(order(unit2).andExpect(status().isOk())));
         assertThat(pendingItems()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("A4. 회차를 반대 순서로 동시에 주문해도 교착 없이 같은 주문을 받는다")
+    @DisplayName("A4. 회차를 반대 순서로 동시에 주문해도 교착이 없고, 다시 주문하면 그 주문을 받는다")
     void avoidsDeadlock() throws Exception {
         List<UUID[]> requests = IntStream.range(0, 20)
                 .mapToObj(i -> i % 2 == 0 ? new UUID[]{unit2, unit3} : new UUID[]{unit3, unit2}).toList();
 
-        assertThat(orderConcurrently(requests)).hasSize(1);
+        assertThat(orderConcurrently(requests)).containsExactly(orderId(order(unit2, unit3).andExpect(status().isOk())));
         assertThat(pendingItems()).isEqualTo(2);
     }
 
@@ -231,7 +231,7 @@ class OrderCreateApiTest {
         return UUID.fromString(JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.orderId"));
     }
 
-    // 요청을 한꺼번에 보내고 응답에 나온 주문 식별자를 모은다. 오류 응답이 하나라도 있으면 실패한다.
+    // 요청을 한꺼번에 보내고 성공한 응답의 주문 식별자를 모은다. 겹쳐서 거절된 409가 아닌 오류가 있으면 실패한다.
     private Set<UUID> orderConcurrently(List<UUID[]> requests) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         try (ExecutorService executor = Executors.newFixedThreadPool(requests.size())) {
@@ -239,12 +239,20 @@ class OrderCreateApiTest {
             for (UUID[] unitIds : requests)
                 futures.add(executor.submit(() -> {
                     start.await();
-                    return orderId(order(unitIds).andExpect(status().is2xxSuccessful()));
+                    ResultActions result = order(unitIds);
+                    if (result.andReturn().getResponse().getStatus() == 409) {
+                        result.andExpect(jsonPath("$.code").value("ORDER_PAYMENT_IN_PROGRESS"));
+                        return null;
+                    }
+                    return orderId(result.andExpect(status().is2xxSuccessful()));
                 }));
             start.countDown();
             Set<UUID> orderIds = ConcurrentHashMap.newKeySet();
-            for (Future<UUID> future : futures)
-                orderIds.add(future.get());
+            for (Future<UUID> future : futures) {
+                UUID orderId = future.get();
+                if (orderId != null)
+                    orderIds.add(orderId);
+            }
             return orderIds;
         }
     }
