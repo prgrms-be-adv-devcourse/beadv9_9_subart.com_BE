@@ -49,6 +49,15 @@ class OrderTest {
     }
 
     @Test
+    @DisplayName("가격이나 대여 시간이 0이거나 음수면 만들지 못한다")
+    void rejectsNonPositiveValues() {
+        assertThatIllegalArgumentException().isThrownBy(() -> Order.create(memberId, List.of(line("0"))));
+        assertThatIllegalArgumentException().isThrownBy(() -> Order.create(memberId, List.of(line("-700"))));
+        assertThatIllegalArgumentException().isThrownBy(() -> Order.create(memberId, List.of(line("700", 0))));
+        assertThatIllegalArgumentException().isThrownBy(() -> Order.create(memberId, List.of(line("700", -1))));
+    }
+
+    @Test
     @DisplayName("결제가 확정되면 모든 항목이 함께 PAID가 되고 끝나는 시각이 채워진다")
     void paysItemsTogether() {
         Order order = Order.create(memberId, List.of(line("700"), line("1000")));
@@ -78,6 +87,10 @@ class OrderTest {
     }
 
     private static OrderLine line(String price) {
-        return new OrderLine(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal(price), 259_200);
+        return line(price, 259_200);
+    }
+
+    private static OrderLine line(String price, long durationSeconds) {
+        return new OrderLine(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal(price), durationSeconds);
     }
 }

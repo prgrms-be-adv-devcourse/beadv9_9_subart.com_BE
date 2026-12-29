@@ -48,6 +48,11 @@ public class OrderItem {
 
     // 주문(Order.create)을 거쳐서만 만든다. 상태를 바꾸는 메서드도 Order만 부른다
     static OrderItem create(Order order, OrderLine line) {
+        if (line.price().signum() <= 0)
+            throw new IllegalArgumentException("회차 가격은 0보다 커야 함: " + line.price());
+        if (line.durationSeconds() <= 0)
+            throw new IllegalArgumentException("대여 시간은 0보다 커야 함: " + line.durationSeconds());
+
         OrderItem item = new OrderItem();
         item.order = order;
         item.memberId = order.getMemberId();
