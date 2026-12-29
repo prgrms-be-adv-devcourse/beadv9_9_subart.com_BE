@@ -22,7 +22,8 @@
 | 카드 전액 또는 예치금 전액으로만 낸다. 포인트는 예치금 결제에서만 쓴다 | 제안 |
 | 지갑은 잔액 컬럼 두 개로 두고 조건부 업데이트로 차감한다 | 제안 |
 | PG를 부르기 전에 `APPROVING`으로 바꿔 커밋한다 | 제안 |
-| 결제 후 7일 안의 미열람 회차만 환불하고 충전은 환불하지 않는다 | 제안 |
+| 환불할 수 있는 기간은 결제 후 72시간이다 | 정산 담당이 [확정된 값으로 알렸고](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254) 주문 담당이 확인했다 |
+| 읽지 않은 회차만 환불하고 충전은 환불하지 않는다 | 제안 |
 
 "제안"은 바뀔 수 있다. "팀 확인"은 2026-12-28에 주문 담당이 결제·정산 담당(Q2)과 음악 담당(회차 대여만 파는 것, Q3)에게 확인한 것이며, [이슈 56의 댓글](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/56#issuecomment-8141602643)에 기록돼 있다.
 
@@ -42,14 +43,14 @@
 | Q13 | 한 주문의 회차는 최대 50개다. 2026-12-29에 주문 담당이 정했다 | 없음 |
 | Q26 | 주문 내역 조회를 MVP에 넣는다. 2026-12-29에 주문 담당이 정했다 | 목록 응답의 모양은 초안이다 (Q12) |
 | Q38 | 여러 회차 가운데 일부 때문에 주문을 거절할 때 어느 회차인지 알려 주지 않는다. 2026-12-29에 주문 담당이 정했다 | 알려 주려면 공통 오류 형식에 담을 자리를 팀과 정해야 한다 |
+| Q5 | 예치금 환불은 `RefundCompleted`만 보낸다. 정산이 보류 없이 완료만 받아도 안에서 보류를 걸고 바로 배분을 무효로 바꾼다. 2026-12-29에 [정산 담당이 답했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254) | 정산의 구현이 남았다. 그전에는 정산 API가 404를 준다 |
+| Q27 | 정산에는 `outbox_event`를 거쳐 Kafka 이벤트로 보낸다. Kafka가 들어오기 전에 정산의 API를 따로 호출하지 않는다. 포인트로 낸 금액도 배분 기준액에 넣는다. 이벤트의 `price`는 결제 수단과 상관없이 회차 가격 전액이다. 2026-12-29에 주문 담당이 정했다 | `outbox_event`와 Kafka는 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다. Kafka를 쓸 곳과 토픽은 [이슈 118](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/118)에서 먼저 정의한다. 그전에는 확정된 매출이 정산에 가지 않는다. 정산은 Kafka가 들어오면 이벤트 수신을 더한다 |
 
 ## 충돌
 
 | 번호 | 내용 | 누구와 |
 |---|---|---|
-| Q4 | **환불을 거절당한 뒤 다시 요청할 때.** 설계안은 같은 `refund` 행을 다시 쓴다. 그러면 `refundId`가 같아서 정산의 `payout_hold (payment_id, source_key = REFUND:{refundId})` 유니크 때문에 두 번째 보류를 새로 만들 수 없다 | 결제, 정산 |
-| Q5 | **예치금 환불의 이벤트.** 설계안은 `RefundCompleted`만 보낸다. 정산 계획에서 배분을 무효로 하는 전이는 `HELD → VOID`뿐이라, 보류 없이 완료만 받았을 때의 처리를 확인해야 한다 | 정산 |
-| Q27 | **정산과의 연동 방식.** 설계안은 `outbox_event`를 거쳐 이벤트로 보낸다. 정산은 `POST /internal/settlements/allocations`를 호출받는 것으로 시작할 계획이고, 주문이 이벤트로 보내기로 하면 받는 쪽을 바꾸겠다고 했다([이슈 73](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/73), [76](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/76)). 정산이 확인을 요청한 것은 호출 시점, 포인트로 낸 금액을 기준액에 넣는지, 이벤트로 보낼 계획인지다 | 정산 |
+| Q4 | **환불을 거절당한 뒤 다시 요청할 때.** 설계안은 같은 `refund` 행을 다시 써서 `refundId`가 같다. 정산은 [그래도 된다고 답했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254). 유니크를 `(allocation_id, source_key)`로 바꿨고, 풀렸던 보류를 다시 거는 기능은 [PR 113](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/113)에 있다. 남은 것은 두 가지다. 행을 다시 쓸지 결제 담당이 확인해야 한다. 늦게 온 첫 번째 `RefundRejected`가 두 번째 보류를 풀지 않도록 같은 환불의 이벤트 순서를 지키는 방법도 정해야 한다 | 결제, 정산 |
 
 ## 미정
 
@@ -60,7 +61,7 @@
 | Q6 | 결제·충전·환불·지갑의 API, 오류 코드, 인수 조건 | 결제 | 없음 | |
 | Q7 | 충전액 5%와 환불에서 포인트의 원 미만 처리. `point_balance`는 정수다 | 결제 | 없음 | |
 | Q8 | `payment_key`의 암호화 방식. 결과가 매번 달라지면 유니크가 중복을 막지 못한다 | 결제 | 없음 | |
-| Q9 | 대여 기간이 끝난 미열람 회차도 7일 안이면 환불하는지. 환불한다면 기간이 끝난 회차의 열람 정지 요청에도 `content-service`가 읽었는지 답해야 한다 | 결제, 콘텐츠(소설) | 없음 | 6단계 전 |
+| Q9 | 대여 기간이 끝난 미열람 회차도 결제 후 72시간 안이면 환불하는지. 대여 시간(Q10)이 72시간 이상이면 이런 회차가 생기지 않는다. 환불한다면 기간이 끝난 회차의 열람 정지 요청에도 `content-service`가 읽었는지 답해야 한다 | 결제, 콘텐츠(소설) | 없음 | 6단계 전 |
 | Q10 | 대여 시간의 값과 그 값을 두는 곳. 가격은 Q29에서 정했다 | 콘텐츠(소설) | `UnitReader`의 임시 구현이 고정값을 준다 | 실제 연동 전 |
 | Q12 | 목록 응답의 모양 (이슈 39) | 팀 | 쪽을 나누는 목록은 `items`, `page`(0부터), `size`, `totalElements`, `totalPages`로 감싸고, 나누지 않는 목록은 배열을 그대로 준다. 주문 담당의 초안이다 | 실제 연동 전 |
 | Q14 | 로그인 헤더의 이름과 값 (이슈 39) | user-service | `memberId` 헤더 | 실제 연동 전 |
@@ -68,7 +69,7 @@
 | Q18 | 결제 만료 30분(임의 값)과 PG 인증 유효 시간, PG 조회 주기와 `APPROVING` 대기 시간 | 결제 | 30분. 조회 주기는 없음 | |
 | Q19 | 포인트 지급률 5%(임의 값). 만료가 없어 미사용 포인트가 계속 쌓이는 것을 팀이 아는지 | 팀 | 5%, 만료 없음 | |
 | Q20 | 충전 캐시를 환불하지 않는 것이 법적으로 가능한지 (전자상거래법 청약철회) | 팀 | 환불하지 않는다 | |
-| Q21 | 이벤트 이름과 담을 항목 | 정산 | [결제 spec.md](payment/spec.md#9-다른-서비스에-보내는-이벤트) 9장의 항목 | |
+| Q21 | `PaymentConfirmed`에 담을 항목. 정산의 배분 API는 매출 유형(`revenueSourceType`)도 받는데 이벤트에는 없다. 환불 이벤트 세 개의 항목은 [정산이 충분하다고 답했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254) | 정산 | [결제 spec.md](payment/spec.md#9-다른-서비스에-보내는-이벤트) 9장의 항목 | |
 | Q22 | 아웃박스 릴레이를 폴링으로 할지 CDC로 할지 | 콘텐츠(소설) | [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)의 계획은 폴링이다 | |
 | Q23 | 결제 테이블과 `outbox_event`에서 NULL 허용이 적혀 있지 않은 컬럼. 나머지 주문 테이블은 PR 75에서 정했다 | 결제. `outbox_event`는 직접 | [결제 erd.md](payment/erd.md#컬럼)와 [주문 erd.md](order/erd.md#컬럼)에 "미정"으로 표시 | 각 테이블을 만들기 전 |
 | Q24 | PG 승인 뒤 주문이 이미 `FAILED`라 결제 확정이 롤백됐을 때, 승인된 돈을 어떻게 처리하는지 | 결제 | 없음 | |
