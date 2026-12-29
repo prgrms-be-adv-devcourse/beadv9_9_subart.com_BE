@@ -112,11 +112,10 @@ class RefundHoldApiTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.orderItemId").value(orderItemId.toString()))
             .andExpect(jsonPath("$.refundId").value(refundId.toString()))
-            .andExpect(jsonPath("$.count").value(1))
-            .andExpect(jsonPath("$.holds[0].allocationId").value(allocationId.toString()))
-            .andExpect(jsonPath("$.holds[0].creatorId").value(creatorId.toString()))
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("HELD"))
-            .andExpect(jsonPath("$.holds[0].active").value(true));
+            .andExpect(jsonPath("$.allocationId").value(allocationId.toString()))
+            .andExpect(jsonPath("$.creatorId").value(creatorId.toString()))
+            .andExpect(jsonPath("$.allocationStatus").value("HELD"))
+            .andExpect(jsonPath("$.active").value(true));
 
         assertThat(allocationStatus(allocationId)).isEqualTo("HELD");
         Map<String, Object> row = holdRow(allocationId);
@@ -146,7 +145,7 @@ class RefundHoldApiTest {
 
         hold()
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].active").value(true));
+            .andExpect(jsonPath("$.active").value(true));
 
         assertThat(countHolds(allocationId)).isEqualTo(1);
     }
@@ -184,20 +183,17 @@ class RefundHoldApiTest {
     }
 
     @Test
-    @DisplayName("창작자가 여럿인 주문 항목은 배분마다 보류를 건다")
-    void holdsEveryAllocationOfOrderItem() throws Exception {
-        UUID otherCreator = UUID.randomUUID();
+    @DisplayName("주문 항목 하나에 배분이 여러 건이면 잘못 들어온 데이터로 보고 500으로 멈추고 아무것도 바꾸지 않는다")
+    void stopsWhenOrderItemHasSeveralAllocations() throws Exception {
         UUID first = allocate(orderItemId, creatorId, "1000");
-        UUID second = allocate(orderItemId, otherCreator, "1000");
+        UUID second = allocate(orderItemId, UUID.randomUUID(), "1000");
 
-        hold()
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.count").value(2));
+        hold().andExpect(status().isInternalServerError());
 
-        assertThat(allocationStatus(first)).isEqualTo("HELD");
-        assertThat(allocationStatus(second)).isEqualTo("HELD");
-        assertThat(holdRow(first).get("creator_id")).isEqualTo(creatorId);
-        assertThat(holdRow(second).get("creator_id")).isEqualTo(otherCreator);
+        assertThat(allocationStatus(first)).isEqualTo("CALCULATED");
+        assertThat(allocationStatus(second)).isEqualTo("CALCULATED");
+        assertThat(countHolds(first)).isZero();
+        assertThat(countHolds(second)).isZero();
     }
 
     @Test
@@ -268,9 +264,9 @@ class RefundHoldApiTest {
 
         release("SUCCEEDED")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("VOID"))
-            .andExpect(jsonPath("$.holds[0].active").value(false))
-            .andExpect(jsonPath("$.holds[0].releasedAt").isNotEmpty());
+            .andExpect(jsonPath("$.allocationStatus").value("VOID"))
+            .andExpect(jsonPath("$.active").value(false))
+            .andExpect(jsonPath("$.releasedAt").isNotEmpty());
 
         assertThat(allocationStatus(held)).isEqualTo("VOID");
         assertThat(holdRow(held).get("is_active")).isEqualTo(false);
@@ -298,8 +294,8 @@ class RefundHoldApiTest {
 
         release("FAILED")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("BATCHED"))
-            .andExpect(jsonPath("$.holds[0].active").value(false));
+            .andExpect(jsonPath("$.allocationStatus").value("BATCHED"))
+            .andExpect(jsonPath("$.active").value(false));
 
         assertThat(allocationStatus(held)).isEqualTo("BATCHED");
         assertThat(settlementStatus(settlementId)).isEqualTo("READY");
@@ -322,7 +318,7 @@ class RefundHoldApiTest {
 
         release("FAILED")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("CALCULATED"));
+            .andExpect(jsonPath("$.allocationStatus").value("CALCULATED"));
 
         UUID settlementId = createSettlement();
 
@@ -354,7 +350,7 @@ class RefundHoldApiTest {
 
         send(PATH + "/release", releaseBody(otherOrderItem, otherRefund, "FAILED"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("BATCHED"));
+            .andExpect(jsonPath("$.allocationStatus").value("BATCHED"));
 
         assertThat(totalAmount(settlementId)).isEqualByComparingTo("2800");
         assertThat(excludedAllocationIds(settlementId)).containsExactly(first);
@@ -372,7 +368,7 @@ class RefundHoldApiTest {
 
         release("SUCCEEDED")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("VOID"));
+            .andExpect(jsonPath("$.allocationStatus").value("VOID"));
 
         assertThat(allocationStatus(held)).isEqualTo("VOID");
         assertThat(paidAmount(settlementId)).isEqualByComparingTo("1200");
@@ -408,8 +404,8 @@ class RefundHoldApiTest {
 
         release("SUCCEEDED")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("VOID"))
-            .andExpect(jsonPath("$.holds[0].active").value(false));
+            .andExpect(jsonPath("$.allocationStatus").value("VOID"))
+            .andExpect(jsonPath("$.active").value(false));
 
         assertThat(holdRow(allocationId).get("released_at")).isEqualTo(releasedAt);
     }
@@ -423,8 +419,8 @@ class RefundHoldApiTest {
 
         hold()
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("HELD"))
-            .andExpect(jsonPath("$.holds[0].active").value(true));
+            .andExpect(jsonPath("$.allocationStatus").value("HELD"))
+            .andExpect(jsonPath("$.active").value(true));
 
         assertThat(countHolds(allocationId)).isEqualTo(1);
         assertThat(holdRow(allocationId).get("is_active")).isEqualTo(true);
@@ -444,11 +440,11 @@ class RefundHoldApiTest {
         holdAt(requested).andExpect(status().isCreated());
         holdAt(requestedAgain)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].active").value(true));
+            .andExpect(jsonPath("$.active").value(true));
         releaseAt("FAILED", rejected)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("HELD"))
-            .andExpect(jsonPath("$.holds[0].active").value(true));
+            .andExpect(jsonPath("$.allocationStatus").value("HELD"))
+            .andExpect(jsonPath("$.active").value(true));
 
         assertThat(allocationStatus(allocationId)).isEqualTo("HELD");
         assertThat(holdRow(allocationId).get("is_active")).isEqualTo(true);
@@ -457,8 +453,8 @@ class RefundHoldApiTest {
         // 다시 요청한 환불의 결과는 반영된다
         releaseAt("SUCCEEDED", requestedAgain.plusSeconds(600))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("VOID"))
-            .andExpect(jsonPath("$.holds[0].active").value(false));
+            .andExpect(jsonPath("$.allocationStatus").value("VOID"))
+            .andExpect(jsonPath("$.active").value(false));
     }
 
     @Test
@@ -472,8 +468,8 @@ class RefundHoldApiTest {
 
         holdAt(requested)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("CALCULATED"))
-            .andExpect(jsonPath("$.holds[0].active").value(false));
+            .andExpect(jsonPath("$.allocationStatus").value("CALCULATED"))
+            .andExpect(jsonPath("$.active").value(false));
 
         assertThat(allocationStatus(allocationId)).isEqualTo("CALCULATED");
         assertThat(holdRow(allocationId).get("is_active")).isEqualTo(false);
@@ -488,8 +484,8 @@ class RefundHoldApiTest {
 
         hold()
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("VOID"))
-            .andExpect(jsonPath("$.holds[0].active").value(false));
+            .andExpect(jsonPath("$.allocationStatus").value("VOID"))
+            .andExpect(jsonPath("$.active").value(false));
 
         assertThat(allocationStatus(allocationId)).isEqualTo("VOID");
     }
