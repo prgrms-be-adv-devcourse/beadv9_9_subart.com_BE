@@ -80,7 +80,7 @@
 
 ## 4. 불변 조건
 
-- **I1.** 주문에는 항목이 하나 이상 있고, 한 주문에 같은 회차가 두 번 들어가지 않는다. (제안)
+- **I1.** 주문에는 항목이 하나 이상 있고, 한 주문에 같은 회차가 두 번 들어가지 않는다. (제안) 회차는 최대 50개다. (Q13)
 - **I2.** `total_amount`는 항목 `price`의 합과 같다.
 - **I3.** `price`, `creator_id`, `duration_seconds`는 주문 시점 값이며 이후 바뀌지 않는다.
 - **I4.** 클라이언트가 보낸 금액은 받지 않는다. 가격은 서버가 읽는다.
@@ -91,7 +91,7 @@
 - **I9.** 금액은 `BigDecimal`이며 비교는 `compareTo`로 한다. (팀)
 - **I10.** 이용권은 주문 항목마다 최대 하나다.
 
-`Order`와 `OrderItem`은 한 애그리거트이고 루트는 `Order`다. 항목은 `Order`의 메서드로만 만들고 바꾼다. I1의 회차 중복과 I2는 `Order.create`가 지킨다. `CartItem`과 `RentalEntitlement`는 각각 따로 애그리거트이며, 이용권은 주문 항목을 식별자로만 가리킨다.
+`Order`와 `OrderItem`은 한 애그리거트이고 루트는 `Order`다. 항목은 `Order`의 메서드로만 만들고 바꾼다. I1과 I2는 `Order.create`가 지킨다. `CartItem`과 `RentalEntitlement`는 각각 따로 애그리거트이며, 이용권은 주문 항목을 식별자로만 가리킨다.
 
 다른 패키지(`com.subart.payment`)의 테이블과 저장소는 직접 쓰지 않는다.
 

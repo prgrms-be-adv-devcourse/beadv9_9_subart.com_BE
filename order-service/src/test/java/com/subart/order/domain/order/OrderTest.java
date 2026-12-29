@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -41,6 +42,13 @@ class OrderTest {
     }
 
     @Test
+    @DisplayName("I1. 회차는 50개까지만 담을 수 있다")
+    void limitsUnitCount() {
+        assertThat(Order.create(memberId, lines(50)).getItems()).hasSize(50);
+        assertThatIllegalArgumentException().isThrownBy(() -> Order.create(memberId, lines(51)));
+    }
+
+    @Test
     @DisplayName("결제가 확정되면 모든 항목이 함께 PAID가 되고 끝나는 시각이 채워진다")
     void paysItemsTogether() {
         Order order = Order.create(memberId, List.of(line("700"), line("1000")));
@@ -63,6 +71,10 @@ class OrderTest {
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.FAILED);
         assertThat(order.getItems()).extracting(OrderItem::getStatus).containsOnly(OrderItemStatus.CANCELED);
+    }
+
+    private static List<OrderLine> lines(int count) {
+        return Stream.generate(() -> line("700")).limit(count).toList();
     }
 
     private static OrderLine line(String price) {
