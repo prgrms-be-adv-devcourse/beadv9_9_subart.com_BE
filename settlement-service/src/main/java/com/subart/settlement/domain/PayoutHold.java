@@ -50,15 +50,19 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
     @Column
     private Instant releasedAt;             // 해제 시각
 
+    @Column(nullable = false)
+    private Instant lastEventAt;            // 마지막으로 반영한 요청·결과가 일어난 시각. 이보다 늦지 않은 것은 반영하지 않는다
+
     public static final String REASON_REFUND = "REFUND";
 
     // 환불 요청으로 배분 한 건에 지급 보류를 건다. 창작자는 배분의 창작자를 그대로 복사한다.
     // 배분의 상태는 바꾸지 않는다. 호출하는 쪽이 이어서 allocation.hold()를 부른다.
     // 같은 배분·같은 환불로 두 번 만들어지는 것은 유니크 제약이 막는다
-    public static PayoutHold forRefund(Allocation allocation, UUID paymentId, UUID refundId) {
+    public static PayoutHold forRefund(Allocation allocation, UUID paymentId, UUID refundId, Instant occurredAt) {
         Objects.requireNonNull(allocation, "allocation");
         Objects.requireNonNull(paymentId, "paymentId");
         Objects.requireNonNull(refundId, "refundId");
+        Objects.requireNonNull(occurredAt, "occurredAt");
 
         PayoutHold hold = new PayoutHold();
         hold.id = UuidV7.generate();
@@ -68,6 +72,7 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
         hold.sourceKey = refundSourceKey(refundId);
         hold.reasonCode = REASON_REFUND;
         hold.isActive = true;
+        hold.lastEventAt = occurredAt;
         return hold;
     }
 
@@ -79,21 +84,46 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
 
     // 해제된 보류를 다시 건다. 환불이 거절된 뒤 같은 환불로 다시 요청이 왔을 때 쓴다.
     // 환불 식별자가 같아 보류를 새로 만들 수 없으므로(유니크 제약) 있던 보류를 되살린다
-    public void reactivate() {
+    public void reactivate(Instant occurredAt) {
         if (isActive) {
             throw new IllegalStateException("이미 보류 중이다");
         }
+        advanceTo(occurredAt);
         isActive = true;
         releasedAt = null;
     }
 
-    // 보류 해제. 환불이 성공하든 실패하든 결과가 나오면 해제한다
-    public void release(Instant now) {
+    // 보류 해제. 환불이 성공하든 실패하든 결과가 나오면 해제한다.
+    // now는 정산이 해제한 시각, occurredAt은 환불 결과가 나온 시각이다
+    public void release(Instant now, Instant occurredAt) {
         Objects.requireNonNull(now, "now");
         if (!isActive) {
             throw new IllegalStateException("이미 해제된 보류다");
         }
+        advanceTo(occurredAt);
         isActive = false;
         releasedAt = now;
+    }
+
+    // 이미 지난 요청·결과인가. 마지막으로 반영한 것과 시각이 같거나 더 이르면 지난 것이다.
+    //
+    // 환불이 거절된 뒤 다시 요청하면(2차) 환불 식별자가 1차와 같다.
+    // 최종 결과는 2차가 정하는데, 1차 거절이 늦게 도착하면 그것을 최종 결과로 알고 보류를 풀게 된다.
+    // 그래서 지난 것은 반영하지 않는다
+    public boolean isStale(Instant occurredAt) {
+        Objects.requireNonNull(occurredAt, "occurredAt");
+        return !occurredAt.isAfter(lastEventAt);
+    }
+
+    // 보류 중에 같은 환불의 더 새로운 요청이 왔다. 상태는 그대로 두고 시각만 옮긴다
+    public void touch(Instant occurredAt) {
+        advanceTo(occurredAt);
+    }
+
+    private void advanceTo(Instant occurredAt) {
+        if (isStale(occurredAt)) {
+            throw new IllegalStateException("이미 반영한 것보다 늦지 않은 시각이다");
+        }
+        lastEventAt = occurredAt;
     }
 }

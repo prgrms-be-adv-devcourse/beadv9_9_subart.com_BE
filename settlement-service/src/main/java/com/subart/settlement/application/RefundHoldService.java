@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -50,17 +51,19 @@ public class RefundHoldService {
         this.clock = clock;
     }
 
-    // 환불 요청: 주문 항목의 배분마다 보류를 건다. 같은 환불로 다시 불러도 보류는 배분마다 하나다
-    public RefundHoldCreation hold(UUID orderItemId, UUID paymentId, UUID refundId) {
-        return retryOnceOnConflict(() -> transactionTemplate.execute(status -> holdAll(orderItemId, paymentId, refundId)));
+    // 환불 요청: 주문 항목의 배분마다 보류를 건다. 같은 환불로 다시 불러도 보류는 배분마다 하나다.
+    // occurredAt은 환불 요청이 일어난 시각이다. 이미 반영한 것보다 늦지 않으면 반영하지 않는다
+    public RefundHoldCreation hold(UUID orderItemId, UUID paymentId, UUID refundId, Instant occurredAt) {
+        return retryOnceOnConflict(() -> transactionTemplate.execute(status -> holdAll(orderItemId, paymentId, refundId, occurredAt)));
     }
 
-    // 환불 결과: 보류를 풀고 배분을 무효(환불 성공) 또는 다시 정산 대상(환불 실패)으로 바꾼다
-    public List<RefundHoldInfo> release(UUID orderItemId, UUID refundId, RefundResult result) {
-        return retryOnceOnConflict(() -> transactionTemplate.execute(status -> releaseAll(orderItemId, refundId, result)));
+    // 환불 결과: 보류를 풀고 배분을 무효(환불 성공) 또는 다시 정산 대상(환불 실패)으로 바꾼다.
+    // occurredAt은 환불 결과가 나온 시각이다. 이미 반영한 것보다 늦지 않으면 반영하지 않는다
+    public List<RefundHoldInfo> release(UUID orderItemId, UUID refundId, RefundResult result, Instant occurredAt) {
+        return retryOnceOnConflict(() -> transactionTemplate.execute(status -> releaseAll(orderItemId, refundId, result, occurredAt)));
     }
 
-    private RefundHoldCreation holdAll(UUID orderItemId, UUID paymentId, UUID refundId) {
+    private RefundHoldCreation holdAll(UUID orderItemId, UUID paymentId, UUID refundId, Instant occurredAt) {
         // 1. 주문 항목의 배분을 찾는다. 창작자가 여럿이면 여러 건이다
         List<Allocation> allocations = findAllocations(orderItemId);
         String sourceKey = PayoutHold.refundSourceKey(refundId);
@@ -70,8 +73,16 @@ public class RefundHoldService {
         for (Allocation allocation : allocations) {
             Optional<PayoutHold> existing = payoutHoldRepository.findByAllocationIdAndSourceKey(allocation.getId(), sourceKey);
 
-            // 2. 같은 환불로 이미 보류 중이면 그대로 둔다(같은 요청이 다시 왔다)
+            // 2. 이미 반영한 것보다 늦지 않은 요청이면 그대로 둔다(같은 요청이 다시 왔거나, 지난 요청이 늦게 도착했다)
+            if (existing.isPresent() && existing.get().isStale(occurredAt)) {
+                holds.add(RefundHoldInfo.of(existing.get(), allocation));
+                continue;
+            }
+            // 같은 환불로 이미 보류 중이면 보류는 그대로 두고 시각만 옮긴다.
+            // 거절된 뒤 다시 온 요청이 앞선 거절보다 먼저 도착한 경우다. 시각을 옮겨 두면 늦게 올 그 거절이 보류를 풀지 못한다
             if (existing.isPresent() && existing.get().isActive()) {
+                existing.get().touch(occurredAt);
+                payoutHoldRepository.save(existing.get());
                 holds.add(RefundHoldInfo.of(existing.get(), allocation));
                 continue;
             }
@@ -88,9 +99,9 @@ public class RefundHoldService {
             PayoutHold hold;
             if (existing.isPresent()) {
                 hold = existing.get();
-                hold.reactivate();
+                hold.reactivate(occurredAt);
             } else {
-                hold = PayoutHold.forRefund(allocation, paymentId, refundId);
+                hold = PayoutHold.forRefund(allocation, paymentId, refundId, occurredAt);
             }
             payoutHoldRepository.save(hold);
             holds.add(RefundHoldInfo.of(hold, allocation));
@@ -124,7 +135,7 @@ public class RefundHoldService {
         allocationRepository.save(allocation);
     }
 
-    private List<RefundHoldInfo> releaseAll(UUID orderItemId, UUID refundId, RefundResult result) {
+    private List<RefundHoldInfo> releaseAll(UUID orderItemId, UUID refundId, RefundResult result, Instant occurredAt) {
         // 1. 주문 항목의 배분과, 그 환불로 건 보류를 찾는다
         List<Allocation> allocations = findAllocations(orderItemId);
         String sourceKey = PayoutHold.refundSourceKey(refundId);
@@ -134,8 +145,10 @@ public class RefundHoldService {
             PayoutHold hold = payoutHoldRepository.findByAllocationIdAndSourceKey(allocation.getId(), sourceKey)
                 .orElseThrow(() -> new BusinessException(SettlementErrorCode.REFUND_HOLD_NOT_FOUND));
 
-            // 2. 이미 푼 보류면 그대로 돌려준다(같은 결과가 다시 왔다)
-            if (!hold.isActive()) {
+            // 2. 이미 반영한 것보다 늦지 않은 결과면 그대로 돌려준다(같은 결과가 다시 왔거나, 지난 결과가 늦게 도착했다).
+            //    거절된 뒤 다시 요청한 환불의 보류를, 늦게 도착한 앞선 거절이 풀지 못하게 한다.
+            //    이미 푼 보류도 그대로 돌려준다
+            if (hold.isStale(occurredAt) || !hold.isActive()) {
                 holds.add(RefundHoldInfo.of(hold, allocation));
                 continue;
             }
@@ -153,7 +166,7 @@ public class RefundHoldService {
             allocationRepository.save(allocation);
 
             // 5. 보류를 푼다
-            hold.release(clock.instant());
+            hold.release(clock.instant(), occurredAt);
             payoutHoldRepository.save(hold);
             holds.add(RefundHoldInfo.of(hold, allocation));
         }

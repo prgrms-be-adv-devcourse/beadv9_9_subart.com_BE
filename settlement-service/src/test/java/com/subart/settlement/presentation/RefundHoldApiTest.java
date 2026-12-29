@@ -36,6 +36,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -88,6 +89,11 @@ class RefundHoldApiTest {
     private final UUID orderItemId = UUID.randomUUID();     // 환불하려는 주문 항목
     private final UUID paymentId = UUID.randomUUID();
     private final UUID refundId = UUID.randomUUID();
+
+    // 요청마다 1분씩 늦은 발생 시각을 붙인다. 보낸 순서가 일어난 순서다.
+    // 도착 순서가 뒤바뀐 경우는 시각을 직접 정해서 보낸다
+    private static final Instant FIRST_EVENT = Instant.parse("2026-12-03T04:00:00Z");
+    private final AtomicLong eventCount = new AtomicLong();
 
     MockMvc mockMvc;
 
@@ -344,6 +350,53 @@ class RefundHoldApiTest {
     }
 
     @Test
+    @DisplayName("거절된 뒤 다시 요청했는데 앞선 거절이 늦게 도착하면 보류를 풀지 않는다")
+    void lateRejectionDoesNotReleaseHoldOfNewRequest() throws Exception {
+        Instant requested = Instant.parse("2026-12-03T04:00:00Z");
+        Instant rejected = Instant.parse("2026-12-03T04:30:00Z");
+        Instant requestedAgain = Instant.parse("2026-12-03T05:00:00Z");
+        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+
+        // 일어난 순서는 요청 → 거절 → 다시 요청인데, 거절이 가장 늦게 도착했다
+        holdAt(requested).andExpect(status().isCreated());
+        holdAt(requestedAgain)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.holds[0].active").value(true));
+        releaseAt("FAILED", rejected)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.holds[0].allocationStatus").value("HELD"))
+            .andExpect(jsonPath("$.holds[0].active").value(true));
+
+        assertThat(allocationStatus(allocationId)).isEqualTo("HELD");
+        assertThat(holdRow(allocationId).get("is_active")).isEqualTo(true);
+        assertThat(holdRow(allocationId).get("released_at")).isNull();
+
+        // 다시 요청한 환불의 결과는 반영된다
+        releaseAt("SUCCEEDED", requestedAgain.plusSeconds(600))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.holds[0].allocationStatus").value("VOID"))
+            .andExpect(jsonPath("$.holds[0].active").value(false));
+    }
+
+    @Test
+    @DisplayName("거절된 뒤에 앞선 환불 요청이 다시 도착해도 보류를 다시 걸지 않는다")
+    void lateRequestDoesNotReholdAfterRejection() throws Exception {
+        Instant requested = Instant.parse("2026-12-03T04:00:00Z");
+        Instant rejected = Instant.parse("2026-12-03T04:30:00Z");
+        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        holdAt(requested).andExpect(status().isCreated());
+        releaseAt("FAILED", rejected).andExpect(status().isOk());
+
+        holdAt(requested)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.holds[0].allocationStatus").value("CALCULATED"))
+            .andExpect(jsonPath("$.holds[0].active").value(false));
+
+        assertThat(allocationStatus(allocationId)).isEqualTo("CALCULATED");
+        assertThat(holdRow(allocationId).get("is_active")).isEqualTo(false);
+    }
+
+    @Test
     @DisplayName("환불이 끝난 배분에 같은 환불로 다시 요청하면 200이고 배분은 VOID 그대로다")
     void holdAfterRefundSucceededChangesNothing() throws Exception {
         UUID allocationId = allocate(orderItemId, creatorId, "1000");
@@ -438,6 +491,13 @@ class RefundHoldApiTest {
         send(PATH + "/release", "{\"orderItemId\": \"" + orderItemId + "\", \"refundId\": \"" + refundId + "\"}")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        // 발생 시각이 없다
+        send(PATH, "{\"orderItemId\": \"" + orderItemId + "\", \"paymentId\": \"" + paymentId + "\", \"refundId\": \"" + refundId + "\"}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        send(PATH + "/release", "{\"orderItemId\": \"" + orderItemId + "\", \"refundId\": \"" + refundId + "\", \"refundResult\": \"FAILED\"}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         send(PATH + "/release", releaseBody(orderItemId, refundId, "CANCELLED"))
             .andExpect(status().isBadRequest());
     }
@@ -478,16 +538,38 @@ class RefundHoldApiTest {
         return send(PATH, holdBody(orderItemId, paymentId, refundId));
     }
 
+    private ResultActions holdAt(Instant occurredAt) throws Exception {
+        return send(PATH, holdBody(orderItemId, paymentId, refundId, occurredAt));
+    }
+
     private ResultActions release(String refundResult) throws Exception {
         return send(PATH + "/release", releaseBody(orderItemId, refundId, refundResult));
     }
 
+    private ResultActions releaseAt(String refundResult, Instant occurredAt) throws Exception {
+        return send(PATH + "/release", releaseBody(orderItemId, refundId, refundResult, occurredAt));
+    }
+
+    private Instant nextEventTime() {
+        return FIRST_EVENT.plusSeconds(60 * eventCount.getAndIncrement());
+    }
+
     private String holdBody(UUID orderItem, UUID payment, UUID refund) {
-        return "{\"orderItemId\": \"" + orderItem + "\", \"paymentId\": \"" + payment + "\", \"refundId\": \"" + refund + "\"}";
+        return holdBody(orderItem, payment, refund, nextEventTime());
+    }
+
+    private String holdBody(UUID orderItem, UUID payment, UUID refund, Instant occurredAt) {
+        return "{\"orderItemId\": \"" + orderItem + "\", \"paymentId\": \"" + payment + "\", \"refundId\": \"" + refund
+            + "\", \"occurredAt\": \"" + occurredAt + "\"}";
     }
 
     private String releaseBody(UUID orderItem, UUID refund, String refundResult) {
-        return "{\"orderItemId\": \"" + orderItem + "\", \"refundId\": \"" + refund + "\", \"refundResult\": \"" + refundResult + "\"}";
+        return releaseBody(orderItem, refund, refundResult, nextEventTime());
+    }
+
+    private String releaseBody(UUID orderItem, UUID refund, String refundResult, Instant occurredAt) {
+        return "{\"orderItemId\": \"" + orderItem + "\", \"refundId\": \"" + refund + "\", \"refundResult\": \"" + refundResult
+            + "\", \"occurredAt\": \"" + occurredAt + "\"}";
     }
 
     private ResultActions send(String path, String body) throws Exception {

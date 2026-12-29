@@ -40,7 +40,8 @@ public class RefundHoldController {
         - 배분이 집계 중(`DRAFT`)인 정산서에 들어 있으면 정산서에서 뺀다.
         - 배분이 확정한(`READY`) 정산서에 들어 있으면 그 정산서를 `HELD`로 바꾼다.
         - 같은 `refundId`로 다시 불러도 보류는 배분마다 하나다. 이미 보류 중이면 `200`으로 있는 보류를 돌려준다.
-        - 환불이 거절된 뒤 같은 `refundId`로 다시 요청하면 풀렸던 보류를 다시 건다(`201`).""")
+        - 환불이 거절된 뒤 같은 `refundId`로 다시 요청하면 풀렸던 보류를 다시 건다(`201`).
+        - `occurredAt`이 같은 환불에서 이미 반영한 것보다 늦지 않으면 바꾸지 않고 지금 상태를 돌려준다(`200`). 늦게 도착한 지난 요청이다.""")
     @ApiResponse(responseCode = "201", description = "보류를 걸었다",
         content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RefundHoldListResponse.class)))
     @ApiResponse(responseCode = "200", description = "같은 환불로 이미 걸려 있던 보류",
@@ -53,7 +54,8 @@ public class RefundHoldController {
         content = @Content(mediaType = PROBLEM_JSON))
     @PostMapping
     public ResponseEntity<RefundHoldListResponse> create(@Valid @RequestBody CreateRefundHoldRequest request) {
-        RefundHoldCreation creation = refundHoldService.hold(request.orderItemId(), request.paymentId(), request.refundId());
+        RefundHoldCreation creation = refundHoldService.hold(
+            request.orderItemId(), request.paymentId(), request.refundId(), request.occurredAt());
         HttpStatus status = creation.created() ? HttpStatus.CREATED : HttpStatus.OK;
         return ResponseEntity.status(status)
             .body(RefundHoldListResponse.of(request.orderItemId(), request.refundId(), creation.holds()));
@@ -65,7 +67,8 @@ public class RefundHoldController {
         - `SUCCEEDED`: 배분을 무효(`VOID`)로 바꾼다. 창작자에게 지급하지 않는다.
         - `FAILED`: 배분을 `CALCULATED`로 되돌린다. 다음 월 정산서 생성 때 다시 들어간다.
         - 배분이 든 정산서가 `HELD`였으면 `DRAFT`로 되돌리고 보류 중인 배분을 뺀다. 그 정산서는 다시 확정해야 지급된다.
-        - 이미 푼 보류에 다시 부르면 바꾸지 않고 지금 상태를 돌려준다.""")
+        - 이미 푼 보류에 다시 부르면 바꾸지 않고 지금 상태를 돌려준다.
+        - `occurredAt`이 같은 환불에서 이미 반영한 것보다 늦지 않으면 바꾸지 않고 지금 상태를 돌려준다. 거절된 뒤 다시 요청한 환불의 보류를, 늦게 도착한 앞선 거절이 풀지 않는다.""")
     @ApiResponse(responseCode = "200", description = "푼 보류와 배분의 상태",
         content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RefundHoldListResponse.class)))
     @ApiResponse(responseCode = "400", description = "필수 값이 없거나(`VALIDATION_FAILED`) 형식이 틀렸다(`BAD_REQUEST`)",
@@ -78,6 +81,6 @@ public class RefundHoldController {
     @PostMapping("/release")
     public RefundHoldListResponse release(@Valid @RequestBody ReleaseRefundHoldRequest request) {
         return RefundHoldListResponse.of(request.orderItemId(), request.refundId(),
-            refundHoldService.release(request.orderItemId(), request.refundId(), request.refundResult()));
+            refundHoldService.release(request.orderItemId(), request.refundId(), request.refundResult(), request.occurredAt()));
     }
 }
