@@ -300,7 +300,7 @@ class AllocationTest {
         }
 
         @Test
-        @DisplayName("지급이 끝난 배분은 무효로 바꿀 수 없다 (음수 조정으로 되돌린다)")
+        @DisplayName("지급이 끝난 배분은 무효로 바꿀 수 없다")
         void rejectsSettledAllocation() {
             Allocation allocation = allocationIn(AllocationStatus.SETTLED);
 
