@@ -9,6 +9,7 @@ public enum OrderErrorCode implements ErrorCode {
     ORDER_NOT_FOUND(ErrorCategory.NOT_FOUND, "주문을 찾을 수 없습니다."),
     CART_ITEM_DUPLICATED(ErrorCategory.CONFLICT, "이미 장바구니에 담은 회차입니다."),
     UNIT_NOT_FOR_SALE(ErrorCategory.CONFLICT, "주문할 수 없는 회차가 있습니다."),
+    UNIT_LOOKUP_FAILED(ErrorCategory.UNAVAILABLE, "회차 정보를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
     UNIT_ALREADY_RENTED(ErrorCategory.CONFLICT, "이미 대여 중인 회차가 있습니다."),
     ORDER_PAYMENT_IN_PROGRESS(ErrorCategory.CONFLICT, "같은 회차가 든 다른 주문의 결제를 확인하고 있습니다. 잠시 뒤 다시 시도해 주세요.");
 

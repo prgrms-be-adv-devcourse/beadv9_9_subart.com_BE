@@ -10,7 +10,7 @@
 | [결제 spec.md](../payment/spec.md) | 결제, 충전, 환불의 규칙과 다른 서비스에 보내는 이벤트 |
 | [open-questions.md](../open-questions.md) | 아직 정하지 않은 것(Q번호)과 팀 확인 상태 |
 
-**지금 상태:** 장바구니, 주문 생성, 주문 조회 API가 있고 결제 결과를 주문에 반영한다. 회차 정보와 결제는 임시 구현을 쓴다. 외부 이벤트 저장과 환불은 없다. 테이블 목록과 회차 대여만 파는 것은 팀 확인을 마쳤고, 나머지 규칙은 주문·결제 담당자끼리 정리한 안이라 바뀔 수 있다.
+**지금 상태:** 장바구니, 주문 생성, 주문 조회 API가 있고 결제 결과를 주문에 반영한다. 회차 정보는 `content-service`에서 조회하고, 결제는 임시 구현을 쓴다. 외부 이벤트 저장과 환불은 없다. 테이블 목록과 회차 대여만 파는 것은 팀 확인을 마쳤고, 나머지 규칙은 주문·결제 담당자끼리 정리한 안이라 바뀔 수 있다.
 
 ## 읽는 법
 
@@ -99,7 +99,7 @@
 
 동시 요청에서 중복 주문이 생기지 않으려면 순서가 중요하다.
 
-1. **트랜잭션 밖:** 회차 정보를 조회한다. 없거나 팔지 않는 회차가 하나라도 있으면 전체를 거절한다.
+1. **트랜잭션 밖:** 회차 정보를 조회한다. 조회하지 못하면 503으로 끝낸다. 없거나 팔지 않는 회차가 하나라도 있으면 전체를 거절한다.
 2. **트랜잭션 시작.** 요청한 회차 가운데 내 `PENDING` 항목이 있는 주문을 찾는다.
 
    | 기존 주문 | 결제 상태 | 처리 |
@@ -209,9 +209,20 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 대여 중인지를 이용�
 | 필요한 값 | 지금 상태 | 임시 |
 |---|---|---|
 | 회원 식별자 | 로그인 헤더가 정해지지 않았다 (이슈 39, Q14) | `memberId` 헤더(UUID). 음악의 `creatorId`와 같은 방식이며 개발 단계에서만 쓴다 |
-| 회차의 판매 여부, 창작자, 가격, 대여 시간 | 가격은 `content-service`가 회차 정보와 함께 갖는다 (Q29). 하지만 `novel` 패키지에 아직 엔터티와 API가 없다. 대여 시간의 값은 미정이다 (Q10) | application에 `UnitReader` 인터페이스를 두고 임시 구현을 쓴다. 실제 API 경로를 추측해서 적지 않는다 |
+| 회차의 판매 여부, 창작자, 가격, 대여 시간 | 가격은 `content-service`가 회차 정보와 함께 갖는다 (Q29). 조회 API는 [이슈 117](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/117)에서 만든다. 대여 시간의 값은 미정이다 (Q10) | 없음. `ContentUnitReader`가 `GET /internal/contents/sellable`을 부른다 |
 
-`UnitReader`가 돌려주는 값: `unitId`, `creatorId`, `price`, `durationSeconds`, `onSale`. 무료 회차(1화)는 `onSale = false`로 본다. (제안)
+`UnitReader`가 돌려주는 값: `unitId`, `creatorId`, `price`, `durationSeconds`, `onSale`. 무료 회차는 `onSale = false`로 본다. (제안)
+
+`content-service`의 응답은 아래 약속을 지켜야 한다. 어긴 응답이 오거나 응답이 없으면 주문을 만들지 않고 503 `UNIT_LOOKUP_FAILED`로 답한다. (제안, [이슈 117](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/117), Q39)
+
+| 항목 | 약속 |
+|---|---|
+| `unitId` | 요청한 회차만, 한 번씩만 답한다 |
+| `onSale` | 공개됐고, 유료이고, 가격이 있을 때만 `true`다 |
+| `price`, `creatorId` | `onSale = true`면 반드시 있다. `price`는 0보다 크다 |
+| `durationSeconds` | 초 단위다. `onSale = true`면 0보다 크다. 72시간은 259200이다 |
+| 없는 회차 | 결과에서 뺀다. 주문은 `UNIT_NOT_FOR_SALE`로 거절한다 |
+| 일부를 조회하지 못함 | 빼지 않고 요청 전체를 오류로 답한다 |
 
 가격은 회차마다 다를 수 있고, 대여 시간은 모든 회차가 같다. 대여 시간도 나중에 바뀔 수 있으므로 `order_item`에 주문 시점 값을 남긴다.
 
@@ -267,9 +278,9 @@ B1과 B4는 주문과 결제를 함께 띄운 통합 테스트로도 확인한�
 |---|---|---|---|
 | 1 | Flyway 테이블, 엔터티와 상태 전이 | 매핑 `validate` 통과, 3장의 전이 단위 테스트 | 완료 |
 | 2 | 장바구니 API | D2 | 완료 |
-| 3 | 주문 생성 (`PaymentFacade`는 임시 구현) | A1~A8 | 완료. `UnitReader`와 `PaymentFacade`는 임시 구현이다 |
+| 3 | 주문 생성 (`PaymentFacade`는 임시 구현) | A1~A8 | 완료. `PaymentFacade`는 임시 구현이다 |
 | 4 | 결제 확정·실패 리스너, 이용권 생성, 외부 이벤트 저장 | B1~B6 | 리스너와 이용권 생성은 완료. 같은 트랜잭션에서 `EntitlementService.grant(paidItems, paidAt)`를 부른다. 외부 이벤트 저장이 남아 B1, B2, B4에서 외부 이벤트 부분은 아직 확인하지 않았다. `outbox_event`와 `EntitlementGranted`는 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만들고, `PaymentConfirmed`는 그 뒤에 리스너에서 저장한다 |
 | 5 | 주문 조회 API | D1 | 완료. 목록 응답의 모양은 초안이다 (Q12) |
 | 6 | 환불 요청 접수, 환불 결과 리스너 | C1~C6 | `content-service`의 열람 정지 API가 먼저 정해져야 한다 (Q30) |
 
-2~5단계는 `content-service`의 조회 API가 생기고 대여 시간의 값(Q10)이 정해지면 `UnitReader`의 임시 구현만 갈아 끼우면 된다.
+회차 정보는 `ContentUnitReader`가 `content-service`에서 조회한다. 대여 시간의 값(Q10)이 바뀌어도 주문 코드는 바뀌지 않는다.

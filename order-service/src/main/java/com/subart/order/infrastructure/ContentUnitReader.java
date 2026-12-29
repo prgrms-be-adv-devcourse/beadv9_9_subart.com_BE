@@ -1,28 +1,59 @@
 package com.subart.order.infrastructure;
 
+import com.subart.common.error.BusinessException;
 import com.subart.order.application.order.UnitReader;
 import com.subart.order.application.order.UnitSnapshot;
+import com.subart.order.domain.OrderErrorCode;
+import com.subart.order.infrastructure.ContentUnitClient.UnitResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
 
-import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
-// 임시 구현. 어떤 회차든 700원에 72시간 대여로 팔고 있다고 답한다. 값은 정해진 것이 아니다(Q10).
-// content-service에 회차 조회 API가 아직 없다. API가 생기면 그것을 부르는 어댑터로 바꾼다. 쓰는 쪽은 바뀌지 않는다.
+@Slf4j
 @Component
+@RequiredArgsConstructor
 class ContentUnitReader implements UnitReader {
 
-    private static final UUID CREATOR_ID = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77");
-    private static final BigDecimal PRICE = new BigDecimal("700");
-    private static final Duration RENTAL_DURATION = Duration.ofHours(72);
+    private final ContentUnitClient client;
 
     @Override
     public List<UnitSnapshot> findAll(Collection<UUID> unitIds) {
-        return unitIds.stream()
-                .map(unitId -> new UnitSnapshot(unitId, CREATOR_ID, PRICE, RENTAL_DURATION.toSeconds(), true))
+        List<UnitResponse> units;
+        try {
+            units = client.findUnits(unitIds);
+        } catch (RestClientException | IllegalStateException e) {
+            // 시간 초과, 4xx·5xx, 읽을 수 없는 응답. 켜진 content-service가 하나도 없으면 IllegalStateException이 난다.
+            log.error("회차 조회 실패: {}", unitIds, e);
+            throw new BusinessException(OrderErrorCode.UNIT_LOOKUP_FAILED);
+        }
+        checkContract(unitIds, units);
+        return units.stream()
+                .map(unit -> new UnitSnapshot(unit.unitId(), unit.creatorId(), unit.price(), unit.durationSeconds(), unit.onSale()))
                 .toList();
+    }
+
+    // 묻지 않은 회차, 겹친 회차, 값이 빠진 판매 회차가 오면 주문을 만들지 않는다.
+    private static void checkContract(Collection<UUID> requested, List<UnitResponse> units) {
+        if (units == null || units.contains(null)) {
+            log.error("회차 조회 응답이 비어 있음: {}", requested);
+            throw new BusinessException(OrderErrorCode.UNIT_LOOKUP_FAILED);
+        }
+        Set<UUID> remaining = new HashSet<>(requested);
+        for (UnitResponse unit : units) {
+            boolean expected = remaining.remove(unit.unitId());
+            boolean complete = !unit.onSale()
+                    || unit.creatorId() != null && unit.price() != null && unit.price().signum() > 0 && unit.durationSeconds() > 0;
+            if (!expected || !complete) {
+                log.error("회차 조회 응답이 약속과 다름: {}", unit);
+                throw new BusinessException(OrderErrorCode.UNIT_LOOKUP_FAILED);
+            }
+        }
     }
 }

@@ -8,6 +8,7 @@ import com.subart.order.domain.order.OrderLine;
 import com.subart.order.domain.order.OrderRepository;
 import com.subart.payment.application.PaymentFacade;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -20,6 +21,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 // 주문 조회와 생성. 생성 절차와 순서의 이유는 docs/order/spec.md 5장에 있다.
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -42,12 +44,16 @@ public class OrderService {
 
     // 회차 조회는 외부 호출이라 트랜잭션 밖에서 한다.
     public OrderResult create(UUID memberId, List<UUID> unitIds) {
-        List<UnitSnapshot> units = unitReader.findAll(unitIds).stream()
+        List<UnitSnapshot> found = unitReader.findAll(unitIds);
+        List<UnitSnapshot> units = found.stream()
                 .filter(UnitSnapshot::onSale)
                 .sorted(Comparator.comparing(UnitSnapshot::unitId))     // 두 요청이 같은 순서로 넣어야 교착이 생기지 않는다
                 .toList();
-        if (units.size() != unitIds.size())
+        if (units.size() != unitIds.size()) {
+            // 응답은 이유를 알려 주지 않는다(Q38). 없는 회차인지 팔지 않는 회차인지는 로그로 구분한다.
+            log.info("팔 수 없는 회차가 있어 주문을 거절함: 요청 {}, 조회 결과 {}", unitIds, found);
             throw new BusinessException(OrderErrorCode.UNIT_NOT_FOR_SALE);
+        }
 
         return transaction.execute(status -> place(memberId, units));
     }

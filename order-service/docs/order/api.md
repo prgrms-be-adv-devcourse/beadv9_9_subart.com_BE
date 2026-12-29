@@ -9,7 +9,7 @@
 | [`GET /me/cart`](#장바구니-조회-get-mecart) | 장바구니 조회 | 200 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
 | [`POST /me/cart/items`](#장바구니-담기-post-mecartitems) | 장바구니 담기 | 201 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
 | [`DELETE /me/cart/items/{unitId}`](#장바구니-빼기-delete-mecartitemsunitid) | 장바구니 빼기 | 204 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
-| [`POST /orders`](#주문-생성-post-orders) | 주문 생성 | 201, 200 | 🟡 일부 임시 (회차 정보, 결제) | [106](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/106) |
+| [`POST /orders`](#주문-생성-post-orders) | 주문 생성 | 201, 200 | 🟡 일부 임시 (결제) | [106](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/106) |
 | [`GET /orders/{orderId}`](#주문-조회-get-ordersorderid) | 주문 한 건 조회 | 200 | ✅ 완료 | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
 | [`GET /me/orders`](#주문-내역-조회-get-meorders) | 주문 내역 조회 | 200 | ✅ 완료. 목록을 감싸는 모양은 초안이다 (Q12) | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
 | 경로 미정 | 회차 환불 요청 | | ❔ 미정 (Q6) | |
@@ -17,7 +17,7 @@
 | `GET /internal/orders/rentals` (소설 쪽 초안) | 대여 확인. 서비스 사이의 호출 | | ❔ 미정. [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다 | |
 
 - ✅ **완료:** 이 문서대로 동작하고 테스트가 있다.
-- 🟡 **일부 임시:** 부를 수 있지만 다른 서비스나 패키지가 없어 일부를 임시 구현으로 채웠다. 괄호 안이 임시인 부분이다. 지금 주문 생성의 회차 정보는 고정값이고 결제는 저장하지 않는다.
+- 🟡 **일부 임시:** 부를 수 있지만 다른 서비스나 패키지가 없어 일부를 임시 구현으로 채웠다. 괄호 안이 임시인 부분이다. 지금 주문 생성의 결제는 저장하지 않는다.
 - ⬜ **미구현:** 요청과 응답을 정했고 코드가 없다. 지금은 해당하는 API가 없다.
 - ❔ **미정:** 경로나 요청, 응답을 아직 정하지 않았다.
 
@@ -285,6 +285,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 | 409 | `UNIT_NOT_FOR_SALE` | 없거나 팔지 않는 회차가 있다. 무료 회차도 여기에 든다 |
 | 409 | `UNIT_ALREADY_RENTED` | 대여 중이거나 환불 처리 중인 회차가 있다 |
 | 409 | `ORDER_PAYMENT_IN_PROGRESS` | 회차가 겹치는 다른 주문의 결제를 확인하는 중이다. 같은 회차의 주문이 동시에 겹쳤을 때도 나온다. 이때 같은 요청을 다시 보내면 먼저 만들어진 주문을 받는다 |
+| 503 | `UNIT_LOOKUP_FAILED` | `content-service`가 제한 시간 안에 답하지 않거나, 오류를 내거나, 약속과 다른 값을 답했다 (제안, Q39) |
 
 ```json
 {
@@ -297,7 +298,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 ```
 
 - 어느 회차 때문에 거절됐는지는 알려 주지 않는다. (Q38)
-- `content-service`가 응답하지 않아 회차를 확인하지 못했을 때의 응답은 미정이다. (Q39)
+- `UNIT_LOOKUP_FAILED`는 회차가 아니라 조회의 문제다. 화면은 회차를 빼지 않고 잠시 뒤 다시 시도하도록 안내한다. (제안, Q39)
 
 **다시 보내면**
 
