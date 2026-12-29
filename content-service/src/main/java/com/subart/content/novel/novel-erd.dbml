@@ -9,7 +9,7 @@
 // 식별자는 UUID v7이고 객체를 만들 때 넣는다. 값이 정해진 컬럼(상태, 종류, 서비스 이름 등)은 Java enum + varchar(255) + CHECK로 관리한다. 값의 기준은 Java enum이다.
 // 값을 늘리거나 빼면 Java enum과 CHECK를 바꾸는 마이그레이션을 같은 PR에 넣는다(2026-12-28 결정).
 // 상태 전이와 불변식은 domain이 검사하고, 여기의 제약은 마지막 방어선이다.
-// 외부 참조(content_report_action, content_report, users, bookmark, cart_item, consumption_progress, consumption_session, order_item, creator, series_favorite, rental_entitlement)는 관계에 쓰는 컬럼만 둔 stub이다. 다른 서비스 테이블에는 FK를 만들지 않는다.
+// 외부 참조(content_report_action, content_report, users, bookmark, cart_item, consumption_progress, consumption_session, order_item, rental_entitlement, creator, series_favorite)는 관계에 쓰는 컬럼만 둔 stub이다. 다른 서비스 테이블에는 FK를 만들지 않는다.
 // novel_reading_eligibility의 원본은 order-service에 있고 이벤트로만 고친다. 작가 필명과 회원 표시 이름은 저장하지 않고 API로 묻는다. 회차의 대여 가격은 novel_unit에 있다.
 // 데이터 변경, 이벤트 송수신, 다른 서비스와 주고받은 API는 DB에 기록하고 지우지 않는다(2026-12-28 결정). 독자의 조회는 서버 로그에 둔다.
 
@@ -625,6 +625,12 @@ Table order_item {
   Note: '외부 참조 · order-service order_item. FK를 만들지 않는다'
 }
 
+Table rental_entitlement {
+  id uuid [pk]
+  unit_id uuid [not null]
+  Note: '외부 참조 · order-service rental_entitlement. FK를 만들지 않는다'
+}
+
 Table creator {
   id uuid [pk]
   Note: '외부 참조 · user-service creator. FK를 만들지 않는다'
@@ -633,11 +639,6 @@ Table creator {
 Table series_favorite {
   series_id uuid [not null]
   Note: '외부 참조 · user-service series_favorite. FK를 만들지 않는다'
-}
-
-Table rental_entitlement {
-  id uuid [pk]
-  Note: '외부 참조 · order-service rental_entitlement. FK를 만들지 않는다'
 }
 
 // ───────────── 관계 ─────────────
@@ -674,6 +675,7 @@ Ref: consumption_progress.unit_version_id > novel_unit_version.id
 Ref: consumption_session.unit_version_id > novel_unit_version.id
 Ref: novel_comment.user_id > users.id
 Ref: order_item.unit_id > novel_unit.id
+Ref: rental_entitlement.unit_id > novel_unit.id
 Ref: novel_series_review.user_id > users.id
 Ref: novel_series.owner_creator_id > creator.id
 Ref: series_favorite.series_id > novel_series.id
@@ -739,7 +741,7 @@ TableGroup external_refs {
   consumption_progress
   consumption_session
   order_item
+  rental_entitlement
   creator
   series_favorite
-  rental_entitlement
 }
