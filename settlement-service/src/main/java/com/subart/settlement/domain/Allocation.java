@@ -101,12 +101,20 @@ public class Allocation extends AssignedIdEntity<UUID> {
         status = AllocationStatus.HELD;
     }
 
-    // 보류 해제(환불 실패). 정산서에서 빠진 상태이므로 다시 월 정산 편입 대상이 된다
+    // 보류 해제(환불 실패). 정산서에 들어간 적 없는 배분에 쓴다. 다시 월 정산 편입 대상이 된다
     public void release() {
         if (status != AllocationStatus.HELD) {
             throw new IllegalStateException("보류를 해제할 수 없는 상태: " + status);
         }
         status = AllocationStatus.CALCULATED;
+    }
+
+    // 보류 해제(환불 실패). 정산서에 든 채로 보류했던 배분에 쓴다. 그 정산서의 편입 상태로 돌아간다
+    public void releaseToBatched() {
+        if (status != AllocationStatus.HELD) {
+            throw new IllegalStateException("보류를 해제할 수 없는 상태: " + status);
+        }
+        status = AllocationStatus.BATCHED;
     }
 
     // 월 정산서 편입

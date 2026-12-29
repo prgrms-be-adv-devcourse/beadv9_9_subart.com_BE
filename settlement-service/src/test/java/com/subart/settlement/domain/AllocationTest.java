@@ -210,6 +210,32 @@ class AllocationTest {
     }
 
     @Nested
+    @DisplayName("정산서에 든 채로 보류 해제 releaseToBatched()")
+    class ReleaseToBatched {
+
+        @Test
+        @DisplayName("보류된 배분은 BATCHED로 돌아간다")
+        void releasesHeldAllocationToBatched() {
+            Allocation allocation = allocationIn(AllocationStatus.BATCHED);
+            allocation.hold();
+
+            allocation.releaseToBatched();
+
+            assertThat(allocation.getStatus()).isEqualTo(AllocationStatus.BATCHED);
+        }
+
+        @ParameterizedTest(name = "{0}에서는 불가")
+        @EnumSource(value = AllocationStatus.class, names = {"CALCULATED", "BATCHED", "SETTLED", "VOID"})
+        @DisplayName("보류 상태가 아니면 해제할 수 없다")
+        void rejectsOtherStatuses(AllocationStatus from) {
+            Allocation allocation = allocationIn(from);
+
+            assertThatThrownBy(allocation::releaseToBatched).isInstanceOf(IllegalStateException.class);
+            assertThat(allocation.getStatus()).isEqualTo(from);
+        }
+    }
+
+    @Nested
     @DisplayName("정산서 편입 batch()")
     class Batch {
 

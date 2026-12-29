@@ -13,7 +13,7 @@ public record RefundHoldResponse(
     @Schema(description = "보류 식별자") UUID holdId,
     @Schema(description = "보류한 배분") UUID allocationId,
     @Schema(description = "배분의 창작자") UUID creatorId,
-    @Schema(description = "배분의 지금 상태. 보류 중이면 `HELD`, 환불 성공 뒤 `VOID`, 환불 실패 뒤 `CALCULATED`") AllocationStatus allocationStatus,
+    @Schema(description = "배분의 지금 상태. 보류 중이면 `HELD`, 환불 성공 뒤 `VOID`, 환불 실패 뒤 `BATCHED`(정산서에 들어 있던 배분) 또는 `CALCULATED`") AllocationStatus allocationStatus,
     @Schema(description = "보류 중이면 true") boolean active,
     @Schema(description = "보류를 푼 시각. 보류 중이면 null", nullable = true) Instant releasedAt
 ) {

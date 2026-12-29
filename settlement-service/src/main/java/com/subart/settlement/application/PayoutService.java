@@ -230,9 +230,13 @@ public class PayoutService {
         return PayoutInfo.of(settlement, request);
     }
 
-    // 정산서에 든 배분을 지급 완료(SETTLED)로 바꾼다. 트랜잭션이 끝날 때 함께 저장된다
+    // 정산서에 든 배분을 지급 완료(SETTLED)로 바꾼다. 트랜잭션이 끝날 때 함께 저장된다.
+    // 지급에서 제외한 항목(환불 보류 중이거나 환불된 배분)은 지급하지 않았으므로 건드리지 않는다
     private void settleAllocations(MonthlySettlement settlement) {
-        List<UUID> allocationIds = settlement.getItems().stream().map(MonthlySettlementItem::getAllocationId).toList();
+        List<UUID> allocationIds = settlement.getItems().stream()
+            .filter(item -> !item.isExcluded())
+            .map(MonthlySettlementItem::getAllocationId)
+            .toList();
         for (Allocation allocation : allocationRepository.findAllByIds(allocationIds)) {
             allocation.settle();
         }

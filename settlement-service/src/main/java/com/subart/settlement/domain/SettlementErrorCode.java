@@ -13,7 +13,8 @@ public enum SettlementErrorCode implements ErrorCode {
     MONTHLY_SETTLEMENT_NOT_CONFIRMABLE(ErrorCategory.CONFLICT, "집계 중(DRAFT)인 월 정산서만 확정할 수 있습니다."),
     ALLOCATION_NOT_FOUND(ErrorCategory.NOT_FOUND, "그 주문 항목의 배분을 찾을 수 없습니다."),
     REFUND_HOLD_NOT_ALLOWED(ErrorCategory.CONFLICT, "지급 중이거나 지급이 끝났거나 이미 무효가 된 배분은 보류할 수 없습니다."),
-    REFUND_HOLD_NOT_FOUND(ErrorCategory.NOT_FOUND, "그 환불로 건 지급 보류를 찾을 수 없습니다.");
+    REFUND_HOLD_NOT_FOUND(ErrorCategory.NOT_FOUND, "그 환불로 건 지급 보류를 찾을 수 없습니다."),
+    REFUND_FAILED_AFTER_PAYOUT(ErrorCategory.CONFLICT, "이 배분을 빼고 지급한 정산서입니다. 환불 실패에 따른 재지급은 아직 지원하지 않습니다.");
 
     private final ErrorCategory category;
     private final String message;

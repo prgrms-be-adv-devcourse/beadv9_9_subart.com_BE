@@ -201,8 +201,8 @@ class RefundHoldApiTest {
     }
 
     @Test
-    @DisplayName("집계 중(DRAFT)인 정산서에 든 배분을 보류하면 정산서에서 빠지고 합계가 줄어든다")
-    void removesAllocationFromDraftSettlement() throws Exception {
+    @DisplayName("집계 중(DRAFT)인 정산서에 든 배분을 보류하면 항목은 남고 지급에서만 제외되어 합계가 줄어든다")
+    void excludesAllocationInDraftSettlement() throws Exception {
         UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
         UUID other = allocate(UUID.randomUUID(), creatorId, "1500");    // 창작자 몫 1200
         UUID settlementId = createSettlement();
@@ -213,28 +213,54 @@ class RefundHoldApiTest {
         assertThat(allocationStatus(other)).isEqualTo("BATCHED");
         assertThat(settlementStatus(settlementId)).isEqualTo("DRAFT");
         assertThat(totalAmount(settlementId)).isEqualByComparingTo("1200");
-        assertThat(itemAllocationIds(settlementId)).containsExactly(other);
+        assertThat(itemAllocationIds(settlementId)).containsExactlyInAnyOrder(held, other);
+        assertThat(excludedAllocationIds(settlementId)).containsExactly(held);
+
+        // 합계가 제외하지 않은 항목의 합이라 그대로 확정된다
+        monthlySettlementService.confirm(settlementId);
+        assertThat(settlementStatus(settlementId)).isEqualTo("READY");
     }
 
     @Test
-    @DisplayName("확정한(READY) 정산서에 든 배분을 보류하면 정산서가 HELD가 되고 지급되지 않는다")
-    void holdsReadySettlement() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");
-        allocate(UUID.randomUUID(), creatorId, "1500");
+    @DisplayName("확정한(READY) 정산서에 든 배분을 보류하면 정산서는 READY 그대로이고, 그 배분을 뺀 나머지만 지급된다")
+    void paysRestOfReadySettlement() throws Exception {
+        UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
+        UUID other = allocate(UUID.randomUUID(), creatorId, "1500");    // 창작자 몫 1200
         UUID settlementId = readySettlement();
 
         hold().andExpect(status().isCreated());
+
+        assertThat(settlementStatus(settlementId)).isEqualTo("READY");
+        assertThat(totalAmount(settlementId)).isEqualByComparingTo("1200");
+        assertThat(itemAllocationIds(settlementId)).containsExactlyInAnyOrder(held, other);
+        assertThat(excludedAllocationIds(settlementId)).containsExactly(held);
+
         payoutService.payDue();
 
-        assertThat(allocationStatus(held)).isEqualTo("HELD");
-        assertThat(settlementStatus(settlementId)).isEqualTo("HELD");
-        assertThat(totalAmount(settlementId)).isEqualByComparingTo("2000");
-        assertThat(countPayoutRequests(settlementId)).isZero();
+        assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
+        assertThat(paidAmount(settlementId)).isEqualByComparingTo("1200");
+        assertThat(allocationStatus(other)).isEqualTo("SETTLED");
+        assertThat(allocationStatus(held)).isEqualTo("HELD");       // 지급하지 않았다
     }
 
     @Test
-    @DisplayName("환불이 성공하면 배분은 VOID, 보류는 해제되고, 멈췄던 정산서는 그 배분을 빼고 DRAFT로 돌아간다")
-    void refundSucceededVoidsAllocationAndReopensSettlement() throws Exception {
+    @DisplayName("정산서의 배분이 모두 보류 중이면 지급할 돈이 없어 지급 요청 없이 끝나고, 배분은 HELD 그대로다")
+    void closesSettlementWithoutPayoutWhenEveryAllocationIsHeld() throws Exception {
+        UUID held = allocate(orderItemId, creatorId, "1000");
+        UUID settlementId = readySettlement();
+        hold().andExpect(status().isCreated());
+        assertThat(totalAmount(settlementId)).isEqualByComparingTo("0");
+
+        payoutService.payDue();
+
+        assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
+        assertThat(countPayoutRequests(settlementId)).isZero();
+        assertThat(allocationStatus(held)).isEqualTo("HELD");
+    }
+
+    @Test
+    @DisplayName("환불이 성공하면 배분은 VOID, 보류는 해제되고, 정산서 항목은 지급에서 제외한 채로 남는다")
+    void refundSucceededVoidsAllocationAndKeepsItemExcluded() throws Exception {
         UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
         UUID other = allocate(UUID.randomUUID(), creatorId, "1500");    // 창작자 몫 1200
         UUID settlementId = readySettlement();
@@ -249,70 +275,127 @@ class RefundHoldApiTest {
         assertThat(allocationStatus(held)).isEqualTo("VOID");
         assertThat(holdRow(held).get("is_active")).isEqualTo(false);
         assertThat(holdRow(held).get("released_at")).isNotNull();
-        assertThat(settlementStatus(settlementId)).isEqualTo("DRAFT");
+        assertThat(settlementStatus(settlementId)).isEqualTo("READY");      // 다시 확정할 필요가 없다
         assertThat(totalAmount(settlementId)).isEqualByComparingTo("1200");
-        assertThat(itemAllocationIds(settlementId)).containsExactly(other);
+        assertThat(itemAllocationIds(settlementId)).containsExactlyInAnyOrder(held, other);
+        assertThat(excludedAllocationIds(settlementId)).containsExactly(held);
 
-        // 다시 확정하면 남은 배분만 지급된다
-        monthlySettlementService.confirm(settlementId);
         payoutService.payDue();
 
         assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
+        assertThat(paidAmount(settlementId)).isEqualByComparingTo("1200");
         assertThat(allocationStatus(other)).isEqualTo("SETTLED");
         assertThat(allocationStatus(held)).isEqualTo("VOID");
-        assertThat(jdbcTemplate.queryForObject(
-            "SELECT signed_amount FROM payout_entry WHERE monthly_settlement_id = ?", BigDecimal.class, settlementId))
-            .isEqualByComparingTo("1200");
     }
 
     @Test
-    @DisplayName("환불이 실패하면 배분은 CALCULATED로 돌아가고 다음 월 정산서 생성 때 다시 들어간다")
-    void refundFailedReturnsAllocationToSettlement() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");
-        UUID other = allocate(UUID.randomUUID(), creatorId, "1500");
+    @DisplayName("지급 전에 환불이 실패하면 배분은 BATCHED로 돌아가고 같은 정산서로 지급된다")
+    void refundFailedBeforePayoutPaysAllocationInSameSettlement() throws Exception {
+        UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
+        UUID other = allocate(UUID.randomUUID(), creatorId, "1500");    // 창작자 몫 1200
         UUID settlementId = readySettlement();
         hold().andExpect(status().isCreated());
 
         release("FAILED")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("CALCULATED"))
+            .andExpect(jsonPath("$.holds[0].allocationStatus").value("BATCHED"))
             .andExpect(jsonPath("$.holds[0].active").value(false));
 
-        assertThat(allocationStatus(held)).isEqualTo("CALCULATED");
-        assertThat(settlementStatus(settlementId)).isEqualTo("DRAFT");
-        assertThat(itemAllocationIds(settlementId)).containsExactly(other);
-
-        assertThat(createSettlement()).isEqualTo(settlementId);
-
         assertThat(allocationStatus(held)).isEqualTo("BATCHED");
+        assertThat(settlementStatus(settlementId)).isEqualTo("READY");
         assertThat(totalAmount(settlementId)).isEqualByComparingTo("2000");
-        assertThat(itemAllocationIds(settlementId)).containsExactlyInAnyOrder(held, other);
+        assertThat(excludedAllocationIds(settlementId)).isEmpty();
+
+        payoutService.payDue();
+
+        assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
+        assertThat(paidAmount(settlementId)).isEqualByComparingTo("2000");
+        assertThat(allocationStatus(held)).isEqualTo("SETTLED");
+        assertThat(allocationStatus(other)).isEqualTo("SETTLED");
     }
 
     @Test
-    @DisplayName("한 정산서에 보류가 둘이면, 하나의 결과가 나와 DRAFT로 돌아갈 때 아직 보류 중인 배분도 함께 빠진다")
-    void reopeningRemovesEveryHeldAllocation() throws Exception {
+    @DisplayName("정산서에 들어간 적 없는 배분은 환불이 실패하면 CALCULATED로 돌아가고 다음 월 정산서 생성 때 들어간다")
+    void refundFailedReturnsUnbatchedAllocationToSettlementTarget() throws Exception {
+        UUID held = allocate(orderItemId, creatorId, "1000");
+        hold().andExpect(status().isCreated());
+
+        release("FAILED")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.holds[0].allocationStatus").value("CALCULATED"));
+
+        UUID settlementId = createSettlement();
+
+        assertThat(allocationStatus(held)).isEqualTo("BATCHED");
+        assertThat(itemAllocationIds(settlementId)).containsExactly(held);
+        assertThat(excludedAllocationIds(settlementId)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("한 정산서에 보류가 둘이면 서로 영향을 주지 않고 결과가 따로 반영된다")
+    void twoHoldsInOneSettlementAreResolvedSeparately() throws Exception {
         UUID otherOrderItem = UUID.randomUUID();
         UUID otherRefund = UUID.randomUUID();
-        UUID first = allocate(orderItemId, creatorId, "1000");
-        UUID second = allocate(otherOrderItem, creatorId, "1500");
-        UUID third = allocate(UUID.randomUUID(), creatorId, "2000");    // 창작자 몫 1600
+        UUID first = allocate(orderItemId, creatorId, "1000");          // 창작자 몫 800
+        UUID second = allocate(otherOrderItem, creatorId, "1500");      // 창작자 몫 1200
+        allocate(UUID.randomUUID(), creatorId, "2000");                 // 창작자 몫 1600
         UUID settlementId = readySettlement();
         hold().andExpect(status().isCreated());
         send(PATH, holdBody(otherOrderItem, paymentId, otherRefund)).andExpect(status().isCreated());
+        assertThat(totalAmount(settlementId)).isEqualByComparingTo("1600");
 
         release("SUCCEEDED").andExpect(status().isOk());
 
         assertThat(allocationStatus(first)).isEqualTo("VOID");
         assertThat(allocationStatus(second)).isEqualTo("HELD");
-        assertThat(settlementStatus(settlementId)).isEqualTo("DRAFT");
-        assertThat(itemAllocationIds(settlementId)).containsExactly(third);
+        assertThat(settlementStatus(settlementId)).isEqualTo("READY");
         assertThat(totalAmount(settlementId)).isEqualByComparingTo("1600");
+        assertThat(excludedAllocationIds(settlementId)).containsExactlyInAnyOrder(first, second);
 
-        // 남은 보류의 결과도 따로 반영된다
         send(PATH + "/release", releaseBody(otherOrderItem, otherRefund, "FAILED"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.holds[0].allocationStatus").value("CALCULATED"));
+            .andExpect(jsonPath("$.holds[0].allocationStatus").value("BATCHED"));
+
+        assertThat(totalAmount(settlementId)).isEqualByComparingTo("2800");
+        assertThat(excludedAllocationIds(settlementId)).containsExactly(first);
+    }
+
+    @Test
+    @DisplayName("배분을 빼고 지급한 뒤에 환불이 성공하면 배분은 VOID가 된다")
+    void refundSucceededAfterPayoutVoidsAllocation() throws Exception {
+        UUID held = allocate(orderItemId, creatorId, "1000");
+        allocate(UUID.randomUUID(), creatorId, "1500");
+        UUID settlementId = readySettlement();
+        hold().andExpect(status().isCreated());
+        payoutService.payDue();
+        assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
+
+        release("SUCCEEDED")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.holds[0].allocationStatus").value("VOID"));
+
+        assertThat(allocationStatus(held)).isEqualTo("VOID");
+        assertThat(paidAmount(settlementId)).isEqualByComparingTo("1200");
+    }
+
+    @Test
+    @DisplayName("배분을 빼고 지급한 뒤에 환불이 실패하면 409 REFUND_FAILED_AFTER_PAYOUT이고 보류가 그대로다")
+    void rejectsRefundFailedAfterPayout() throws Exception {
+        UUID held = allocate(orderItemId, creatorId, "1000");
+        allocate(UUID.randomUUID(), creatorId, "1500");
+        UUID settlementId = readySettlement();
+        hold().andExpect(status().isCreated());
+        payoutService.payDue();
+        assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
+
+        release("FAILED")
+            .andExpect(status().isConflict())
+            .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("REFUND_FAILED_AFTER_PAYOUT"));
+
+        assertThat(allocationStatus(held)).isEqualTo("HELD");
+        assertThat(holdRow(held).get("is_active")).isEqualTo(true);
+        assertThat(excludedAllocationIds(settlementId)).containsExactly(held);
     }
 
     @Test
@@ -599,6 +682,18 @@ class RefundHoldApiTest {
 
     private BigDecimal totalAmount(UUID settlementId) {
         return jdbcTemplate.queryForObject("SELECT total_amount FROM monthly_settlement WHERE id = ?", BigDecimal.class, settlementId);
+    }
+
+    // 지급에서 제외한 항목의 배분
+    private List<UUID> excludedAllocationIds(UUID settlementId) {
+        return jdbcTemplate.queryForList(
+            "SELECT allocation_id FROM monthly_settlement_item WHERE monthly_settlement_id = ? AND excluded", UUID.class, settlementId);
+    }
+
+    // 원장에 적힌 지급액
+    private BigDecimal paidAmount(UUID settlementId) {
+        return jdbcTemplate.queryForObject(
+            "SELECT signed_amount FROM payout_entry WHERE monthly_settlement_id = ?", BigDecimal.class, settlementId);
     }
 
     private List<UUID> itemAllocationIds(UUID settlementId) {

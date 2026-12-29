@@ -5,9 +5,7 @@ import com.subart.settlement.domain.Allocation;
 import com.subart.settlement.domain.AllocationRepository;
 import com.subart.settlement.domain.AllocationStatus;
 import com.subart.settlement.domain.MonthlySettlement;
-import com.subart.settlement.domain.MonthlySettlementItem;
 import com.subart.settlement.domain.MonthlySettlementRepository;
-import com.subart.settlement.domain.MonthlySettlementStatus;
 import com.subart.settlement.domain.PayoutHold;
 import com.subart.settlement.domain.PayoutHoldRepository;
 import com.subart.settlement.domain.SettlementErrorCode;
@@ -26,10 +24,10 @@ import java.util.function.Supplier;
 
 // 환불 요청이 들어온 주문 항목의 배분을 지급에서 멈추고(보류), 환불 결과가 나오면 푼다.
 //
-// 보류 중인 배분은 어느 정산서로도 지급되지 않는다.
+// 보류 중인 배분은 지급되지 않는다.
 // - 아직 정산서에 없으면(CALCULATED): HELD로 바꾼다. 월 정산은 CALCULATED만 집어 가므로 들어가지 않는다
-// - DRAFT 정산서에 있으면: 정산서에서 뺀다
-// - READY 정산서에 있으면: 정산서를 HELD로 바꾼다. 지급은 READY 정산서만 대상이라 지급되지 않는다
+// - 정산서에 들어 있으면(BATCHED): HELD로 바꾸고, 정산서에서는 빼지 않고 그 항목을 지급에서만 제외한다.
+//   정산서의 합계가 그만큼 줄어 나머지만 지급된다. 항목이 남아 있어 왜 지급되지 않았는지 정산서에서 볼 수 있다
 @Service
 public class RefundHoldService {
 
@@ -110,22 +108,21 @@ public class RefundHoldService {
         return new RefundHoldCreation(holds, created);
     }
 
-    // 배분을 HELD로 바꾸고, 정산서에 들어 있으면 그 정산서가 지급되지 않게 한다
+    // 배분을 HELD로 바꾸고, 정산서에 들어 있으면 그 항목을 지급에서 제외한다. 정산서에서 빼지는 않는다
     private void stopPayout(Allocation allocation) {
         switch (allocation.getStatus()) {
             // 아직 정산서에 없다
             case CALCULATED -> allocation.hold();
-            // 정산서에 들어 있다. 정산서의 상태에 따라 다르다
+            // 정산서에 들어 있다
             case BATCHED -> {
                 MonthlySettlement settlement = settlementRepository.findByAllocationId(allocation.getId())
                     .orElseThrow(() -> new IllegalStateException("BATCHED 배분이 든 정산서가 없다: " + allocation.getId()));
-                switch (settlement.getStatus()) {
-                    case DRAFT -> settlement.removeItem(allocation.getId());    // 집계 중이면 빼고 합계를 다시 계산한다
-                    case READY -> settlement.hold();                            // 확정했으면 정산서를 통째로 멈춘다
-                    case HELD -> { }                                            // 다른 환불로 이미 멈춰 있다
-                    // 지급사에 이미 보냈거나 지급이 끝났다. 보낸 돈의 기록은 건드리지 않는다
-                    case PROCESSING, PAID -> throw new BusinessException(SettlementErrorCode.REFUND_HOLD_NOT_ALLOWED);
+                // 지급사에 이미 보냈다. 보낸 금액은 바꿀 수 없다
+                if (settlement.isPayoutStarted()) {
+                    throw new BusinessException(SettlementErrorCode.REFUND_HOLD_NOT_ALLOWED);
                 }
+                // 항목을 지급에서 제외한다. 합계가 바뀌어 정산서의 버전이 오르므로, 동시에 시작한 지급은 버전 충돌로 되돌려진다
+                settlement.excludeItem(allocation.getId());
                 settlementRepository.save(settlement);
                 allocation.hold();
             }
@@ -153,15 +150,12 @@ public class RefundHoldService {
                 continue;
             }
 
-            // 3. 배분이 든 정산서가 멈춰 있으면 다시 집계 중으로 되돌리고 보류 중인 배분을 뺀다
-            settlementRepository.findByAllocationId(allocation.getId()).ifPresent(this::reopen);
-
-            // 4. 환불 성공이면 배분을 무효로, 실패면 다시 정산 대상으로 바꾼다.
-            //    정산 대상으로 돌아간 배분은 다음 월 정산서 생성 때 다시 들어간다
+            // 3. 환불 성공이면 배분을 무효로 바꾼다. 정산서에 든 항목은 지급에서 제외한 채로 남는다
             if (result == RefundResult.SUCCEEDED) {
                 allocation.markVoid();
             } else {
-                allocation.release();
+                // 4. 환불 실패면 보류하기 전으로 되돌린다
+                resumePayout(allocation);
             }
             allocationRepository.save(allocation);
 
@@ -173,20 +167,25 @@ public class RefundHoldService {
         return holds;
     }
 
-    // 멈춘 정산서를 DRAFT로 되돌리고, 보류 중(HELD)인 배분을 모두 뺀다.
-    // 다른 환불로 아직 보류 중인 배분도 함께 뺀다. 남겨 두면 다시 확정해 지급할 때 보류 중인 배분까지 지급된다.
-    // 되돌린 정산서는 다시 확정해야 지급된다
-    private void reopen(MonthlySettlement settlement) {
-        if (settlement.getStatus() == MonthlySettlementStatus.HELD) {
-            settlement.release();
+    // 환불 실패: 배분을 보류하기 전 상태로 되돌린다
+    private void resumePayout(Allocation allocation) {
+        Optional<MonthlySettlement> found = settlementRepository.findByAllocationId(allocation.getId());
+
+        // 정산서에 들어간 적이 없다. 다시 정산 대상이 되어 다음 월 정산서 생성 때 들어간다
+        if (found.isEmpty()) {
+            allocation.release();
+            return;
         }
-        List<UUID> allocationIds = settlement.getItems().stream().map(MonthlySettlementItem::getAllocationId).toList();
-        for (Allocation item : allocationRepository.findAllByIds(allocationIds)) {
-            if (item.getStatus() == AllocationStatus.HELD) {
-                settlement.removeItem(item.getId());
-            }
+        // 이 배분을 빼고 이미 지급했다. 같은 정산서로는 다시 지급할 수 없다.
+        // 다음 달 정산서에 다시 넣는 처리는 아직 없다. 보류를 그대로 두어 잘못 지급되지 않게 한다
+        MonthlySettlement settlement = found.get();
+        if (settlement.isPayoutStarted()) {
+            throw new BusinessException(SettlementErrorCode.REFUND_FAILED_AFTER_PAYOUT);
         }
+        // 제외했던 항목을 다시 지급 대상으로 넣는다. 합계가 그만큼 늘어난다
+        settlement.includeItem(allocation.getId());
         settlementRepository.save(settlement);
+        allocation.releaseToBatched();
     }
 
     private List<Allocation> findAllocations(UUID orderItemId) {
