@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.UUID;
 
 // 결제가 알린 결과를 주문에 반영한다. 계약은 docs/order/spec.md 7장에 있다.
@@ -30,33 +29,27 @@ class PaymentResultListener {
     @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
     public void onConfirmed(PaymentConfirmedEvent event) {
-        List<OrderItem> items = findItems(event.orderId());
-        Order order = items.getFirst().getOrder();
+        Order order = findOrder(event.orderId());
         if (order.getStatus() == OrderStatus.PAID)      // 같은 이벤트를 다시 받았다
             return;
 
-        order.markPaid();
-        items.forEach(item -> item.markPaid(event.approvedAt()));
-        entitlements.grant(items, event.approvedAt());
-        cartItems.delete(order.getMemberId(), items.stream().map(OrderItem::getUnitId).toList());
+        order.markPaid(event.approvedAt());
+        entitlements.grant(order.getItems(), event.approvedAt());
+        cartItems.delete(order.getMemberId(), order.getItems().stream().map(OrderItem::getUnitId).toList());
     }
 
     @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
     public void onFailed(PaymentFailedEvent event) {
-        List<OrderItem> items = findItems(event.orderId());
-        Order order = items.getFirst().getOrder();
+        Order order = findOrder(event.orderId());
         if (order.getStatus() == OrderStatus.FAILED)    // 같은 이벤트를 다시 받았다
             return;
 
         order.markFailed();
-        items.forEach(OrderItem::cancel);
     }
 
-    private List<OrderItem> findItems(UUID orderId) {
-        List<OrderItem> items = orders.findItemsOf(List.of(orderId));
-        if (items.isEmpty())
-            throw new IllegalStateException("결제 결과를 받았지만 주문이 없음: " + orderId);
-        return items;
+    private Order findOrder(UUID orderId) {
+        return orders.findById(orderId)
+                .orElseThrow(() -> new IllegalStateException("결제 결과를 받았지만 주문이 없음: " + orderId));
     }
 }

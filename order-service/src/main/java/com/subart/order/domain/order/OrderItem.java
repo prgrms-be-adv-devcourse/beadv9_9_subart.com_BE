@@ -46,33 +46,33 @@ public class OrderItem {
 
     private Instant endsAt;                 // 대여가 끝나는 시각. 결제가 확정될 때 채운다
 
-    // creatorId, price, durationSeconds는 주문 시점의 값이다
-    public static OrderItem create(Order order, UUID unitId, UUID creatorId, BigDecimal price, long durationSeconds) {
+    // 주문(Order.create)을 거쳐서만 만든다. 상태를 바꾸는 메서드도 Order만 부른다
+    static OrderItem create(Order order, OrderLine line) {
         OrderItem item = new OrderItem();
         item.order = order;
         item.memberId = order.getMemberId();
-        item.unitId = unitId;
-        item.creatorId = creatorId;
-        item.price = Amounts.normalize(price, "회차 가격");
-        item.durationSeconds = durationSeconds;
+        item.unitId = line.unitId();
+        item.creatorId = line.creatorId();
+        item.price = Amounts.normalize(line.price(), "회차 가격");
+        item.durationSeconds = line.durationSeconds();
         item.status = OrderItemStatus.PENDING;
         return item;
     }
 
     // 결제가 확정됐다. 상태와 대여가 끝나는 시각을 함께 채워야 DB의 CHECK(ck_order_item_ends_at)를 지킨다
-    public void markPaid(Instant approvedAt) {
+    void markPaid(Instant approvedAt) {
         Instant rentalEndsAt = approvedAt.plusSeconds(durationSeconds);
         changeStatus(OrderItemStatus.PENDING, OrderItemStatus.PAID);
         endsAt = rentalEndsAt;
     }
 
     // 결제되지 않고 끝났다
-    public void cancel() {
+    void cancel() {
         changeStatus(OrderItemStatus.PENDING, OrderItemStatus.CANCELED);
     }
 
     // 환불이 완료됐다. 대여가 끝나는 시각은 그대로 둔다
-    public void markRefunded() {
+    void markRefunded() {
         changeStatus(OrderItemStatus.PAID, OrderItemStatus.REFUNDED);
     }
 

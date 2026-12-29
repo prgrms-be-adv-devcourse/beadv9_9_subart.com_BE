@@ -23,6 +23,6 @@ public record OrderResponse(UUID orderId, String orderNo, OrderStatus status, Bi
     static OrderResponse from(OrderResult result) {
         Order order = result.order();
         return new OrderResponse(order.getId(), order.getOrderNo(), order.getStatus(), order.getTotalAmount(), order.getCreatedAt(),
-                result.items().stream().map(Item::from).toList());
+                order.getItems().stream().map(Item::from).toList());
     }
 }

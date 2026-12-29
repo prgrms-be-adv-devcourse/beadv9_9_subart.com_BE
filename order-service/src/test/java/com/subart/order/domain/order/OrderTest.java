@@ -1,0 +1,71 @@
+package com.subart.order.domain.order;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+// 주문이 항목과 함께 지키는 규칙. I로 시작하는 번호는 spec.md 4장의 불변 조건이다
+class OrderTest {
+
+    private static final Instant APPROVED_AT = Instant.parse("2026-12-28T07:05:00Z");
+
+    private final UUID memberId = UUID.randomUUID();
+
+    @Test
+    @DisplayName("I2. 합계는 항목 가격의 합이고 항목은 주문한 회원의 결제 대기 항목이다")
+    void createsWithItems() {
+        Order order = Order.create(memberId, List.of(line("700"), line("1000")));
+
+        assertThat(order.getTotalAmount()).isEqualByComparingTo("1700");
+        assertThat(order.getItems()).hasSize(2).allSatisfy(item -> {
+            assertThat(item.getOrder()).isSameAs(order);
+            assertThat(item.getMemberId()).isEqualTo(memberId);
+            assertThat(item.getStatus()).isEqualTo(OrderItemStatus.PENDING);
+        });
+    }
+
+    @Test
+    @DisplayName("I1. 회차가 없거나 겹치면 만들지 못한다")
+    void rejectsEmptyOrDuplicatedUnits() {
+        OrderLine line = line("700");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> Order.create(memberId, List.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> Order.create(memberId, List.of(line, line)));
+    }
+
+    @Test
+    @DisplayName("결제가 확정되면 모든 항목이 함께 PAID가 되고 끝나는 시각이 채워진다")
+    void paysItemsTogether() {
+        Order order = Order.create(memberId, List.of(line("700"), line("1000")));
+
+        order.markPaid(APPROVED_AT);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(order.getItems()).allSatisfy(item -> {
+            assertThat(item.getStatus()).isEqualTo(OrderItemStatus.PAID);
+            assertThat(item.getEndsAt()).isEqualTo(APPROVED_AT.plusSeconds(259_200));
+        });
+    }
+
+    @Test
+    @DisplayName("주문이 실패하면 모든 항목이 함께 CANCELED가 된다")
+    void cancelsItemsTogether() {
+        Order order = Order.create(memberId, List.of(line("700"), line("1000")));
+
+        order.markFailed();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.FAILED);
+        assertThat(order.getItems()).extracting(OrderItem::getStatus).containsOnly(OrderItemStatus.CANCELED);
+    }
+
+    private static OrderLine line(String price) {
+        return new OrderLine(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal(price), 259_200);
+    }
+}
