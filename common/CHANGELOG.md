@@ -9,6 +9,7 @@
 ## 0.5.0 (2026-12-30)
 
 - Kafka 이벤트의 토픽, 종류, 공통 모양, 본문을 `event`에 더했다. `PaymentConfirmed`는 order-service에 있던 것을 옮겼다.
+- `MessageFailureKind.RETRY`를 더했다. 지금은 규칙에 걸리지만 잠시 뒤 다시 하면 되는 오류 코드에 쓴다. (#196)
 
 ## 0.4.0 (2026-12-30)
 
