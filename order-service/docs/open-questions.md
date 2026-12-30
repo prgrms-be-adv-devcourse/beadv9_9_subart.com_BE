@@ -34,16 +34,18 @@
 | Q1 | 회차의 영문 이름은 `Unit`이다. 팀 README의 `units`, 게이트웨이의 `/units/**`와 같다 | 없음 |
 | Q2 | 주문·결제 테이블은 `cart_item`, `orders`, `order_item`, `rental_entitlement`, `payment`, `refund`, `wallet`, `wallet_history`, `payment_history`, `outbox_event` 10개다. 이름은 단수형이고, 단수형이 SQL 예약어인 `orders`만 복수형이다 | `rental_entitlement`는 PR 83에서 지웠다가 다시 만들기로 했다 (Q15). 결제 쪽 5개와 `rental_entitlement`, 주문이 갖는 `outbox_event`는 아직 만들지 않았다 |
 | Q3 | 음악 소장은 이번 MVP에서 뺀다 | 음악의 재생 자격에는 구매(`PURCHASE`) 출처가 이미 있고 `permanent_entitlements`를 가리킨다. 이번에는 연동하지 않는다 |
-| Q29 | 회차 가격은 회차마다 다를 수 있고 대여 시간은 모든 회차가 같다. 현재 가격은 `content-service`가 회차 정보와 함께 갖고, `order-service`는 주문할 때 조회해 `order_item`에 복사한다. 2026-12-28에 주문 담당이 정했다 | [소설 계획 v2](../../content-service/src/main/resources/docs/novel/PLAN-v2.md)의 ND-07이 같은 내용이다. 조회 API의 모양은 [이슈 117](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/117)에서 맞춘다 |
+| Q29 | 회차 가격은 회차마다 다를 수 있고 대여 시간은 모든 회차가 같다. 현재 가격은 `content-service`가 회차 정보와 함께 갖고, `order-service`는 주문할 때 조회해 `order_item`에 복사한다. 2026-12-28에 주문 담당이 정했다 | [소설 계획 v2](../../content-service/src/main/resources/docs/novel/PLAN-v2.md)의 ND-07이 같은 내용이다. 조회 API는 [PR 168](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/168)에서 만들었다 |
 | Q15 | 대여 이용권(`rental_entitlement`)의 원본은 `order-service`에 둔다. `content-service`는 이벤트로 받은 사본(`novel_reading_eligibility`)으로 열람을 확인하고 첫 열람을 기록한다. 주문의 `first_read_at`은 화면 안내용 사본이다. 주문에 장애가 나도 이미 빌린 회차를 읽을 수 있다. 2026-12-28에 소설 담당과 합의했다. 앞서 `content-service`로 옮기기로 했던 것(PR 83, PR 84)을 되돌린 것이다 | 이용권 테이블은 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 다시 만든다. 이벤트와 API의 모양을 맞춘다 (Q30~Q35) |
 | Q16 | 대여 중이거나 무료인 회차도 장바구니에 담긴다. 주문할 때 거절한다. 2026-12-29에 주문 담당이 정했다 | 없음 |
 | Q36 | 장바구니 응답은 `unitId`와 담은 시각만 준다. 회차 제목과 현재 가격은 넣지 않는다. 2026-12-29에 주문 담당이 정했다 | `content-service`에 회차 조회 API가 생기면 필드를 더할지 다시 본다 |
 | Q37 | 없는 회차인지 확인하지 않고 담는다. 주문할 때 `UNIT_NOT_FOR_SALE`로 거절한다. 2026-12-29에 주문 담당이 정했다 | 없음 |
 | Q42 | 장바구니에 담는 회차 수는 지금은 제한하지 않는다. 한 주문은 최대 50개다 (Q13). 2026-12-30에 주문 담당이 정했다 | 제한이 필요해지면 담을 때 개수를 세는 검사부터 넣는다. 동시에 담으면 상한을 조금 넘을 수 있다. 정확히 지켜야 하면 회원 단위의 잠금이 필요하다 |
 | Q11 | `order_no`는 한국 날짜와 무작위 8자리다. 예: `20261229-7K3M9QXT`. 숫자와 대문자를 쓰고 헷갈리는 `I`, `L`, `O`, `U`는 뺀다. 2026-12-29에 주문 담당이 정했다 | 없음 |
+| Q10 | 대여 시간은 72시간이고 모든 회차가 같다. 값은 config-server의 `content.novel.rental-duration`에 두고 `content-service`가 `durationSeconds`(초)로 준다. 2026-12-30에 소설 담당이 정했다 | 없음 |
 | Q13 | 한 주문의 회차는 최대 50개다. 2026-12-29에 주문 담당이 정했다 | 없음 |
 | Q26 | 주문 내역 조회를 MVP에 넣는다. 2026-12-29에 주문 담당이 정했다 | 목록 응답의 모양은 초안이다 (Q12) |
 | Q38 | 여러 회차 가운데 일부 때문에 주문을 거절할 때 어느 회차인지 알려 주지 않는다. 2026-12-29에 주문 담당이 정했다 | 알려 주려면 공통 오류 형식에 담을 자리를 팀과 정해야 한다 |
+| Q39 | 주문할 때 `content-service`가 답하지 않거나 약속과 다른 값을 답하면 503 `UNIT_LOOKUP_FAILED`로 답한다. 공통 `ErrorCategory`에 `UNAVAILABLE`을 더했다. 2026-12-30에 [PR 132](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/132)의 리뷰에서 승인받아 `dev`에 들어갔다 | 없음 |
 | Q5 | 예치금 환불은 `RefundCompleted`만 보낸다. 정산이 보류 없이 완료만 받아도 안에서 보류를 걸고 바로 배분을 무효로 바꾼다. 2026-12-29에 [정산 담당이 답했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254) | 정산의 구현이 남았다. 그전에는 정산 API가 404를 준다 |
 | Q27 | 정산에는 `outbox_event`를 거쳐 Kafka 이벤트로 보낸다. Kafka가 들어오기 전에 정산의 API를 따로 호출하지 않는다. 포인트로 낸 금액도 배분 기준액에 넣는다. 이벤트의 `price`는 결제 수단과 상관없이 회차 가격 전액이다. 2026-12-29에 주문 담당이 정했다 | `outbox_event`와 Kafka는 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다. Kafka를 쓸 곳과 토픽은 [이슈 118](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/118)에서 먼저 정의한다. 그전에는 확정된 매출이 정산에 가지 않는다. 정산은 Kafka가 들어오면 이벤트 수신을 더한다 |
 | Q40 | 독자는 환불 요청 한 번에 여러 회차를 담을 수 있다. 주문은 회차마다 `requestRefund`를 한 번씩 호출하고, 환불 행과 정산에 보내는 이벤트도 회차마다 하나다. 2026-12-29에 주문 담당이 정했다 | 요청 API의 경로와 모양은 Q6, 일부만 환불할 수 있을 때는 Q41이다 |
@@ -63,8 +65,7 @@
 | Q6 | 결제·충전·환불·지갑의 API, 오류 코드, 인수 조건 | 결제 | 없음 | |
 | Q7 | 충전액 5%와 환불에서 포인트의 원 미만 처리. `point_balance`는 정수다 | 결제 | 없음 | |
 | Q8 | `payment_key`의 암호화 방식. 결과가 매번 달라지면 유니크가 중복을 막지 못한다 | 결제 | 없음 | |
-| Q9 | 대여 기간이 끝난 미열람 회차도 결제 후 72시간 안이면 환불하는지. 대여 시간(Q10)이 72시간 이상이면 이런 회차가 생기지 않는다. 환불한다면 기간이 끝난 회차의 열람 정지 요청에도 `content-service`가 읽었는지 답해야 한다 | 결제, 콘텐츠(소설) | 없음 | 6단계 전 |
-| Q10 | 대여 시간의 값과 그 값을 두는 곳. 가격은 Q29에서 정했다 | 콘텐츠(소설) | `content-service`가 주는 `durationSeconds`를 그대로 쓴다 | 실제 연동 전 |
+| Q9 | 대여 기간이 끝난 미열람 회차도 결제 후 72시간 안이면 환불하는지. 대여 시간이 72시간(Q10)이라 지금은 이런 회차가 생기지 않는다. 대여 시간을 72시간보다 줄이면 정해야 한다. 환불한다면 기간이 끝난 회차의 열람 정지 요청에도 `content-service`가 읽었는지 답해야 한다 | 결제, 콘텐츠(소설) | 없음 | 6단계 전 |
 | Q12 | 목록 응답의 모양 (이슈 39) | 팀 | 쪽을 나누는 목록은 `items`, `page`(0부터), `size`, `totalElements`, `totalPages`로 감싸고, 나누지 않는 목록은 배열을 그대로 준다. `size`는 기본 20, 최대 100이다. 주문 담당의 초안이고 주문 내역(`GET /me/orders`)이 이 모양을 쓴다 | 실제 연동 전 |
 | Q14 | 로그인 헤더의 이름과 값 (이슈 39) | user-service | `memberId` 헤더. 제안: 값은 `users`의 id(Long)로 하고, 게이트웨이가 밖에서 온 값을 지운 뒤 로그인을 확인해 직접 채운다 | 실제 연동 전 |
 | Q17 | 지금 읽을 수 있는 회차의 목록을 어디서 보여 줄지. 이용권의 원본은 주문에 있고, 환불 중이라 멈춘 회차와 첫 열람은 `content-service`가 안다 | 콘텐츠(소설) | 없음 | 실제 연동 전 |
@@ -83,7 +84,6 @@
 | Q33 | 결제 직후 이벤트가 오지 않았고 주문의 이용권 조회도 답하지 않을 때 독자에게 무엇을 보여 줄지 | 콘텐츠(소설), 화면 | 없음 | 실제 연동 전 |
 | Q34 | `content-service`에 열람 자격이 생기기 전에 환불을 요청할 때. 제안: 잠시 뒤 다시 요청하게 하고 돈은 돌려주지 않는다. 이때 만든 `REQUESTED` 환불을 어떻게 끝낼지도 정한다 | 결제, 콘텐츠(소설) | 없음 | 6단계 전 |
 | Q35 | PG가 환불을 거절해 `EntitlementRestored`로 열람을 되돌릴 때, 멈춰서 읽지 못한 시간을 더해 줄지 | 콘텐츠(소설) | 더해 주지 않는다 | 6단계 전 |
-| Q39 | 주문할 때 `content-service`가 응답하지 않으면 줄 상태 코드와 `code`. 503 `UNIT_LOOKUP_FAILED`를 제안한다. 공통 `ErrorCategory`에 `UNAVAILABLE`을 더했다 | 직접, 팀 | 503 | 실제 연동 전 |
 | Q41 | 한 번에 요청한 회차 가운데 일부만 환불할 수 있을 때 전체를 거절할지, 되는 회차만 환불할지. 회차마다 결과가 다를 때 응답에 어떻게 담을지 | 결제 | 없음 | 6단계 전 |
 
 ## 설계하면서 고른 것
