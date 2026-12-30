@@ -1,11 +1,15 @@
 package com.subart.settlement.presentation;
 
+import com.subart.common.error.BusinessException;
+import com.subart.common.error.MessageFailureKind;
 import com.subart.settlement.TestIds;
 import com.subart.settlement.application.AllocationCommandService;
 import com.subart.settlement.application.CreateAllocationCommand;
 import com.subart.settlement.application.MonthlySettlementInfo;
 import com.subart.settlement.application.MonthlySettlementService;
 import com.subart.settlement.application.PayoutService;
+import com.subart.settlement.application.RefundHoldService;
+import com.subart.settlement.application.RefundResult;
 import com.subart.settlement.domain.RevenueSourceType;
 import com.subart.settlement.infrastructure.payout.FakePayoutGateway;
 import com.subart.settlement.infrastructure.payout.FakePayoutGateway.Mode;
@@ -39,6 +43,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -81,6 +86,9 @@ class RefundHoldApiTest {
 
     @Autowired
     PayoutService payoutService;
+
+    @Autowired
+    RefundHoldService refundHoldService;
 
     @Autowired
     FakePayoutGateway payoutGateway;
@@ -638,6 +646,55 @@ class RefundHoldApiTest {
 
         assertThat(allocationStatus(allocationId)).isEqualTo("SETTLED");
         assertThat(countHolds(allocationId)).isZero();
+    }
+
+    // 아래 네 개는 이벤트를 받는 코드가 할 일을 흉내 낸다. 유스케이스를 직접 부르고, 난 오류의 구분으로 다시 시도할지 가린다.
+    // 받는 코드는 아직 없다(#196)
+
+    @Test
+    @DisplayName("환불 요청이 결제 확정보다 먼저 오면 배분이 없어 다시 시도할 오류(RETRY)다")
+    void refundRequestBeforePaymentConfirmedIsRetryable() {
+        assertThatThrownBy(() -> refundHoldService.hold(orderItemId, paymentId, refundId, FIRST_EVENT))
+            .isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.getErrorCode().code()).isEqualTo("ALLOCATION_NOT_FOUND");
+                assertThat(e.getErrorCode().messageFailureKind()).isEqualTo(MessageFailureKind.RETRY);
+            });
+    }
+
+    @Test
+    @DisplayName("환불 결과가 결제 확정보다 먼저 와도 다시 시도할 오류(RETRY)다")
+    void refundResultBeforePaymentConfirmedIsRetryable() {
+        assertThatThrownBy(() -> refundHoldService.release(orderItemId, paymentId, refundId, RefundResult.SUCCEEDED, FIRST_EVENT))
+            .isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.getErrorCode().code()).isEqualTo("ALLOCATION_NOT_FOUND");
+                assertThat(e.getErrorCode().messageFailureKind()).isEqualTo(MessageFailureKind.RETRY);
+            });
+    }
+
+    @Test
+    @DisplayName("환불 거절이 환불 요청보다 먼저 오면 보류가 없어 다시 시도할 오류(RETRY)다")
+    void refundRejectionBeforeRefundRequestIsRetryable() {
+        allocate(orderItemId, creatorId, "1000");
+
+        assertThatThrownBy(() -> refundHoldService.release(orderItemId, paymentId, refundId, RefundResult.FAILED, FIRST_EVENT))
+            .isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.getErrorCode().code()).isEqualTo("REFUND_HOLD_NOT_FOUND");
+                assertThat(e.getErrorCode().messageFailureKind()).isEqualTo(MessageFailureKind.RETRY);
+            });
+    }
+
+    @Test
+    @DisplayName("지급이 끝난 배분의 환불 요청은 다시 시도해도 같으므로 REJECTED다")
+    void refundRequestForPaidAllocationIsRejected() {
+        allocate(orderItemId, creatorId, "1000");
+        readySettlement();
+        payoutService.payDue();
+
+        assertThatThrownBy(() -> refundHoldService.hold(orderItemId, paymentId, refundId, FIRST_EVENT))
+            .isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.getErrorCode().code()).isEqualTo("REFUND_HOLD_NOT_ALLOWED");
+                assertThat(e.getErrorCode().messageFailureKind()).isEqualTo(MessageFailureKind.REJECTED);
+            });
     }
 
     @Test

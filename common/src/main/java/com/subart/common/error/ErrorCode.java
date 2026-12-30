@@ -10,7 +10,8 @@ public interface ErrorCode {
 
     String message();           // 기본 설명. 응답의 detail로 나간다
 
-    // 메시지 처리 중에 오류가 났을 때의 구분. 중복을 뜻하는 코드만 DUPLICATE로 서비스마다 재정의한다
+    // 메시지 처리 중에 오류가 났을 때의 구분. 기본값은 다시 시도하지 않는 REJECTED다.
+    // 이미 처리된 중복은 DUPLICATE로, 먼저 올 요청을 기다리면 되는 오류는 RETRY로 서비스마다 재정의한다
     default MessageFailureKind messageFailureKind() {
         return MessageFailureKind.REJECTED;
     }
