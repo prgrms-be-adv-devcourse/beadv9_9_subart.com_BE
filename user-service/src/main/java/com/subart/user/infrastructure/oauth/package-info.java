@@ -7,6 +7,6 @@
  *
  * <p>ERD v1.16 설계 영역: OAuth 인증 인프라(08).
  *
- * <p>소유 테이블: oauth_accounts
+ * <p>추가 예정 테이블: oauth_account
  */
 package com.subart.user.infrastructure.oauth;
