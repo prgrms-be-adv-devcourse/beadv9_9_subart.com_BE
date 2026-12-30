@@ -209,6 +209,16 @@ docker compose up -d
 | 한 서비스 안의 여러 도메인 | 그 서비스의 공통 패키지. content-service는 `ContentErrorCode` | `CREATOR_REQUIRED`(403, 창작자만 할 수 있다) |
 | 한 도메인 | 그 도메인의 `domain` 패키지. 음악은 `MusicErrorCode` | `ARTIST_NOT_FOUND`(404) 등 |
 
+메시지를 받아 처리하다 난 오류는 `ErrorCode.messageFailureKind()`로 구분한다. 받는 쪽은 이 구분으로 할 일을 고른다.
+
+| 던져진 예외 | 구분 | 받는 쪽의 처리 |
+| --- | --- | --- |
+| `BusinessException`, `DUPLICATE`로 재정의한 코드 | `DUPLICATE` | 이미 처리된 요청이다. 성공으로 보고 넘어간다 |
+| `BusinessException`, 재정의하지 않은 코드 | `REJECTED`(기본값) | 다시 시도하지 않고 별도 토픽으로 보낸다 |
+| 그 밖의 예외 | 없음 | 일시적 실패로 보고 다시 시도한다 |
+
+중복을 뜻하는 오류 코드만 `messageFailureKind()`를 재정의해 `MessageFailureKind.DUPLICATE`를 돌려준다. 나머지 코드는 고치지 않는다. 이 구분은 HTTP 응답을 바꾸지 않는다. 구분에 따라 넘어가거나 별도 토픽으로 보내는 수신 코드는 아직 없다.
+
 성공 응답은 감싸지 않는다. DTO를 그대로 돌려주고, 상태 코드나 헤더를 바꿔야 할 때만 `ResponseEntity<T>`를 쓴다.
 
 지금은 content-service에만 적용했다.
