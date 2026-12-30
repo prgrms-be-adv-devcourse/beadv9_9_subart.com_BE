@@ -1,0 +1,39 @@
+name: 리뷰 요청 알림
+
+on:
+  pull_request:
+    types: [review_requested]
+
+permissions: {}
+
+jobs:
+  notify:
+    # 포크에서 연 PR에는 secret이 전달되지 않는다.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Slack 팀 채널에 알림 보내기
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          # {"GitHub 아이디": "Slack 멤버 ID"} 형식. 없는 사람은 GitHub 아이디로 표시한다.
+          SLACK_USER_MAP: ${{ secrets.SLACK_USER_MAP || '{}' }}
+          CHANNEL: C0CN7LM75UG
+          REVIEWER: ${{ github.event.requested_reviewer.login || github.event.requested_team.name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          payload=$(jq -n '
+            def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+            (env.SLACK_USER_MAP | fromjson)[env.REVIEWER] as $id
+            | (if $id then "<@\($id)>" else env.REVIEWER | esc end) as $who
+            | {channel: env.CHANNEL, unfurl_links: false,
+               text: "\($who) 님, 리뷰 요청이 왔습니다.\n<\(env.URL)|#\(env.NUMBER) \(env.TITLE | esc)> (작성자: \(env.AUTHOR))"}')
+          response=$(curl -fsS https://slack.com/api/chat.postMessage \
+            -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+            -H 'Content-Type: application/json; charset=utf-8' \
+            -d "$payload")
+          # Slack은 실패해도 HTTP 200을 주므로 본문의 ok를 확인한다.
+          jq -e '.ok' <<< "$response" > /dev/null || { jq -r '"Slack 오류: \(.error)"' <<< "$response"; exit 1; }
