@@ -43,7 +43,7 @@ public class OrderController {
     @PostMapping("/orders")
     public ResponseEntity<OrderResponse> create(@RequestHeader UUID memberId, @Valid @RequestBody CreateOrderRequest request) {
         OrderResult result = orderService.create(memberId, request.unitIds());
-        OrderResponse body = OrderResponse.from(result);
+        OrderResponse body = OrderResponse.from(result.order());
         return result.created()
                 ? ResponseEntity.created(URI.create("/orders/" + body.orderId())).body(body)
                 : ResponseEntity.ok(body);

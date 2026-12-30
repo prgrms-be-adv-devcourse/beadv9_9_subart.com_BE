@@ -10,6 +10,7 @@ import com.subart.payment.application.PaymentFacade;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
@@ -30,14 +31,15 @@ public class OrderService {
     private final TransactionTemplate transaction;
 
     // 남의 주문이어도 없는 주문과 똑같이 답한다.
-    public OrderResult get(UUID memberId, UUID orderId) {
+    @Transactional(readOnly = true)
+    public Order get(UUID memberId, UUID orderId) {
         return orders.find(orderId, memberId)
-                .map(order -> new OrderResult(order, false))
                 .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
     }
 
-    public Page<OrderResult> getHistory(UUID memberId, int page, int size) {
-        return orders.findPage(memberId, page, size).map(order -> new OrderResult(order, false));
+    @Transactional(readOnly = true)
+    public Page<Order> getHistory(UUID memberId, int page, int size) {
+        return orders.findPage(memberId, page, size);
     }
 
     // 회차 조회는 외부 호출이라 트랜잭션 밖에서 한다.

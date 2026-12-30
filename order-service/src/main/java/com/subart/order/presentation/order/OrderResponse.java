@@ -1,6 +1,5 @@
 package com.subart.order.presentation.order;
 
-import com.subart.order.application.order.OrderResult;
 import com.subart.order.domain.order.Order;
 import com.subart.order.domain.order.OrderItem;
 import com.subart.order.domain.order.OrderItemStatus;
@@ -20,8 +19,7 @@ public record OrderResponse(UUID orderId, String orderNo, OrderStatus status, Bi
         }
     }
 
-    static OrderResponse from(OrderResult result) {
-        Order order = result.order();
+    static OrderResponse from(Order order) {
         return new OrderResponse(order.getId(), order.getOrderNo(), order.getStatus(), order.getTotalAmount(), order.getCreatedAt(),
                 order.getItems().stream().map(Item::from).toList());
     }
