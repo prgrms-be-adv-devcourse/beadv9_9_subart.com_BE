@@ -52,7 +52,7 @@ final class ArtistApiDocs {
         이름은 대소문자를 가리지 않는다. 없으면 401(`LOGIN_REQUIRED`)이다.""";
 
     static final String EXAMPLE_ARTIST_ID = "3";
-    static final String EXAMPLE_CREATOR_ID = "7";
+    static final String EXAMPLE_CREATOR_ID = "1";
 
     static final String EXAMPLE_BAD_ID = """
         {"detail": "Failed to convert 'artistId' with value: 'abc'", "instance": "/music/artists/abc", "status": 400, "title": "Bad Request", "code": "BAD_REQUEST"}""";
