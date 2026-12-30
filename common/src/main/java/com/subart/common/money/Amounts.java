@@ -8,6 +8,7 @@ public final class Amounts {
 
     public static final int PRECISION = 19;     // 금액 전체 자릿수
     public static final int SCALE = 2;          // 금액 소수 자릿수
+    public static final int INTEGER_DIGITS = PRECISION - SCALE;     // 금액 정수 자릿수(17). 요청 금액을 검증하는 @Digits에 쓴다
     public static final BigDecimal ZERO = BigDecimal.ZERO.setScale(SCALE);
 
     private Amounts() {

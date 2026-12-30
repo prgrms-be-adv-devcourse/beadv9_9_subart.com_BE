@@ -6,6 +6,11 @@
 - MINOR: 새로 더하기만 했다
 - PATCH: 쓰는 서비스가 달라질 것이 없다
 
+## 0.4.0 (2026-12-30)
+
+- `Amounts.INTEGER_DIGITS`(17)를 더했다. 요청 금액의 자릿수를 검증하는 `@Digits`에 쓴다.
+- `TimeZones.KOREA`(`Asia/Seoul`)를 더했다. 주문번호의 날짜와 정산 월이 같은 시간대를 쓴다.
+
 ## 0.3.0 (2026-12-30)
 
 - 메시지 처리 오류의 구분 `MessageFailureKind`(`DUPLICATE`, `REJECTED`)와 `ErrorCode.messageFailureKind()`를 더했다. 기본값은 `REJECTED`라서 이미 처리된 중복을 뜻하는 오류 코드만 `DUPLICATE`로 재정의한다. (#174)
