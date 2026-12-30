@@ -95,6 +95,8 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 | API 문서가 열리는가 | 브라우저에서 `http://localhost:8082/swagger-ui.html` | content-service의 API 목록에 `/health`가 보인다. JSON은 `/v3/api-docs`에서 받는다 |
 | 게이트웨이가 요청을 넘기는가 | `curl -i http://localhost:8080/auth/oauth/google` | 아직 API가 없으므로 서비스가 404를 돌려준다 |
 
+게이트웨이와 도메인 서비스는 config-server에 연결하지 못하면 `ConfigClientFailFastException`을 남기고 시작을 멈춘다. config-server가 뜬 뒤에 다시 실행한다. 이미 떠 있는 서비스는 config-server를 꺼도 계속 돈다.
+
 서비스를 띄운 직후에는 게이트웨이가 명부를 받아 올 때까지 1분가량 503이 날 수 있다.
 
 | 환경 변수 | 기본값 | 쓰는 곳 |
@@ -118,6 +120,8 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 | `<서비스 이름>.yml` | 서비스별 포트와 DB 접속 정보 |
 
 설정을 고친 뒤에는 config-server와 그 설정을 받는 서비스를 다시 실행한다. 게이트웨이 라우트는 개발자용 계획서 v1.16 §5 "API 계약 초안"의 경로를 소유 서비스에 연결한 것이므로 API가 바뀌면 `gateway-server.yml`도 함께 고친다.
+
+테스트는 config-server 없이 돈다. `@SpringBootTest`처럼 스프링을 띄우는 테스트가 있는 서비스는 `src/test/resources/application.yml`을 둔다. 테스트는 main의 `application.yml` 대신 이 파일을 읽는다. 테스트에는 `spring.cloud.config.enabled=false`도 적는다. 지금은 content-service, order-service, settlement-service에 있고, 다른 서비스는 그런 테스트를 처음 만들 때 더한다.
 
 ## DB 테이블
 

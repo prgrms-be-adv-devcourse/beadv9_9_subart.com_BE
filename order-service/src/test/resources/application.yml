@@ -1,0 +1,5 @@
+# 테스트에서는 main의 application.yml 대신 이 파일을 읽는다.
+# main의 파일은 Config Server에 연결하지 못하면 시작을 멈추는데, 테스트는 Config Server 없이 돈다.
+spring:
+  application:
+    name: order-service
