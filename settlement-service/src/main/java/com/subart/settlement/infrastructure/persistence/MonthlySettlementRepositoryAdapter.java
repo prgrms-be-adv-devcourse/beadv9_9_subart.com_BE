@@ -26,7 +26,7 @@ class MonthlySettlementRepositoryAdapter implements MonthlySettlementRepository 
     }
 
     @Override
-    public Optional<MonthlySettlement> findByCreatorIdAndPeriodStartDate(UUID creatorId, LocalDate periodStartDate) {
+    public Optional<MonthlySettlement> findByCreatorIdAndPeriodStartDate(Long creatorId, LocalDate periodStartDate) {
         return jpaRepository.findByCreatorIdAndPeriodStartDate(creatorId, periodStartDate);
     }
 

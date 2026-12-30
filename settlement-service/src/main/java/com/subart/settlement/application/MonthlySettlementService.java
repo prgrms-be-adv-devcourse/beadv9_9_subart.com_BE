@@ -55,11 +55,11 @@ public class MonthlySettlementService {
         }
 
         // 2. 편입할 배분이 있는 창작자를 찾는다
-        List<UUID> creatorIds = allocationRepository.findCreatorIdsWithCalculatedBefore(period.endInstantExclusive());
+        List<Long> creatorIds = allocationRepository.findCreatorIdsWithCalculatedBefore(period.endInstantExclusive());
 
         // 3. 창작자마다 트랜잭션을 따로 열어 정산서를 만든다
         List<MonthlySettlementInfo> result = new ArrayList<>();
-        for (UUID creatorId : creatorIds) {
+        for (Long creatorId : creatorIds) {
             try {
                 MonthlySettlementInfo info = transactionTemplate.execute(status -> batchAllocations(creatorId, period));
                 if (info != null) {
@@ -75,7 +75,7 @@ public class MonthlySettlementService {
     }
 
     // 창작자 한 명의 배분을 그 달 정산서에 넣는다. 넣은 것이 없으면 null
-    private MonthlySettlementInfo batchAllocations(UUID creatorId, SettlementPeriod period) {
+    private MonthlySettlementInfo batchAllocations(Long creatorId, SettlementPeriod period) {
         MonthlySettlement settlement = settlementRepository
             .findByCreatorIdAndPeriodStartDate(creatorId, period.startDate())
             .orElse(null);

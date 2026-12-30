@@ -1,5 +1,6 @@
 package com.subart.settlement.presentation;
 
+import com.subart.settlement.TestIds;
 import com.subart.settlement.application.AllocationCommandService;
 import com.subart.settlement.application.CreateAllocationCommand;
 import com.subart.settlement.application.MonthlySettlementInfo;
@@ -79,7 +80,7 @@ class PayoutApiTest {
     FakePayoutGateway payoutGateway;
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
-    private final UUID creatorId = UUID.randomUUID();
+    private final Long creatorId = TestIds.random();
 
     MockMvc mockMvc;
 
@@ -303,7 +304,7 @@ class PayoutApiTest {
     // 이 테스트의 창작자에게 11월 배분 한 건을 만든다. 주문 항목은 매번 새로 만든다
     private UUID allocate(String basisAmount) {
         return allocationCommandService.create(new CreateAllocationCommand(
-            UUID.randomUUID(), creatorId, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), NOVEMBER))
+            TestIds.random(), creatorId, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), NOVEMBER))
             .allocation().id();
     }
 
@@ -338,7 +339,7 @@ class PayoutApiTest {
 
     private JsonNode of(JsonNode response) {
         for (JsonNode payout : response.path("payouts")) {
-            if (payout.path("creatorId").asString().equals(creatorId.toString())) {
+            if (payout.path("creatorId").asLong() == creatorId) {
                 return payout;
             }
         }

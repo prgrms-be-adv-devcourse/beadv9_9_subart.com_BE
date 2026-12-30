@@ -18,7 +18,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.Supplier;
 
 // 환불 요청이 들어온 주문 항목의 배분을 지급에서 멈추고(보류), 환불 결과가 나오면 푼다.
@@ -50,17 +49,17 @@ public class RefundHoldService {
 
     // 환불 요청: 주문 항목의 배분에 보류를 건다. 같은 환불로 다시 불러도 보류는 하나다.
     // occurredAt은 환불 요청이 일어난 시각이다. 이미 반영한 것보다 늦지 않으면 반영하지 않는다
-    public RefundHoldCreation hold(UUID orderItemId, UUID paymentId, UUID refundId, Instant occurredAt) {
+    public RefundHoldCreation hold(Long orderItemId, Long paymentId, Long refundId, Instant occurredAt) {
         return retryOnceOnConflict(() -> transactionTemplate.execute(status -> holdAllocation(orderItemId, paymentId, refundId, occurredAt)));
     }
 
     // 환불 결과: 보류를 풀고 배분을 무효(환불 성공) 또는 다시 지급 대상(환불 실패)으로 바꾼다.
     // occurredAt은 환불 결과가 나온 시각이다. 이미 반영한 것보다 늦지 않으면 반영하지 않는다
-    public RefundHoldInfo release(UUID orderItemId, UUID refundId, RefundResult result, Instant occurredAt) {
+    public RefundHoldInfo release(Long orderItemId, Long refundId, RefundResult result, Instant occurredAt) {
         return retryOnceOnConflict(() -> transactionTemplate.execute(status -> releaseAllocation(orderItemId, refundId, result, occurredAt)));
     }
 
-    private RefundHoldCreation holdAllocation(UUID orderItemId, UUID paymentId, UUID refundId, Instant occurredAt) {
+    private RefundHoldCreation holdAllocation(Long orderItemId, Long paymentId, Long refundId, Instant occurredAt) {
         // 1. 주문 항목의 배분을 찾는다
         Allocation allocation = findAllocation(orderItemId);
         Optional<PayoutHold> existing = payoutHoldRepository.findByAllocationIdAndSourceKey(
@@ -121,7 +120,7 @@ public class RefundHoldService {
         allocationRepository.save(allocation);
     }
 
-    private RefundHoldInfo releaseAllocation(UUID orderItemId, UUID refundId, RefundResult result, Instant occurredAt) {
+    private RefundHoldInfo releaseAllocation(Long orderItemId, Long refundId, RefundResult result, Instant occurredAt) {
         // 1. 주문 항목의 배분과, 그 환불로 건 보류를 찾는다
         Allocation allocation = findAllocation(orderItemId);
         PayoutHold hold = payoutHoldRepository.findByAllocationIdAndSourceKey(allocation.getId(), PayoutHold.refundSourceKey(refundId))
@@ -172,7 +171,7 @@ public class RefundHoldService {
 
     // 주문 항목 하나에 창작자는 한 명이라 배분도 하나다.
     // 배분 테이블은 창작자가 다르면 여러 건을 허용하므로, 둘 이상이면 잘못 들어온 데이터로 보고 멈춘다
-    private Allocation findAllocation(UUID orderItemId) {
+    private Allocation findAllocation(Long orderItemId) {
         List<Allocation> allocations = allocationRepository.findByOrderItemId(orderItemId);
         if (allocations.isEmpty()) {
             throw new BusinessException(SettlementErrorCode.ALLOCATION_NOT_FOUND);

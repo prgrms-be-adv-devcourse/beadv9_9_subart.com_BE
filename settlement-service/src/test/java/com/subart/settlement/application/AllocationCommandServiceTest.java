@@ -1,5 +1,6 @@
 package com.subart.settlement.application;
 
+import com.subart.settlement.TestIds;
 import com.subart.common.error.BusinessException;
 import com.subart.settlement.domain.Allocation;
 import com.subart.settlement.domain.AllocationRepository;
@@ -28,8 +29,8 @@ class AllocationCommandServiceTest {
 
     private static final Instant RECOGNIZED_AT = Instant.parse("2026-12-15T01:00:00Z");
     private static final Instant NOW = Instant.parse("2026-12-15T01:00:05Z");
-    private static final UUID ORDER_ITEM = UUID.randomUUID();
-    private static final UUID CREATOR = UUID.randomUUID();
+    private static final Long ORDER_ITEM = TestIds.random();
+    private static final Long CREATOR = TestIds.random();
 
     private final FakeAllocationRepository allocationRepository = new FakeAllocationRepository();
     private final AllocationCommandService service =
@@ -167,7 +168,7 @@ class AllocationCommandServiceTest {
         boolean failSaveWithoutInserting;               // true면 save가 아무것도 넣지 않고 실패한다
 
         @Override
-        public Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId) {
+        public Optional<Allocation> findByOrderItemIdAndCreatorId(Long orderItemId, Long creatorId) {
             return saved.stream()
                 .filter(a -> a.getOrderItemId().equals(orderItemId) && a.getCreatorId().equals(creatorId))
                 .findFirst();
@@ -175,18 +176,18 @@ class AllocationCommandServiceTest {
 
         // 월 정산에서 쓰는 조회. 이 테스트에서는 부르지 않는다
         @Override
-        public List<UUID> findCreatorIdsWithCalculatedBefore(Instant end) {
+        public List<Long> findCreatorIdsWithCalculatedBefore(Instant end) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public List<Allocation> findCalculatedByCreatorIdBefore(UUID creatorId, Instant end) {
+        public List<Allocation> findCalculatedByCreatorIdBefore(Long creatorId, Instant end) {
             throw new UnsupportedOperationException();
         }
 
         // 환불 보류에서 쓰는 조회. 이 테스트에서는 부르지 않는다
         @Override
-        public List<Allocation> findByOrderItemId(UUID orderItemId) {
+        public List<Allocation> findByOrderItemId(Long orderItemId) {
             throw new UnsupportedOperationException();
         }
 

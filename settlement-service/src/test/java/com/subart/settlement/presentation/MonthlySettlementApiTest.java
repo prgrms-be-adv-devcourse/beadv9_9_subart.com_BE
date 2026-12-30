@@ -1,5 +1,6 @@
 package com.subart.settlement.presentation;
 
+import com.subart.settlement.TestIds;
 import com.subart.settlement.application.AllocationCommandService;
 import com.subart.settlement.application.CreateAllocationCommand;
 import com.subart.settlement.domain.RevenueSourceType;
@@ -71,7 +72,7 @@ class MonthlySettlementApiTest {
     AllocationCommandService allocationCommandService;
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
-    private final UUID creatorId = UUID.randomUUID();
+    private final Long creatorId = TestIds.random();
 
     MockMvc mockMvc;
 
@@ -88,7 +89,7 @@ class MonthlySettlementApiTest {
 
         JsonNode settlement = mine(create("2026-11"));
 
-        assertThat(settlement.path("creatorId").asString()).isEqualTo(creatorId.toString());
+        assertThat(settlement.path("creatorId").asLong()).isEqualTo(creatorId);
         assertThat(settlement.path("periodStartDate").asString()).isEqualTo("2026-11-01");
         assertThat(settlement.path("periodEndDateExclusive").asString()).isEqualTo("2026-12-01");
         assertThat(settlement.path("scheduledPayoutDate").asString()).isEqualTo("2026-12-15");
@@ -103,7 +104,7 @@ class MonthlySettlementApiTest {
     @Test
     @DisplayName("창작자가 다르면 정산서도 따로 만든다")
     void createsSettlementPerCreator() throws Exception {
-        UUID otherCreator = UUID.randomUUID();
+        Long otherCreator = TestIds.random();
         allocate(creatorId, "1000", NOVEMBER);
         allocate(otherCreator, "3000", NOVEMBER);
 
@@ -246,9 +247,9 @@ class MonthlySettlementApiTest {
     }
 
     // 배분 한 건을 만든다. 주문 항목은 매번 새로 만든다
-    private UUID allocate(UUID creator, String basisAmount, Instant approvedAt) {
+    private UUID allocate(Long creator, String basisAmount, Instant approvedAt) {
         return allocationCommandService.create(new CreateAllocationCommand(
-            UUID.randomUUID(), creator, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), approvedAt))
+            TestIds.random(), creator, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), approvedAt))
             .allocation().id();
     }
 
@@ -275,9 +276,9 @@ class MonthlySettlementApiTest {
         return settlement;
     }
 
-    private JsonNode of(JsonNode response, UUID creator) {
+    private JsonNode of(JsonNode response, Long creator) {
         for (JsonNode settlement : response.path("settlements")) {
-            if (settlement.path("creatorId").asString().equals(creator.toString())) {
+            if (settlement.path("creatorId").asLong() == creator) {
                 return settlement;
             }
         }
@@ -299,7 +300,7 @@ class MonthlySettlementApiTest {
             "SELECT status FROM monthly_settlement WHERE id = ?", String.class, UUID.fromString(settlementId));
     }
 
-    private int countSettlements(UUID creator) {
+    private int countSettlements(Long creator) {
         return jdbcTemplate.queryForObject(
             "SELECT count(*) FROM monthly_settlement WHERE creator_id = ?", Integer.class, creator);
     }

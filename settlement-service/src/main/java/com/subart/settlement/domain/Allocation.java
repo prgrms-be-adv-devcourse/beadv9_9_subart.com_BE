@@ -28,10 +28,10 @@ public class Allocation extends AssignedIdEntity<UUID> {
     private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(nullable = false, updatable = false)
-    private UUID orderItemId;               // 매출 원천. order-service order_items.id
+    private Long orderItemId;               // 매출 원천. order-service order_items.id
 
     @Column(nullable = false, updatable = false)
-    private UUID creatorId;                 // 배분 대상. user-service creators.id
+    private Long creatorId;                 // 배분 대상. user-service creators.id
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false)
@@ -66,7 +66,7 @@ public class Allocation extends AssignedIdEntity<UUID> {
     private static final BigDecimal BPS_DENOMINATOR = BigDecimal.valueOf(10_000);   // 10000bps = 100%
 
     // 배분 계산. 비율은 매출 유형이 정한다. 창작자 몫은 원 단위로 반올림하고, 플랫폼 몫은 기준액에서 창작자 몫을 뺀 나머지다
-    public static Allocation calculate(UUID orderItemId, UUID creatorId, RevenueSourceType revenueSourceType,
+    public static Allocation calculate(Long orderItemId, Long creatorId, RevenueSourceType revenueSourceType,
                                        BigDecimal basisAmount, Instant recognizedAt, Instant now) {
         Objects.requireNonNull(orderItemId, "orderItemId");
         Objects.requireNonNull(creatorId, "creatorId");

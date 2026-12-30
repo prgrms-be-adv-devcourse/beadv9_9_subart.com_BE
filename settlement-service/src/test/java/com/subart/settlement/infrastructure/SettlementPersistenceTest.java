@@ -1,5 +1,6 @@
 package com.subart.settlement.infrastructure;
 
+import com.subart.settlement.TestIds;
 import com.subart.settlement.domain.Allocation;
 import com.subart.settlement.domain.AllocationStatus;
 import com.subart.settlement.domain.MonthlySettlement;
@@ -86,8 +87,8 @@ class SettlementPersistenceTest {
         @Test
         @DisplayName("저장한 배분을 다시 읽으면 넣은 값이 그대로 나온다")
         void readsSavedAllocation() {
-            UUID orderItemId = UUID.randomUUID();
-            UUID creatorId = UUID.randomUUID();
+            Long orderItemId = TestIds.random();
+            Long creatorId = TestIds.random();
             Allocation allocation = allocationRepository.saveAndFlush(newAllocation(orderItemId, creatorId));
 
             Allocation found = allocationRepository.findById(allocation.getId()).orElseThrow();
@@ -109,10 +110,10 @@ class SettlementPersistenceTest {
         @Test
         @DisplayName("정산서를 저장하면 항목도 함께 저장된다")
         void savesSettlementWithItems() {
-            UUID creatorId = UUID.randomUUID();
+            Long creatorId = TestIds.random();
             // 정산 항목이 배분을 FK로 가리키므로 배분을 먼저 저장한다
-            Allocation first = allocationRepository.saveAndFlush(newAllocation(UUID.randomUUID(), creatorId));
-            Allocation second = allocationRepository.saveAndFlush(newAllocation(UUID.randomUUID(), creatorId));
+            Allocation first = allocationRepository.saveAndFlush(newAllocation(TestIds.random(), creatorId));
+            Allocation second = allocationRepository.saveAndFlush(newAllocation(TestIds.random(), creatorId));
             MonthlySettlement settlement = newSettlement(creatorId);
             settlement.addItem(first);
             settlement.addItem(second);
@@ -140,8 +141,8 @@ class SettlementPersistenceTest {
         @Test
         @DisplayName("같은 주문 항목·창작자로 배분을 두 번 저장할 수 없다")
         void rejectsDuplicateAllocation() {
-            UUID orderItemId = UUID.randomUUID();
-            UUID creatorId = UUID.randomUUID();
+            Long orderItemId = TestIds.random();
+            Long creatorId = TestIds.random();
             allocationRepository.saveAndFlush(newAllocation(orderItemId, creatorId));
 
             assertThatThrownBy(() -> allocationRepository.saveAndFlush(newAllocation(orderItemId, creatorId)))
@@ -152,7 +153,7 @@ class SettlementPersistenceTest {
         @Test
         @DisplayName("같은 창작자·같은 달의 정산서를 두 번 저장할 수 없다")
         void rejectsDuplicateSettlement() {
-            UUID creatorId = UUID.randomUUID();
+            Long creatorId = TestIds.random();
             settlementRepository.saveAndFlush(newSettlement(creatorId));
 
             assertThatThrownBy(() -> settlementRepository.saveAndFlush(newSettlement(creatorId)))
@@ -164,7 +165,7 @@ class SettlementPersistenceTest {
         @DisplayName("한 정산서에 지급 요청을 두 번 저장할 수 없다")
         void rejectsDuplicatePayoutRequest() {
             // 지급 요청이 정산서를 FK로 가리키므로 정산서를 먼저 저장한다
-            MonthlySettlement settlement = settlementRepository.saveAndFlush(newSettlement(UUID.randomUUID()));
+            MonthlySettlement settlement = settlementRepository.saveAndFlush(newSettlement(TestIds.random()));
             payoutRequestRepository.saveAndFlush(newPayoutRequest(settlement.getId()));
 
             // 식별자와 지급사 멱등 키는 새로 만들어지지만 지급 의무 키가 같다
@@ -234,17 +235,17 @@ class SettlementPersistenceTest {
 
     // 주문 항목과 창작자가 매번 다른 새 배분
     private static Allocation newAllocation() {
-        return newAllocation(UUID.randomUUID(), UUID.randomUUID());
+        return newAllocation(TestIds.random(), TestIds.random());
     }
 
     // 기준액 1000원. 창작자 몫 800원, 플랫폼 몫 200원
-    private static Allocation newAllocation(UUID orderItemId, UUID creatorId) {
+    private static Allocation newAllocation(Long orderItemId, Long creatorId) {
         return Allocation.calculate(orderItemId, creatorId, RevenueSourceType.RENTAL_SALE,
                 new BigDecimal("1000"), NOW, NOW);
     }
 
     // 2026년 11월 치 빈 정산서 (DRAFT)
-    private static MonthlySettlement newSettlement(UUID creatorId) {
+    private static MonthlySettlement newSettlement(Long creatorId) {
         return MonthlySettlement.create(creatorId,
                 LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15));
     }

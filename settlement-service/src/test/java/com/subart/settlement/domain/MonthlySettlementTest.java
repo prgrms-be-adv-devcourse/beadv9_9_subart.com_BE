@@ -1,5 +1,6 @@
 package com.subart.settlement.domain;
 
+import com.subart.settlement.TestIds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -16,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MonthlySettlementTest {
 
-    private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
-    private static final UUID OTHER_CREATOR_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
+    private static final Long CREATOR_ID = 2L;
+    private static final Long OTHER_CREATOR_ID = 3L;
     private static final LocalDate PERIOD_START = LocalDate.of(2026, 11, 1);
     private static final LocalDate PERIOD_END_EXCLUSIVE = LocalDate.of(2026, 12, 1);
     private static final LocalDate PAYOUT_DATE = LocalDate.of(2026, 12, 15);
@@ -108,7 +109,7 @@ class MonthlySettlementTest {
             MonthlySettlement settlement = draft();
 
             for (String basisAmount : new String[]{"1000", "1000.0", "1000.00"}) {
-                settlement.addItem(Allocation.calculate(UUID.randomUUID(), CREATOR_ID, RevenueSourceType.RENTAL_SALE,
+                settlement.addItem(Allocation.calculate(TestIds.random(), CREATOR_ID, RevenueSourceType.RENTAL_SALE,
                         new BigDecimal(basisAmount), RECOGNIZED_AT, NOW));
             }
             settlement.confirm();
@@ -536,9 +537,9 @@ class MonthlySettlementTest {
         return settlement;
     }
 
-    private static Allocation allocation(UUID creatorId, long basisAmount) {
+    private static Allocation allocation(Long creatorId, long basisAmount) {
         return Allocation.calculate(
-                UUID.randomUUID(), creatorId, RevenueSourceType.RENTAL_SALE, BigDecimal.valueOf(basisAmount), RECOGNIZED_AT, NOW);
+                TestIds.random(), creatorId, RevenueSourceType.RENTAL_SALE, BigDecimal.valueOf(basisAmount), RECOGNIZED_AT, NOW);
     }
 
     private static Allocation allocationIn(AllocationStatus status) {
