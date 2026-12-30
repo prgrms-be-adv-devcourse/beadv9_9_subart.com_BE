@@ -6,7 +6,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
-import java.util.UUID;
 
 // 트랙리스트 전체 교체 요청(F-M02).
 @Schema(description = "트랙리스트 교체 요청")
@@ -15,7 +14,7 @@ public record ReplaceTracklistRequest(
     @Schema(description = "트랙리스트 전체") @NotNull List<@Valid TracklistEntryRequest> entries
 ) {
 
-    public ReplaceTracklistCommand toCommand(UUID releaseId, UUID creatorId) {
+    public ReplaceTracklistCommand toCommand(Long releaseId, Long creatorId) {
         return new ReplaceTracklistCommand(releaseId, creatorId, revision,
             entries.stream().map(TracklistEntryRequest::toCommand).toList());
     }
