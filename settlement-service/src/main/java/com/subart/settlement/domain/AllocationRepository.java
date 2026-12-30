@@ -3,7 +3,6 @@ package com.subart.settlement.domain;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 // 배분 저장소. 구현은 infrastructure에 있다(AllocationRepositoryAdapter)
 public interface AllocationRepository {
@@ -21,7 +20,7 @@ public interface AllocationRepository {
     List<Allocation> findCalculatedByCreatorIdBefore(Long creatorId, Instant end);
 
     // 식별자로 여러 건을 읽는다. 지급이 끝난 정산서의 배분을 SETTLED로 바꿀 때 쓴다
-    List<Allocation> findAllByIds(List<UUID> ids);
+    List<Allocation> findAllByIds(List<Long> ids);
 
     // 저장하고 바로 DB에 보낸다. 같은 주문 항목·창작자의 배분이 이미 있으면 유니크 제약에 걸린다
     Allocation save(Allocation allocation);

@@ -31,7 +31,6 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -107,7 +106,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("아직 정산서에 없는 배분을 보류하면 201, 배분은 HELD가 되고 보류가 배분을 가리킨다")
     void holdsCalculatedAllocation() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
 
         hold()
             .andExpect(status().isCreated())
@@ -131,7 +130,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("보류 중인 배분은 월 정산서에 들어가지 않는다")
     void heldAllocationIsNotBatched() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
         hold().andExpect(status().isCreated());
 
         assertThat(createSettlement()).isNull();
@@ -141,7 +140,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("같은 환불로 다시 요청하면 200이고 보류는 하나다")
     void sameRefundTwiceKeepsOneHold() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
         hold().andExpect(status().isCreated());
 
         hold()
@@ -154,7 +153,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("같은 보류 요청이 동시에 와도 보류는 하나다")
     void concurrentSameRefundKeepsOneHold() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
 
         int threads = 8;
         ExecutorService executor = Executors.newFixedThreadPool(threads);
@@ -186,8 +185,8 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("주문 항목 하나에 배분이 여러 건이면 잘못 들어온 데이터로 보고 500으로 멈추고 아무것도 바꾸지 않는다")
     void stopsWhenOrderItemHasSeveralAllocations() throws Exception {
-        UUID first = allocate(orderItemId, creatorId, "1000");
-        UUID second = allocate(orderItemId, TestIds.random(), "1000");
+        Long first = allocate(orderItemId, creatorId, "1000");
+        Long second = allocate(orderItemId, TestIds.random(), "1000");
 
         hold().andExpect(status().isInternalServerError());
 
@@ -200,9 +199,9 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("집계 중(DRAFT)인 정산서에 든 배분을 보류하면 항목은 남고 지급에서만 제외되어 합계가 줄어든다")
     void excludesAllocationInDraftSettlement() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
-        UUID other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
-        UUID settlementId = createSettlement();
+        Long held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
+        Long other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
+        Long settlementId = createSettlement();
 
         hold().andExpect(status().isCreated());
 
@@ -221,9 +220,9 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("확정한(READY) 정산서에 든 배분을 보류하면 정산서는 READY 그대로이고, 그 배분을 뺀 나머지만 지급된다")
     void paysRestOfReadySettlement() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
-        UUID other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
-        UUID settlementId = readySettlement();
+        Long held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
+        Long other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
+        Long settlementId = readySettlement();
 
         hold().andExpect(status().isCreated());
 
@@ -243,8 +242,8 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("정산서의 배분이 모두 보류 중이면 지급할 돈이 없어 지급 요청 없이 끝나고, 배분은 HELD 그대로다")
     void closesSettlementWithoutPayoutWhenEveryAllocationIsHeld() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");
-        UUID settlementId = readySettlement();
+        Long held = allocate(orderItemId, creatorId, "1000");
+        Long settlementId = readySettlement();
         hold().andExpect(status().isCreated());
         assertThat(totalAmount(settlementId)).isEqualByComparingTo("0");
 
@@ -258,9 +257,9 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("환불이 성공하면 배분은 VOID, 보류는 해제되고, 정산서 항목은 지급에서 제외한 채로 남는다")
     void refundSucceededVoidsAllocationAndKeepsItemExcluded() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
-        UUID other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
-        UUID settlementId = readySettlement();
+        Long held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
+        Long other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
+        Long settlementId = readySettlement();
         hold().andExpect(status().isCreated());
 
         release("SUCCEEDED")
@@ -288,9 +287,9 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("지급 전에 환불이 실패하면 배분은 BATCHED로 돌아가고 같은 정산서로 지급된다")
     void refundFailedBeforePayoutPaysAllocationInSameSettlement() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
-        UUID other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
-        UUID settlementId = readySettlement();
+        Long held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
+        Long other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
+        Long settlementId = readySettlement();
         hold().andExpect(status().isCreated());
 
         release("FAILED")
@@ -314,14 +313,14 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("정산서에 들어간 적 없는 배분은 환불이 실패하면 CALCULATED로 돌아가고 다음 월 정산서 생성 때 들어간다")
     void refundFailedReturnsUnbatchedAllocationToSettlementTarget() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");
+        Long held = allocate(orderItemId, creatorId, "1000");
         hold().andExpect(status().isCreated());
 
         release("FAILED")
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.allocationStatus").value("CALCULATED"));
 
-        UUID settlementId = createSettlement();
+        Long settlementId = createSettlement();
 
         assertThat(allocationStatus(held)).isEqualTo("BATCHED");
         assertThat(itemAllocationIds(settlementId)).containsExactly(held);
@@ -333,10 +332,10 @@ class RefundHoldApiTest {
     void twoHoldsInOneSettlementAreResolvedSeparately() throws Exception {
         Long otherOrderItem = TestIds.random();
         Long otherRefund = TestIds.random();
-        UUID first = allocate(orderItemId, creatorId, "1000");          // 창작자 몫 800
-        UUID second = allocate(otherOrderItem, creatorId, "1500");      // 창작자 몫 1200
+        Long first = allocate(orderItemId, creatorId, "1000");          // 창작자 몫 800
+        Long second = allocate(otherOrderItem, creatorId, "1500");      // 창작자 몫 1200
         allocate(TestIds.random(), creatorId, "2000");                 // 창작자 몫 1600
-        UUID settlementId = readySettlement();
+        Long settlementId = readySettlement();
         hold().andExpect(status().isCreated());
         send(PATH, holdBody(otherOrderItem, paymentId, otherRefund)).andExpect(status().isCreated());
         assertThat(totalAmount(settlementId)).isEqualByComparingTo("1600");
@@ -360,9 +359,9 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("배분을 빼고 지급한 뒤에 환불이 성공하면 배분은 VOID가 된다")
     void refundSucceededAfterPayoutVoidsAllocation() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");
+        Long held = allocate(orderItemId, creatorId, "1000");
         allocate(TestIds.random(), creatorId, "1500");
-        UUID settlementId = readySettlement();
+        Long settlementId = readySettlement();
         hold().andExpect(status().isCreated());
         payoutService.payDue();
         assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
@@ -378,9 +377,9 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("배분을 빼고 지급한 뒤에 환불이 실패하면 409 REFUND_FAILED_AFTER_PAYOUT이고 보류가 그대로다")
     void rejectsRefundFailedAfterPayout() throws Exception {
-        UUID held = allocate(orderItemId, creatorId, "1000");
+        Long held = allocate(orderItemId, creatorId, "1000");
         allocate(TestIds.random(), creatorId, "1500");
-        UUID settlementId = readySettlement();
+        Long settlementId = readySettlement();
         hold().andExpect(status().isCreated());
         payoutService.payDue();
         assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
@@ -398,7 +397,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("환불 결과를 다시 보내면 바꾸지 않고 지금 상태를 돌려준다")
     void releasingTwiceChangesNothing() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
         hold().andExpect(status().isCreated());
         release("SUCCEEDED").andExpect(status().isOk());
         Object releasedAt = holdRow(allocationId).get("released_at");
@@ -414,7 +413,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("환불이 거절된 뒤 같은 환불로 다시 요청하면 201이고, 풀렸던 보류를 다시 건다")
     void reholdsAfterRefundFailed() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
         hold().andExpect(status().isCreated());
         release("FAILED").andExpect(status().isOk());
 
@@ -435,7 +434,7 @@ class RefundHoldApiTest {
         Instant requested = Instant.parse("2026-12-03T04:00:00Z");
         Instant rejected = Instant.parse("2026-12-03T04:30:00Z");
         Instant requestedAgain = Instant.parse("2026-12-03T05:00:00Z");
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
 
         // 일어난 순서는 요청 → 거절 → 다시 요청인데, 거절이 가장 늦게 도착했다
         holdAt(requested).andExpect(status().isCreated());
@@ -463,7 +462,7 @@ class RefundHoldApiTest {
     void lateRequestDoesNotReholdAfterRejection() throws Exception {
         Instant requested = Instant.parse("2026-12-03T04:00:00Z");
         Instant rejected = Instant.parse("2026-12-03T04:30:00Z");
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
         holdAt(requested).andExpect(status().isCreated());
         releaseAt("FAILED", rejected).andExpect(status().isOk());
 
@@ -479,7 +478,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("환불이 끝난 배분에 같은 환불로 다시 요청하면 200이고 배분은 VOID 그대로다")
     void holdAfterRefundSucceededChangesNothing() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
         hold().andExpect(status().isCreated());
         release("SUCCEEDED").andExpect(status().isOk());
 
@@ -494,8 +493,8 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("지급이 끝난 배분은 409 REFUND_HOLD_NOT_ALLOWED이고 보류가 생기지 않는다")
     void rejectsHoldingPaidAllocation() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
-        UUID settlementId = readySettlement();
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
+        Long settlementId = readySettlement();
         payoutService.payDue();
         assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
 
@@ -511,8 +510,8 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("지급 중인 정산서에 든 배분은 409 REFUND_HOLD_NOT_ALLOWED이고 배분·정산서가 그대로다")
     void rejectsHoldingAllocationInProcessingSettlement() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
-        UUID settlementId = readySettlement();
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
+        Long settlementId = readySettlement();
         payoutGateway.setMode(Mode.FAIL);       // 이체가 실패하면 정산서는 PROCESSING에 남는다
         payoutService.payDue();
         assertThat(settlementStatus(settlementId)).isEqualTo("PROCESSING");
@@ -529,7 +528,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("다른 환불로 이미 보류 중인 배분은 409 REFUND_HOLD_NOT_ALLOWED")
     void rejectsHoldingByAnotherRefund() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
         hold().andExpect(status().isCreated());
 
         send(PATH, holdBody(orderItemId, paymentId, TestIds.random()))
@@ -553,7 +552,7 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("보류를 건 적 없는 환불의 결과는 404 REFUND_HOLD_NOT_FOUND이고 배분은 그대로다")
     void rejectsReleasingWithoutHold() throws Exception {
-        UUID allocationId = allocate(orderItemId, creatorId, "1000");
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
 
         release("SUCCEEDED")
             .andExpect(status().isNotFound())
@@ -592,14 +591,14 @@ class RefundHoldApiTest {
     }
 
     // 11월 배분 한 건을 만든다
-    private UUID allocate(Long orderItem, Long creator, String basisAmount) {
+    private Long allocate(Long orderItem, Long creator, String basisAmount) {
         return allocationCommandService.create(new CreateAllocationCommand(
             orderItem, creator, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), NOVEMBER))
             .allocation().id();
     }
 
     // 월 정산서 생성을 실행하고 이 테스트 창작자의 정산서 식별자를 돌려준다. 이번 실행이 손대지 않았으면 null
-    private UUID createSettlement() {
+    private Long createSettlement() {
         return monthlySettlementService.createDrafts(PERIOD).stream()
             .filter(info -> info.creatorId().equals(creatorId))
             .map(MonthlySettlementInfo::id)
@@ -608,8 +607,8 @@ class RefundHoldApiTest {
     }
 
     // 만들고 확정까지 한다(READY)
-    private UUID readySettlement() {
-        UUID settlementId = createSettlement();
+    private Long readySettlement() {
+        Long settlementId = createSettlement();
         monthlySettlementService.confirm(settlementId);
         return settlementId;
     }
@@ -656,45 +655,45 @@ class RefundHoldApiTest {
         return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    private Map<String, Object> holdRow(UUID allocationId) {
+    private Map<String, Object> holdRow(Long allocationId) {
         return jdbcTemplate.queryForMap("SELECT * FROM payout_hold WHERE allocation_id = ?", allocationId);
     }
 
-    private int countHolds(UUID allocationId) {
+    private int countHolds(Long allocationId) {
         return jdbcTemplate.queryForObject("SELECT count(*) FROM payout_hold WHERE allocation_id = ?", Integer.class, allocationId);
     }
 
-    private int countPayoutRequests(UUID settlementId) {
+    private int countPayoutRequests(Long settlementId) {
         return jdbcTemplate.queryForObject(
             "SELECT count(*) FROM payout_request WHERE monthly_settlement_id = ?", Integer.class, settlementId);
     }
 
-    private String allocationStatus(UUID allocationId) {
+    private String allocationStatus(Long allocationId) {
         return jdbcTemplate.queryForObject("SELECT status FROM allocation WHERE id = ?", String.class, allocationId);
     }
 
-    private String settlementStatus(UUID settlementId) {
+    private String settlementStatus(Long settlementId) {
         return jdbcTemplate.queryForObject("SELECT status FROM monthly_settlement WHERE id = ?", String.class, settlementId);
     }
 
-    private BigDecimal totalAmount(UUID settlementId) {
+    private BigDecimal totalAmount(Long settlementId) {
         return jdbcTemplate.queryForObject("SELECT total_amount FROM monthly_settlement WHERE id = ?", BigDecimal.class, settlementId);
     }
 
     // 지급에서 제외한 항목의 배분
-    private List<UUID> excludedAllocationIds(UUID settlementId) {
+    private List<Long> excludedAllocationIds(Long settlementId) {
         return jdbcTemplate.queryForList(
-            "SELECT allocation_id FROM monthly_settlement_item WHERE monthly_settlement_id = ? AND excluded", UUID.class, settlementId);
+            "SELECT allocation_id FROM monthly_settlement_item WHERE monthly_settlement_id = ? AND excluded", Long.class, settlementId);
     }
 
     // 원장에 적힌 지급액
-    private BigDecimal paidAmount(UUID settlementId) {
+    private BigDecimal paidAmount(Long settlementId) {
         return jdbcTemplate.queryForObject(
             "SELECT signed_amount FROM payout_entry WHERE monthly_settlement_id = ?", BigDecimal.class, settlementId);
     }
 
-    private List<UUID> itemAllocationIds(UUID settlementId) {
+    private List<Long> itemAllocationIds(Long settlementId) {
         return jdbcTemplate.queryForList(
-            "SELECT allocation_id FROM monthly_settlement_item WHERE monthly_settlement_id = ?", UUID.class, settlementId);
+            "SELECT allocation_id FROM monthly_settlement_item WHERE monthly_settlement_id = ?", Long.class, settlementId);
     }
 }

@@ -8,7 +8,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AdjustmentTest {
 
     private static final Long CREATOR_ID = 2L;
-    private static final UUID SETTLEMENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
+    private static final Long SETTLEMENT_ID = 10L;
     private static final Long REFUND_ID = 20L;
     private static final Instant NOW = Instant.parse("2026-12-15T01:00:00Z");
 
@@ -28,8 +27,7 @@ class AdjustmentTest {
 
         Adjustment adjustment = Adjustment.forRefund(allocation, payoutEntry, REFUND_ID);
 
-        assertThat(adjustment.getId()).isNotNull();
-        assertThat(adjustment.isNew()).isTrue();
+        assertThat(adjustment.getId()).isNull();      // 저장할 때 DB가 매긴다
         assertThat(adjustment.getAllocationId()).isEqualTo(allocation.getId());
         assertThat(adjustment.getOriginalPayoutEntryId()).isEqualTo(payoutEntry.getId());
         assertThat(adjustment.getSourceEventKey()).isEqualTo("REFUND:" + REFUND_ID);
@@ -74,15 +72,15 @@ class AdjustmentTest {
     }
 
     private static PayoutEntry transferEntry() {
-        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW);
+        PayoutRequest request = TestIds.withId(PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW));
         request.startProcessing();
         request.succeed("TR-0001");
-        return PayoutEntry.transfer(request, NOW);
+        return TestIds.withId(PayoutEntry.transfer(request, NOW));
     }
 
     private static Allocation allocationIn(AllocationStatus status) {
-        Allocation allocation = Allocation.calculate(
-                TestIds.random(), CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"), NOW, NOW);
+        Allocation allocation = TestIds.withId(Allocation.calculate(
+                TestIds.random(), CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"), NOW, NOW));
         switch (status) {
             case CALCULATED -> { }
             case HELD -> allocation.hold();

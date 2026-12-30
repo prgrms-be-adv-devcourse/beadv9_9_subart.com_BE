@@ -25,7 +25,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -104,7 +103,6 @@ class SettlementPersistenceTest {
             assertThat(found.getStatus()).isEqualTo(AllocationStatus.CALCULATED);
             assertThat(found.getRecognizedAt()).isEqualTo(NOW);
             assertThat(found.getCalculatedAt()).isEqualTo(NOW);
-            assertThat(found.isNew()).isFalse();
         }
 
         @Test
@@ -197,7 +195,7 @@ class SettlementPersistenceTest {
         @Test
         @DisplayName("옛 버전의 배분으로 수정하면 거부된다")
         void rejectsStaleUpdate() {
-            UUID id = allocationRepository.saveAndFlush(newAllocation()).getId();
+            Long id = allocationRepository.saveAndFlush(newAllocation()).getId();
             // 트랜잭션 밖에서 읽으므로 같은 행을 가리키는 서로 다른 객체 두 개가 된다
             Allocation first = allocationRepository.findById(id).orElseThrow();
             Allocation second = allocationRepository.findById(id).orElseThrow();
@@ -220,7 +218,7 @@ class SettlementPersistenceTest {
         @Test
         @DisplayName("없는 정산서를 가리키는 지급 요청은 저장할 수 없다")
         void rejectsPayoutRequestWithoutSettlement() {
-            UUID missingSettlementId = UUID.randomUUID();
+            Long missingSettlementId = TestIds.random();
 
             assertThatThrownBy(() -> payoutRequestRepository.saveAndFlush(newPayoutRequest(missingSettlementId)))
                     .isInstanceOf(DataIntegrityViolationException.class)
@@ -250,7 +248,7 @@ class SettlementPersistenceTest {
                 LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15));
     }
 
-    private static PayoutRequest newPayoutRequest(UUID monthlySettlementId) {
+    private static PayoutRequest newPayoutRequest(Long monthlySettlementId) {
         return PayoutRequest.forSettlement(monthlySettlementId, new BigDecimal("800"), NOW);
     }
 }

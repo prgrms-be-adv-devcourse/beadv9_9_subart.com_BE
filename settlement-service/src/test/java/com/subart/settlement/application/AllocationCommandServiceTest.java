@@ -18,7 +18,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -123,8 +122,8 @@ class AllocationCommandServiceTest {
     @DisplayName("조회할 때는 없었는데 저장에서 유니크 제약에 걸리면, 먼저 저장된 배분을 돌려준다")
     void returnsWinnerWhenSaveHitsUniqueConstraint() {
         // 동시에 온 다른 요청이 조회와 저장 사이에 먼저 저장한 상황
-        Allocation winner = Allocation.calculate(ORDER_ITEM, CREATOR, RevenueSourceType.RENTAL_SALE,
-            new BigDecimal("1000"), RECOGNIZED_AT, NOW);
+        Allocation winner = TestIds.withId(Allocation.calculate(ORDER_ITEM, CREATOR, RevenueSourceType.RENTAL_SALE,
+            new BigDecimal("1000"), RECOGNIZED_AT, NOW));
         allocationRepository.insertedByOtherRequestBeforeSave = winner;
 
         AllocationCreation result = service.create(command("1000"));
@@ -193,7 +192,7 @@ class AllocationCommandServiceTest {
 
         // 지급에서 쓰는 조회. 이 테스트에서는 부르지 않는다
         @Override
-        public List<Allocation> findAllByIds(List<UUID> ids) {
+        public List<Allocation> findAllByIds(List<Long> ids) {
             throw new UnsupportedOperationException();
         }
 

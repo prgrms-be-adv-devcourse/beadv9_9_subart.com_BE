@@ -7,10 +7,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
-import java.util.UUID;
 
-interface PayoutRequestJpaRepository extends JpaRepository<PayoutRequest, UUID> {
+interface PayoutRequestJpaRepository extends JpaRepository<PayoutRequest, Long> {
 
     @Query("select r.id from PayoutRequest r where r.status = :status order by r.id")
-    List<UUID> findIdsByStatus(@Param("status") PayoutRequestStatus status);
+    List<Long> findIdsByStatus(@Param("status") PayoutRequestStatus status);
 }

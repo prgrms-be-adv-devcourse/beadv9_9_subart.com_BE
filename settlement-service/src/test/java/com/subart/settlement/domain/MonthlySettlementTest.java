@@ -10,7 +10,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,8 +33,7 @@ class MonthlySettlementTest {
         void createsEmptyDraft() {
             MonthlySettlement settlement = draft();
 
-            assertThat(settlement.getId()).isNotNull();
-            assertThat(settlement.isNew()).isTrue();
+            assertThat(settlement.getId()).isNull();      // 저장할 때 DB가 매긴다
             assertThat(settlement.getCreatorId()).isEqualTo(CREATOR_ID);
             assertThat(settlement.getPeriodStartDate()).isEqualTo(PERIOD_START);
             assertThat(settlement.getPeriodEndDateExclusive()).isEqualTo(PERIOD_END_EXCLUSIVE);
@@ -83,7 +81,7 @@ class MonthlySettlementTest {
 
             assertThat(settlement.getItems()).hasSize(1);
             MonthlySettlementItem item = settlement.getItems().get(0);
-            assertThat(item.getId()).isNotNull();
+            assertThat(item.getId()).isNull();      // 저장할 때 DB가 매긴다
             assertThat(item.getMonthlySettlement()).isSameAs(settlement);
             assertThat(item.getAllocationId()).isEqualTo(allocation.getId());
             assertThat(item.getCreatorAmount()).isEqualTo(new BigDecimal("800.00"));
@@ -109,8 +107,8 @@ class MonthlySettlementTest {
             MonthlySettlement settlement = draft();
 
             for (String basisAmount : new String[]{"1000", "1000.0", "1000.00"}) {
-                settlement.addItem(Allocation.calculate(TestIds.random(), CREATOR_ID, RevenueSourceType.RENTAL_SALE,
-                        new BigDecimal(basisAmount), RECOGNIZED_AT, NOW));
+                settlement.addItem(TestIds.withId(Allocation.calculate(TestIds.random(), CREATOR_ID, RevenueSourceType.RENTAL_SALE,
+                        new BigDecimal(basisAmount), RECOGNIZED_AT, NOW)));
             }
             settlement.confirm();
 
@@ -486,7 +484,7 @@ class MonthlySettlementTest {
         void rejectsUnknownAllocation() {
             MonthlySettlement settlement = settlementIn(MonthlySettlementStatus.DRAFT);
 
-            assertThatThrownBy(() -> settlement.excludeItem(UUID.randomUUID())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> settlement.excludeItem(TestIds.random())).isInstanceOf(IllegalArgumentException.class);
         }
 
         @ParameterizedTest(name = "{0}에서는 불가")
@@ -494,7 +492,7 @@ class MonthlySettlementTest {
         @DisplayName("지급을 시작했거나 끝낸 정산서에서는 제외할 수 없고 합계가 그대로다")
         void rejectsAfterPayoutStarted(MonthlySettlementStatus from) {
             MonthlySettlement settlement = settlementIn(from);
-            UUID allocationId = settlement.getItems().get(0).getAllocationId();
+            Long allocationId = settlement.getItems().get(0).getAllocationId();
 
             assertThat(settlement.isPayoutStarted()).isTrue();
             assertThatThrownBy(() -> settlement.excludeItem(allocationId)).isInstanceOf(IllegalStateException.class);
@@ -538,8 +536,8 @@ class MonthlySettlementTest {
     }
 
     private static Allocation allocation(Long creatorId, long basisAmount) {
-        return Allocation.calculate(
-                TestIds.random(), creatorId, RevenueSourceType.RENTAL_SALE, BigDecimal.valueOf(basisAmount), RECOGNIZED_AT, NOW);
+        return TestIds.withId(Allocation.calculate(
+                TestIds.random(), creatorId, RevenueSourceType.RENTAL_SALE, BigDecimal.valueOf(basisAmount), RECOGNIZED_AT, NOW));
     }
 
     private static Allocation allocationIn(AllocationStatus status) {

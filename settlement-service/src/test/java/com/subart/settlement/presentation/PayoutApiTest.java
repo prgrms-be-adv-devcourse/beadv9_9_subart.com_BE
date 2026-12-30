@@ -30,7 +30,6 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -93,9 +92,9 @@ class PayoutApiTest {
     @Test
     @DisplayName("이체가 성공하면 정산서는 PAID, 지급 요청은 SUCCEEDED, 배분은 SETTLED가 되고 원장에 한 줄이 남는다")
     void paysReadySettlement() throws Exception {
-        UUID first = allocate("1000");      // 창작자 몫 800
-        UUID second = allocate("1500");     // 창작자 몫 1200
-        UUID settlementId = readySettlement();
+        Long first = allocate("1000");      // 창작자 몫 800
+        Long second = allocate("1500");     // 창작자 몫 1200
+        Long settlementId = readySettlement();
 
         JsonNode payout = mine(call(PATH));
 
@@ -125,7 +124,7 @@ class PayoutApiTest {
     @DisplayName("다시 실행해도 지급이 끝난 정산서는 다시 지급하지 않는다")
     void doesNotPayTwice() throws Exception {
         allocate("1000");
-        UUID settlementId = readySettlement();
+        Long settlementId = readySettlement();
         mine(call(PATH));
 
         assertThat(of(call(PATH)).isMissingNode()).isTrue();
@@ -139,7 +138,7 @@ class PayoutApiTest {
     @DisplayName("지급을 동시에 여러 번 실행해도 한 정산서에 지급 요청과 원장은 하나다")
     void paysOnceUnderConcurrentRuns() throws Exception {
         allocate("1000");
-        UUID settlementId = readySettlement();
+        Long settlementId = readySettlement();
 
         int threads = 8;
         ExecutorService executor = Executors.newFixedThreadPool(threads);
@@ -169,8 +168,8 @@ class PayoutApiTest {
     @Test
     @DisplayName("이체가 실패하면 지급 요청은 FAILED, 정산서는 PROCESSING에 남고 원장에는 남지 않는다")
     void leavesFailedRequest() throws Exception {
-        UUID allocationId = allocate("1000");
-        UUID settlementId = readySettlement();
+        Long allocationId = allocate("1000");
+        Long settlementId = readySettlement();
         payoutGateway.setMode(Mode.FAIL);
 
         JsonNode payout = mine(call(PATH));
@@ -186,8 +185,8 @@ class PayoutApiTest {
     @Test
     @DisplayName("실패한 지급을 재처리하면 멱등 키를 새로 만들어 다시 보내고, 성공하면 PAID가 된다")
     void retriesFailedRequestWithNewKey() throws Exception {
-        UUID allocationId = allocate("1000");
-        UUID settlementId = readySettlement();
+        Long allocationId = allocate("1000");
+        Long settlementId = readySettlement();
         payoutGateway.setMode(Mode.FAIL);
         mine(call(PATH));
         Object failedKey = payoutRequest(settlementId).get("provider_request_key");
@@ -206,8 +205,8 @@ class PayoutApiTest {
     @Test
     @DisplayName("응답이 없으면 UNKNOWN으로 남고 재처리는 건드리지 않는다. 결과를 조회해 이체됐으면 PAID가 된다")
     void inquiresUnknownRequestInsteadOfResending() throws Exception {
-        UUID allocationId = allocate("1000");
-        UUID settlementId = readySettlement();
+        Long allocationId = allocate("1000");
+        Long settlementId = readySettlement();
         payoutGateway.setMode(Mode.TIMEOUT_THEN_SUCCEEDED);
 
         JsonNode payout = mine(call(PATH));
@@ -235,7 +234,7 @@ class PayoutApiTest {
     @DisplayName("결과를 조회해 이체되지 않았으면 FAILED가 되고, 그 뒤 재처리로 지급할 수 있다")
     void inquiredFailureCanBeRetried() throws Exception {
         allocate("1000");
-        UUID settlementId = readySettlement();
+        Long settlementId = readySettlement();
         payoutGateway.setMode(Mode.TIMEOUT_THEN_FAILED);
         mine(call(PATH));
 
@@ -255,8 +254,8 @@ class PayoutApiTest {
     @Test
     @DisplayName("정산금이 0원이면 지급 요청 없이 PAID가 되고 배분은 SETTLED가 된다")
     void closesZeroAmountSettlementWithoutPayout() throws Exception {
-        UUID allocationId = allocate("0.01");    // 창작자 몫 0.008원 → 반올림해 0원
-        UUID settlementId = readySettlement();
+        Long allocationId = allocate("0.01");    // 창작자 몫 0.008원 → 반올림해 0원
+        Long settlementId = readySettlement();
 
         JsonNode payout = mine(call(PATH));
 
@@ -273,7 +272,7 @@ class PayoutApiTest {
     @DisplayName("지급 예정일이 되지 않은 정산서는 지급하지 않는다")
     void doesNotPayBeforeScheduledDate() throws Exception {
         allocate("1000");
-        UUID settlementId = readySettlement();
+        Long settlementId = readySettlement();
         jdbcTemplate.update("UPDATE monthly_settlement SET scheduled_payout_date = DATE '2999-01-15' WHERE id = ?", settlementId);
 
         assertThat(of(call(PATH)).isMissingNode()).isTrue();
@@ -285,7 +284,7 @@ class PayoutApiTest {
     @DisplayName("확정하지 않은(DRAFT) 정산서는 지급하지 않는다")
     void doesNotPayDraftSettlement() throws Exception {
         allocate("1000");
-        UUID settlementId = draftSettlement();
+        Long settlementId = draftSettlement();
 
         assertThat(of(call(PATH)).isMissingNode()).isTrue();
         assertThat(settlementStatus(settlementId)).isEqualTo("DRAFT");
@@ -302,14 +301,14 @@ class PayoutApiTest {
     }
 
     // 이 테스트의 창작자에게 11월 배분 한 건을 만든다. 주문 항목은 매번 새로 만든다
-    private UUID allocate(String basisAmount) {
+    private Long allocate(String basisAmount) {
         return allocationCommandService.create(new CreateAllocationCommand(
             TestIds.random(), creatorId, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), NOVEMBER))
             .allocation().id();
     }
 
     // 이 테스트의 창작자의 11월 정산서를 만든다(DRAFT)
-    private UUID draftSettlement() {
+    private Long draftSettlement() {
         return monthlySettlementService.createDrafts(YearMonth.of(2026, 11)).stream()
             .filter(info -> info.creatorId().equals(creatorId))
             .map(MonthlySettlementInfo::id)
@@ -318,8 +317,8 @@ class PayoutApiTest {
     }
 
     // 만들고 확정까지 한다(READY)
-    private UUID readySettlement() {
-        UUID settlementId = draftSettlement();
+    private Long readySettlement() {
+        Long settlementId = draftSettlement();
         monthlySettlementService.confirm(settlementId);
         return settlementId;
     }
@@ -346,25 +345,25 @@ class PayoutApiTest {
         return jsonMapper.missingNode();
     }
 
-    private Map<String, Object> payoutRequest(UUID settlementId) {
+    private Map<String, Object> payoutRequest(Long settlementId) {
         return jdbcTemplate.queryForMap("SELECT * FROM payout_request WHERE monthly_settlement_id = ?", settlementId);
     }
 
-    private int countPayoutRequests(UUID settlementId) {
+    private int countPayoutRequests(Long settlementId) {
         return jdbcTemplate.queryForObject(
             "SELECT count(*) FROM payout_request WHERE monthly_settlement_id = ?", Integer.class, settlementId);
     }
 
-    private int countEntries(UUID settlementId) {
+    private int countEntries(Long settlementId) {
         return jdbcTemplate.queryForObject(
             "SELECT count(*) FROM payout_entry WHERE monthly_settlement_id = ?", Integer.class, settlementId);
     }
 
-    private String settlementStatus(UUID settlementId) {
+    private String settlementStatus(Long settlementId) {
         return jdbcTemplate.queryForObject("SELECT status FROM monthly_settlement WHERE id = ?", String.class, settlementId);
     }
 
-    private String allocationStatus(UUID allocationId) {
+    private String allocationStatus(Long allocationId) {
         return jdbcTemplate.queryForObject("SELECT status FROM allocation WHERE id = ?", String.class, allocationId);
     }
 }

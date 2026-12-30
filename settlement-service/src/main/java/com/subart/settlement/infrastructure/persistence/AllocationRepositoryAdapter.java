@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 // domain의 AllocationRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다
 @Repository
@@ -42,7 +41,7 @@ class AllocationRepositoryAdapter implements AllocationRepository {
     }
 
     @Override
-    public List<Allocation> findAllByIds(List<UUID> ids) {
+    public List<Allocation> findAllByIds(List<Long> ids) {
         return jpaRepository.findAllById(ids);
     }
 
