@@ -561,7 +561,7 @@ Table api_call_log {
   id bigint [pk, increment, note: '기록 식별자. 저장할 때 DB가 매긴다']
   direction varchar(255) [not null, note: '누가 불렀는지. api_call_direction의 값: PROVIDED 다른 서비스가 우리를 부름 / REQUESTED 우리가 다른 서비스를 부름']
   peer_service varchar(255) [not null, note: '상대 서비스. service_name의 값. 예: ORDER_SERVICE']
-  operation varchar(160) [not null, note: 'HTTP 메서드와 경로 틀. 예: GET /internal/contents/sellable. 실제 주소의 값은 넣지 않는다']
+  operation varchar(160) [not null, note: 'HTTP 메서드와 경로 틀. 예: GET /internal/contents/units. 실제 주소의 값은 넣지 않는다']
   target_type varchar(255) [note: '물어본 대상의 종류. api_call_target의 값: UNIT 소설 회차 / TRACK 음악 트랙 / RENTAL_ENTITLEMENT 대여 이용권. 여러 건을 한 번에 물었으면 비어 있다']
   target_id bigint [note: '물어본 대상의 식별자. FK 없음']
   result varchar(255) [not null, note: '결과. api_call_result의 값: SUCCEEDED 성공 / REJECTED 거절(4xx) / FAILED 오류(5xx)나 연결 실패 / TIMED_OUT 시간 초과']

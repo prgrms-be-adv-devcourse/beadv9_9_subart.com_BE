@@ -70,4 +70,10 @@ public class NovelUnit {
     @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
+
+    // 지금 새로 대여할 수 있는지. 공개됐고 무료가 아닌 회차만 그렇다. 가격은 모든 회차에 있다.
+    // season은 이 회차가 속한 시즌이다.
+    public boolean isRentable(NovelSeason season) {
+        return status == NovelPublicationStatus.PUBLISHED && !season.isFree(episodeNo);
+    }
 }
