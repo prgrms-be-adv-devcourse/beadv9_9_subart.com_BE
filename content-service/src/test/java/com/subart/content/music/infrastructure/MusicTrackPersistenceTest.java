@@ -54,7 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MusicTrackPersistenceTest {
 
     // 목 데이터
-    private static final UUID CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77");
+    private static final Long CREATOR = 1L;
     private static final TrackCreditCommand COMPOSER = new TrackCreditCommand(MusicCreditRole.COMPOSER, "한새벽", null);
     private static final TrackCreditCommand VOCALIST = new TrackCreditCommand(MusicCreditRole.VOCALIST, "한새벽", null);
     private static final TrackCreditCommand ARRANGER = new TrackCreditCommand(MusicCreditRole.ARRANGER, "김정오", null);

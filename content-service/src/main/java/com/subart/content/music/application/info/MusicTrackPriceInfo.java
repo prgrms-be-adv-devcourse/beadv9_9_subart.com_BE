@@ -15,7 +15,7 @@ public record MusicTrackPriceInfo(
     Currency currency,
     UUID policyVersionId,
     Instant effectiveAt,
-    UUID createdByCreatorId,
+    Long createdByCreatorId,
     boolean added  // 이번 요청으로 새로 더했으면 true. 지금과 같은 금액이라 그대로면 false
 ) {
 

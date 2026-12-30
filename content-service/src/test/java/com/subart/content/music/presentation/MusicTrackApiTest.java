@@ -46,9 +46,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class MusicTrackApiTest {
 
     // 목 데이터
-    private static final UUID CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77");
-    private static final UUID OTHER_CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e88");
-    private static final UUID NOT_A_CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e99");
+    private static final Long CREATOR = 1L;
+    private static final Long OTHER_CREATOR = 2L;
+    private static final Long NOT_A_CREATOR = 3L;
 
     @Container
     @ServiceConnection
@@ -351,7 +351,7 @@ class MusicTrackApiTest {
     // ---- 도우미
 
     // 요청을 보낸다. creatorId가 null이면 헤더를, json이 null이면 본문을 넣지 않는다.
-    private MockHttpServletResponse send(MockHttpServletRequestBuilder request, UUID creatorId, String json) throws Exception {
+    private MockHttpServletResponse send(MockHttpServletRequestBuilder request, Long creatorId, String json) throws Exception {
         if (creatorId != null) {
             request.header("creatorId", creatorId.toString());
         }

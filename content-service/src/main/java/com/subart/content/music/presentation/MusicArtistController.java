@@ -72,7 +72,7 @@ public class MusicArtistController {
         소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, 줄바꿈과 탭이 아닌 제어 문자가 있다
         - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르 코드가 두 번 들어 있다
         - `GENRE_NOT_SELECTABLE`: 없는 장르 코드이거나 꺼 둔 장르다
-        - `BAD_REQUEST`: 본문이 JSON이 아니거나 `creatorId`가 UUID 형식이 아니다""",
+        - `BAD_REQUEST`: 본문이 JSON이 아니거나 `creatorId`가 숫자가 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = ArtistApiDocs.EXAMPLE_VALIDATION_FAILED),
@@ -92,7 +92,7 @@ public class MusicArtistController {
     @PostMapping
     public ResponseEntity<ArtistResponse> create(
             @Parameter(description = ArtistApiDocs.CREATOR_ID_HEADER, example = ArtistApiDocs.EXAMPLE_CREATOR_ID)
-            @RequestHeader UUID creatorId,
+            @RequestHeader Long creatorId,
             @Valid @RequestBody CreateArtistRequest request) {
         MusicArtistInfo info = artistCommandService.create(request.toCommand(creatorId));
         return ResponseEntity
@@ -109,7 +109,7 @@ public class MusicArtistController {
         소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, 줄바꿈과 탭이 아닌 제어 문자가 있다
         - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르 코드가 두 번 들어 있다
         - `GENRE_NOT_SELECTABLE`: 새로 넣은 코드가 없는 장르이거나 꺼 둔 장르다
-        - `BAD_REQUEST`: 본문이 JSON이 아니거나 `artistId`, `creatorId`가 UUID 형식이 아니다""",
+        - `BAD_REQUEST`: 본문이 JSON이 아니거나, `artistId`가 UUID 형식이 아니거나, `creatorId`가 숫자가 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = ArtistApiDocs.EXAMPLE_VALIDATION_FAILED),
@@ -132,7 +132,7 @@ public class MusicArtistController {
             @Parameter(description = "아티스트 식별자(UUID)", example = ArtistApiDocs.EXAMPLE_ARTIST_ID)
             @PathVariable UUID artistId,
             @Parameter(description = ArtistApiDocs.CREATOR_ID_HEADER, example = ArtistApiDocs.EXAMPLE_CREATOR_ID)
-            @RequestHeader UUID creatorId,
+            @RequestHeader Long creatorId,
             @Valid @RequestBody UpdateArtistRequest request) {
         return ArtistResponse.from(artistCommandService.update(request.toCommand(artistId, creatorId)));
     }

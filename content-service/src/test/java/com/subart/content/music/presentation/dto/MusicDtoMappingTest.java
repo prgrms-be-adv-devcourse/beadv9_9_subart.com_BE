@@ -31,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 // 엔터티 → Info·View는 엔터티에 팩토리가 생기면 그 기능의 테스트에서 본다.
 class MusicDtoMappingTest {
 
-    private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-7000-8000-000000000001");
+    private static final Long CREATOR_ID = 1L;
+    private static final UUID UUID_CREATOR_ID = UUID.fromString("00000000-0000-7000-8000-000000000001");  // 릴리스와 권리 확인은 아직 UUID다
     private static final UUID ARTIST_ID = UUID.fromString("00000000-0000-7000-8000-000000000002");
     private static final UUID TRACK_ID = UUID.fromString("00000000-0000-7000-8000-000000000003");
     private static final UUID RELEASE_ID = UUID.fromString("00000000-0000-7000-8000-000000000004");
@@ -87,7 +88,7 @@ class MusicDtoMappingTest {
             new TracklistEntryRequest((short) 1, (short) 1, TRACK_ID),
             new TracklistEntryRequest((short) 1, (short) 2, ARTIST_ID)));
 
-        assertThat(request.toCommand(RELEASE_ID, CREATOR_ID)).isEqualTo(new ReplaceTracklistCommand(RELEASE_ID, CREATOR_ID, 7L, List.of(
+        assertThat(request.toCommand(RELEASE_ID, UUID_CREATOR_ID)).isEqualTo(new ReplaceTracklistCommand(RELEASE_ID, UUID_CREATOR_ID, 7L, List.of(
             new TracklistEntryCommand((short) 1, (short) 1, TRACK_ID),
             new TracklistEntryCommand((short) 1, (short) 2, ARTIST_ID))));
     }
@@ -99,8 +100,8 @@ class MusicDtoMappingTest {
         RightsDeclarationCommand rights = new RightsDeclarationCommand(true, MusicTrustSociety.NONE, true, false, null, true, false);
 
         assertThat(request.toCommand()).isEqualTo(rights);
-        assertThat(request.toCommand(TRACK_ID, AUDIO_VERSION_ID, CREATOR_ID))
-            .isEqualTo(new DeclareRightsCommand(TRACK_ID, AUDIO_VERSION_ID, CREATOR_ID, rights));
+        assertThat(request.toCommand(TRACK_ID, AUDIO_VERSION_ID, UUID_CREATOR_ID))
+            .isEqualTo(new DeclareRightsCommand(TRACK_ID, AUDIO_VERSION_ID, UUID_CREATOR_ID, rights));
     }
 
     @Test
@@ -125,7 +126,7 @@ class MusicDtoMappingTest {
     @Test
     @DisplayName("릴리스 응답은 트랙리스트를 순서대로 담고 revision을 돌려준다")
     void releaseResponseKeepsTracklist() {
-        MusicReleaseInfo info = new MusicReleaseInfo(RELEASE_ID, ARTIST_ID, CREATOR_ID, "첫 앨범", MusicReleaseType.SINGLE, "folk",
+        MusicReleaseInfo info = new MusicReleaseInfo(RELEASE_ID, ARTIST_ID, UUID_CREATOR_ID, "첫 앨범", MusicReleaseType.SINGLE, "folk",
             null, null, null, false, MusicPublicationStatus.DRAFT, null, null, 3L, NOW, NOW, List.of(
                 new MusicReleaseTrackInfo((short) 1, (short) 1, TRACK_ID),
                 new MusicReleaseTrackInfo((short) 1, (short) 2, ARTIST_ID)));

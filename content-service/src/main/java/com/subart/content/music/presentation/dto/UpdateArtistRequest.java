@@ -25,7 +25,7 @@ public record UpdateArtistRequest(
     @Size(max = 3) List<@NotNull @Pattern(regexp = MusicGenreCode.FORMAT, message = "장르 코드의 형식이 아닙니다") String> genreCodes
 ) {
 
-    public UpdateArtistCommand toCommand(UUID artistId, UUID creatorId) {
+    public UpdateArtistCommand toCommand(UUID artistId, Long creatorId) {
         return new UpdateArtistCommand(artistId, creatorId, name, bio, genreCodes == null ? null : List.copyOf(genreCodes));
     }
 }

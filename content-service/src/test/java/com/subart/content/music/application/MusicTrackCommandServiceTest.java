@@ -52,8 +52,8 @@ import static org.mockito.Mockito.verify;
 class MusicTrackCommandServiceTest {
 
     // 목 데이터
-    private static final UUID CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77");
-    private static final UUID OTHER_CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e88");
+    private static final Long CREATOR = 1L;
+    private static final Long OTHER_CREATOR = 2L;
     private static final UUID GUEST_ARTIST = UUID.fromString("0193e7d2-6d21-7b53-8e4f-7c201b9d5f32");
     private static final UUID POLICY = UUID.fromString("0193e7d2-7e32-7c64-9f50-8d312cae6043");
 
@@ -355,7 +355,7 @@ class MusicTrackCommandServiceTest {
         return new CreateTrackCommand(CREATOR, artist.getId(), "막차", isrc, null, genreCode, null, false, false, AiDisclosure.NOT_DECLARED, credits);
     }
 
-    private UpdateTrackCommand updateTitle(UUID requester, String title) {
+    private UpdateTrackCommand updateTitle(Long requester, String title) {
         return new UpdateTrackCommand(track.getId(), requester, title, null, null, null, null, null, null, null, null);
     }
 }

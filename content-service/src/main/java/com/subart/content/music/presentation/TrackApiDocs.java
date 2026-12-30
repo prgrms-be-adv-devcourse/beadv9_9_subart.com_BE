@@ -16,7 +16,7 @@ final class TrackApiDocs {
     static final String CREATE_DESCRIPTION = """
         요청한 창작자의 트랙을 만든다. 처음 상태는 `DRAFT`이고 소유자만 볼 수 있다.
 
-        **요청한 사람**: `creatorId` 헤더에 창작자의 식별자(UUID)를 넣는다. 로그인 헤더가 정해지기 전까지 쓰는 임시 방식이다.
+        **요청한 사람**: `creatorId` 헤더에 창작자의 식별자(숫자)를 넣는다. 로그인 헤더가 정해지기 전까지 쓰는 임시 방식이다.
 
         **규칙**
         - 대표 아티스트는 요청한 창작자의 아티스트여야 한다.
@@ -52,7 +52,7 @@ final class TrackApiDocs {
         """;
 
     static final String OPTIONAL_CREATOR_ID_HEADER = """
-        요청한 창작자의 식별자(UUID). 공개된 트랙을 볼 때는 넣지 않아도 된다. 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다.""";
+        요청한 창작자의 식별자(숫자). 공개된 트랙을 볼 때는 넣지 않아도 된다. 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다.""";
 
     static final String EXAMPLE_TRACK_ID = "0193f2a5-3b4c-7d5e-8f60-718293a4b5c6";
 

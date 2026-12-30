@@ -46,7 +46,7 @@ class MusicTrackPriceIntegrityTest {
     @BeforeEach
     void insertTracksAndPrices() {
         jdbcTemplate.update("insert into music_artist (id, owner_creator_id, name, created_at, updated_at)"
-            + " values ('" + ARTIST + "', gen_random_uuid(), '새벽 라디오', now(), now())");
+            + " values ('" + ARTIST + "', 1, '새벽 라디오', now(), now())");
         insertTrack(TRACK_1, "첫차");
         insertTrack(TRACK_2, "막차");
         insertPrice(PRICE_1, TRACK_1, "1000");
@@ -119,12 +119,12 @@ class MusicTrackPriceIntegrityTest {
 
     private void insertTrack(String id, String title) {
         jdbcTemplate.update("insert into music_track (id, owner_creator_id, primary_artist_id, title, ai_disclosure, status, created_at, updated_at)"
-            + " values ('" + id + "', gen_random_uuid(), '" + ARTIST + "', '" + title + "', 'NOT_DECLARED', 'DRAFT', now(), now())");
+            + " values ('" + id + "', 1, '" + ARTIST + "', '" + title + "', 'NOT_DECLARED', 'DRAFT', now(), now())");
     }
 
     // 시행 시각은 넣을 때마다 달라야 하므로 clock_timestamp()를 쓴다. now()는 한 트랜잭션 안에서 늘 같은 값이다.
     private void insertPrice(String id, String trackId, String amount) {
         jdbcTemplate.update("insert into music_track_price_version (id, track_id, price_amount, currency, policy_version_id, effective_at, created_by_creator_id)"
-            + " values ('" + id + "', '" + trackId + "', ?, 'KRW', gen_random_uuid(), clock_timestamp(), gen_random_uuid())", new BigDecimal(amount));
+            + " values ('" + id + "', '" + trackId + "', ?, 'KRW', gen_random_uuid(), clock_timestamp(), 1)", new BigDecimal(amount));
     }
 }

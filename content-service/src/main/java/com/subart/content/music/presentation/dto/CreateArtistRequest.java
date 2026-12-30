@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
-import java.util.UUID;
 
 // 아티스트 등록 요청(F-M01).
 @Schema(description = "아티스트 등록 요청")
@@ -24,7 +23,7 @@ public record CreateArtistRequest(
     @Size(max = 3) List<@NotNull @Pattern(regexp = MusicGenreCode.FORMAT, message = "장르 코드의 형식이 아닙니다") String> genreCodes
 ) {
 
-    public CreateArtistCommand toCommand(UUID creatorId) {
+    public CreateArtistCommand toCommand(Long creatorId) {
         return new CreateArtistCommand(creatorId, name, bio, genreCodes == null ? List.of() : List.copyOf(genreCodes));
     }
 }
