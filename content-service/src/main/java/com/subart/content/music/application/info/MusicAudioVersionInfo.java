@@ -7,12 +7,11 @@ import com.subart.content.music.domain.MusicDuplicateReviewStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 // 음원 버전을 만들거나 처리한 결과. 음향 지문은 크고 내부에서만 쓰므로 담지 않는다.
 public record MusicAudioVersionInfo(
-    UUID id,
-    UUID trackId,
+    Long id,
+    Long trackId,
     int versionNo,
     MusicAudioVersionStatus status,
     String uploadObjectKey,
@@ -31,10 +30,10 @@ public record MusicAudioVersionInfo(
     int previewStartMs,
     int previewDurationMs,
     String waveformObjectKey,
-    UUID duplicateOfTrackId,
+    Long duplicateOfTrackId,
     MusicDuplicateReviewStatus duplicateReviewStatus,
     Instant duplicateReviewedAt,
-    UUID selfDuplicateOfTrackId,
+    Long selfDuplicateOfTrackId,
     MusicAudioRejectionReason rejectionReason,
     short attemptCount,
     String lastError,

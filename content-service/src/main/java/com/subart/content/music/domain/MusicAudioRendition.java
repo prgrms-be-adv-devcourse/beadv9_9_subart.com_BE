@@ -1,6 +1,5 @@
 package com.subart.content.music.domain;
 
-import com.subart.common.id.UuidV7;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -8,7 +7,6 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Entity
 @Getter
@@ -18,7 +16,8 @@ import java.util.UUID;
 public class MusicAudioRendition {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "audio_version_id", nullable = false, updatable = false)
@@ -38,7 +37,7 @@ public class MusicAudioRendition {
     private String manifestObjectKey;       // .m3u8 위치
 
     @Column(nullable = false)
-    private String pathPrefix;              // CDN 경로 접두. /full/{audioVersionId}/ 또는 /preview/{audioVersionId}/
+    private String pathPrefix;              // CDN 경로 접두. /full/{랜덤 문자열}/ 또는 /preview/{랜덤 문자열}/
 
     @Column(nullable = false)
     private boolean encrypted;              // 세그먼트 암호화 여부. FULL만 암호화한다

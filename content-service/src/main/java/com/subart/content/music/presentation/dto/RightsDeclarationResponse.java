@@ -5,13 +5,12 @@ import com.subart.content.music.domain.MusicTrustSociety;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
-import java.util.UUID;
 
 // 권리 확인 응답(F-M04).
 @Schema(description = "권리 확인")
 public record RightsDeclarationResponse(
-    @Schema(description = "권리 확인 식별자") UUID id,
-    @Schema(description = "음원 버전") UUID audioVersionId,
+    @Schema(description = "권리 확인 식별자") Long id,
+    @Schema(description = "음원 버전") Long audioVersionId,
     @Schema(description = "작사·작곡 권리를 갖고 있는지") boolean ownsCompositionRights,
     @Schema(description = "신탁 단체") MusicTrustSociety trustSociety,
     @Schema(description = "녹음물 권리를 갖고 있는지") boolean ownsRecordingRights,

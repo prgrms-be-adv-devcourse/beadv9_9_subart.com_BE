@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,12 +31,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MusicDtoMappingTest {
 
     private static final Long CREATOR_ID = 1L;
-    private static final UUID UUID_CREATOR_ID = UUID.fromString("00000000-0000-7000-8000-000000000001");     // 권리 확인은 아직 UUID다
     private static final Long ARTIST_ID = 11L;
     private static final Long TRACK_ID = 21L;
-    private static final UUID UUID_TRACK_ID = UUID.fromString("00000000-0000-7000-8000-000000000003");       // 권리 확인은 아직 UUID다
     private static final Long RELEASE_ID = 41L;
-    private static final UUID AUDIO_VERSION_ID = UUID.fromString("00000000-0000-7000-8000-000000000005");
+    private static final Long AUDIO_VERSION_ID = 51L;
     private static final Instant NOW = Instant.parse("2026-12-26T00:00:00Z");
 
     @Test
@@ -101,8 +98,8 @@ class MusicDtoMappingTest {
         RightsDeclarationCommand rights = new RightsDeclarationCommand(true, MusicTrustSociety.NONE, true, false, null, true, false);
 
         assertThat(request.toCommand()).isEqualTo(rights);
-        assertThat(request.toCommand(UUID_TRACK_ID, AUDIO_VERSION_ID, UUID_CREATOR_ID))
-            .isEqualTo(new DeclareRightsCommand(UUID_TRACK_ID, AUDIO_VERSION_ID, UUID_CREATOR_ID, rights));
+        assertThat(request.toCommand(TRACK_ID, AUDIO_VERSION_ID, CREATOR_ID))
+            .isEqualTo(new DeclareRightsCommand(TRACK_ID, AUDIO_VERSION_ID, CREATOR_ID, rights));
     }
 
     @Test

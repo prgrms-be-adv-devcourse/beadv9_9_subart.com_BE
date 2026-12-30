@@ -4,14 +4,13 @@ import com.subart.content.music.domain.MusicRightsDeclaration;
 import com.subart.content.music.domain.MusicTrustSociety;
 
 import java.time.Instant;
-import java.util.UUID;
 
 // 권리 확인을 낸 결과. 고치지 않고 다시 낸다.
 public record MusicRightsDeclarationInfo(
-    UUID id,
-    UUID audioVersionId,
-    UUID trackId,
-    UUID declaredByCreatorId,
+    Long id,
+    Long audioVersionId,
+    Long trackId,
+    Long declaredByCreatorId,
     boolean ownsCompositionRights,
     MusicTrustSociety trustSociety,
     boolean ownsRecordingRights,
@@ -19,7 +18,7 @@ public record MusicRightsDeclarationInfo(
     Boolean samplesCleared,
     boolean releasedElsewhere,
     Instant priorReleaseAckAt,
-    UUID policyVersionId,
+    Long policyVersionId,
     Instant declaredAt
 ) {
 
