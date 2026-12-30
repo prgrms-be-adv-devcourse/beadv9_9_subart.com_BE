@@ -94,8 +94,8 @@ sequenceDiagram
 
 - 규칙: [주문 생성 절차](spec.md#5-주문-생성-절차), [불변 조건](spec.md#4-불변-조건)
 - 다음 단계: [예치금으로 결제](../payment/usecases.md#결제-2-예치금으로-회차-결제), [카드로 결제](../payment/usecases.md#결제-3-카드로-회차-결제)
-- 현재 가격은 `content-service`가 회차 정보와 함께 갖는다. 조회 API는 [이슈 117](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/117)에서 만든다 (Q29)
-- 미정: 대여 시간을 몇 시간으로 할지 (Q10). `content-service`가 정해서 회차 정보와 함께 준다
+- 현재 가격은 `content-service`가 회차 정보와 함께 갖는다. `GET /internal/contents/units`로 조회한다 (Q29)
+- 대여 시간은 72시간이다 (Q10). `content-service`가 회차 정보와 함께 준다
 
 ## 주문 3. 주문 내역 조회
 
