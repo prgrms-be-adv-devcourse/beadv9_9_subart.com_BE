@@ -21,22 +21,22 @@ class AllocationRepositoryAdapter implements AllocationRepository {
     }
 
     @Override
-    public Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId) {
+    public Optional<Allocation> findByOrderItemIdAndCreatorId(Long orderItemId, Long creatorId) {
         return jpaRepository.findByOrderItemIdAndCreatorId(orderItemId, creatorId);
     }
 
     @Override
-    public List<Allocation> findByOrderItemId(UUID orderItemId) {
+    public List<Allocation> findByOrderItemId(Long orderItemId) {
         return jpaRepository.findByOrderItemIdOrderByIdAsc(orderItemId);
     }
 
     @Override
-    public List<UUID> findCreatorIdsWithCalculatedBefore(Instant end) {
+    public List<Long> findCreatorIdsWithCalculatedBefore(Instant end) {
         return jpaRepository.findCreatorIdsByStatusAndRecognizedAtBefore(AllocationStatus.CALCULATED, end);
     }
 
     @Override
-    public List<Allocation> findCalculatedByCreatorIdBefore(UUID creatorId, Instant end) {
+    public List<Allocation> findCalculatedByCreatorIdBefore(Long creatorId, Instant end) {
         return jpaRepository.findByCreatorIdAndStatusAndRecognizedAtBeforeOrderByRecognizedAtAscIdAsc(
             creatorId, AllocationStatus.CALCULATED, end);
     }

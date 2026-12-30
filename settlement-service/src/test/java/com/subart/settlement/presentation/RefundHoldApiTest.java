@@ -1,5 +1,6 @@
 package com.subart.settlement.presentation;
 
+import com.subart.settlement.TestIds;
 import com.subart.settlement.application.AllocationCommandService;
 import com.subart.settlement.application.CreateAllocationCommand;
 import com.subart.settlement.application.MonthlySettlementInfo;
@@ -85,10 +86,10 @@ class RefundHoldApiTest {
     @Autowired
     FakePayoutGateway payoutGateway;
 
-    private final UUID creatorId = UUID.randomUUID();
-    private final UUID orderItemId = UUID.randomUUID();     // 환불하려는 주문 항목
-    private final UUID paymentId = UUID.randomUUID();
-    private final UUID refundId = UUID.randomUUID();
+    private final Long creatorId = TestIds.random();
+    private final Long orderItemId = TestIds.random();     // 환불하려는 주문 항목
+    private final Long paymentId = TestIds.random();
+    private final Long refundId = TestIds.random();
 
     // 요청마다 1분씩 늦은 발생 시각을 붙인다. 보낸 순서가 일어난 순서다.
     // 도착 순서가 뒤바뀐 경우는 시각을 직접 정해서 보낸다
@@ -110,10 +111,10 @@ class RefundHoldApiTest {
 
         hold()
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.orderItemId").value(orderItemId.toString()))
-            .andExpect(jsonPath("$.refundId").value(refundId.toString()))
+            .andExpect(jsonPath("$.orderItemId").value(orderItemId))
+            .andExpect(jsonPath("$.refundId").value(refundId))
             .andExpect(jsonPath("$.allocationId").value(allocationId.toString()))
-            .andExpect(jsonPath("$.creatorId").value(creatorId.toString()))
+            .andExpect(jsonPath("$.creatorId").value(creatorId))
             .andExpect(jsonPath("$.allocationStatus").value("HELD"))
             .andExpect(jsonPath("$.active").value(true));
 
@@ -186,7 +187,7 @@ class RefundHoldApiTest {
     @DisplayName("주문 항목 하나에 배분이 여러 건이면 잘못 들어온 데이터로 보고 500으로 멈추고 아무것도 바꾸지 않는다")
     void stopsWhenOrderItemHasSeveralAllocations() throws Exception {
         UUID first = allocate(orderItemId, creatorId, "1000");
-        UUID second = allocate(orderItemId, UUID.randomUUID(), "1000");
+        UUID second = allocate(orderItemId, TestIds.random(), "1000");
 
         hold().andExpect(status().isInternalServerError());
 
@@ -200,7 +201,7 @@ class RefundHoldApiTest {
     @DisplayName("집계 중(DRAFT)인 정산서에 든 배분을 보류하면 항목은 남고 지급에서만 제외되어 합계가 줄어든다")
     void excludesAllocationInDraftSettlement() throws Exception {
         UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
-        UUID other = allocate(UUID.randomUUID(), creatorId, "1500");    // 창작자 몫 1200
+        UUID other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
         UUID settlementId = createSettlement();
 
         hold().andExpect(status().isCreated());
@@ -221,7 +222,7 @@ class RefundHoldApiTest {
     @DisplayName("확정한(READY) 정산서에 든 배분을 보류하면 정산서는 READY 그대로이고, 그 배분을 뺀 나머지만 지급된다")
     void paysRestOfReadySettlement() throws Exception {
         UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
-        UUID other = allocate(UUID.randomUUID(), creatorId, "1500");    // 창작자 몫 1200
+        UUID other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
         UUID settlementId = readySettlement();
 
         hold().andExpect(status().isCreated());
@@ -258,7 +259,7 @@ class RefundHoldApiTest {
     @DisplayName("환불이 성공하면 배분은 VOID, 보류는 해제되고, 정산서 항목은 지급에서 제외한 채로 남는다")
     void refundSucceededVoidsAllocationAndKeepsItemExcluded() throws Exception {
         UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
-        UUID other = allocate(UUID.randomUUID(), creatorId, "1500");    // 창작자 몫 1200
+        UUID other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
         UUID settlementId = readySettlement();
         hold().andExpect(status().isCreated());
 
@@ -288,7 +289,7 @@ class RefundHoldApiTest {
     @DisplayName("지급 전에 환불이 실패하면 배분은 BATCHED로 돌아가고 같은 정산서로 지급된다")
     void refundFailedBeforePayoutPaysAllocationInSameSettlement() throws Exception {
         UUID held = allocate(orderItemId, creatorId, "1000");           // 창작자 몫 800
-        UUID other = allocate(UUID.randomUUID(), creatorId, "1500");    // 창작자 몫 1200
+        UUID other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
         UUID settlementId = readySettlement();
         hold().andExpect(status().isCreated());
 
@@ -330,11 +331,11 @@ class RefundHoldApiTest {
     @Test
     @DisplayName("한 정산서에 보류가 둘이면 서로 영향을 주지 않고 결과가 따로 반영된다")
     void twoHoldsInOneSettlementAreResolvedSeparately() throws Exception {
-        UUID otherOrderItem = UUID.randomUUID();
-        UUID otherRefund = UUID.randomUUID();
+        Long otherOrderItem = TestIds.random();
+        Long otherRefund = TestIds.random();
         UUID first = allocate(orderItemId, creatorId, "1000");          // 창작자 몫 800
         UUID second = allocate(otherOrderItem, creatorId, "1500");      // 창작자 몫 1200
-        allocate(UUID.randomUUID(), creatorId, "2000");                 // 창작자 몫 1600
+        allocate(TestIds.random(), creatorId, "2000");                 // 창작자 몫 1600
         UUID settlementId = readySettlement();
         hold().andExpect(status().isCreated());
         send(PATH, holdBody(otherOrderItem, paymentId, otherRefund)).andExpect(status().isCreated());
@@ -360,7 +361,7 @@ class RefundHoldApiTest {
     @DisplayName("배분을 빼고 지급한 뒤에 환불이 성공하면 배분은 VOID가 된다")
     void refundSucceededAfterPayoutVoidsAllocation() throws Exception {
         UUID held = allocate(orderItemId, creatorId, "1000");
-        allocate(UUID.randomUUID(), creatorId, "1500");
+        allocate(TestIds.random(), creatorId, "1500");
         UUID settlementId = readySettlement();
         hold().andExpect(status().isCreated());
         payoutService.payDue();
@@ -378,7 +379,7 @@ class RefundHoldApiTest {
     @DisplayName("배분을 빼고 지급한 뒤에 환불이 실패하면 409 REFUND_FAILED_AFTER_PAYOUT이고 보류가 그대로다")
     void rejectsRefundFailedAfterPayout() throws Exception {
         UUID held = allocate(orderItemId, creatorId, "1000");
-        allocate(UUID.randomUUID(), creatorId, "1500");
+        allocate(TestIds.random(), creatorId, "1500");
         UUID settlementId = readySettlement();
         hold().andExpect(status().isCreated());
         payoutService.payDue();
@@ -531,7 +532,7 @@ class RefundHoldApiTest {
         UUID allocationId = allocate(orderItemId, creatorId, "1000");
         hold().andExpect(status().isCreated());
 
-        send(PATH, holdBody(orderItemId, paymentId, UUID.randomUUID()))
+        send(PATH, holdBody(orderItemId, paymentId, TestIds.random()))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("REFUND_HOLD_NOT_ALLOWED"));
 
@@ -567,14 +568,14 @@ class RefundHoldApiTest {
         send(PATH, "{}")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-        send(PATH + "/release", "{\"orderItemId\": \"" + orderItemId + "\", \"refundId\": \"" + refundId + "\"}")
+        send(PATH + "/release", "{\"orderItemId\": " + orderItemId + ", \"refundId\": " + refundId + "}")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         // 발생 시각이 없다
-        send(PATH, "{\"orderItemId\": \"" + orderItemId + "\", \"paymentId\": \"" + paymentId + "\", \"refundId\": \"" + refundId + "\"}")
+        send(PATH, "{\"orderItemId\": " + orderItemId + ", \"paymentId\": " + paymentId + ", \"refundId\": " + refundId + "}")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-        send(PATH + "/release", "{\"orderItemId\": \"" + orderItemId + "\", \"refundId\": \"" + refundId + "\", \"refundResult\": \"FAILED\"}")
+        send(PATH + "/release", "{\"orderItemId\": " + orderItemId + ", \"refundId\": " + refundId + ", \"refundResult\": \"FAILED\"}")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         send(PATH + "/release", releaseBody(orderItemId, refundId, "CANCELLED"))
@@ -591,7 +592,7 @@ class RefundHoldApiTest {
     }
 
     // 11월 배분 한 건을 만든다
-    private UUID allocate(UUID orderItem, UUID creator, String basisAmount) {
+    private UUID allocate(Long orderItem, Long creator, String basisAmount) {
         return allocationCommandService.create(new CreateAllocationCommand(
             orderItem, creator, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), NOVEMBER))
             .allocation().id();
@@ -633,21 +634,21 @@ class RefundHoldApiTest {
         return FIRST_EVENT.plusSeconds(60 * eventCount.getAndIncrement());
     }
 
-    private String holdBody(UUID orderItem, UUID payment, UUID refund) {
+    private String holdBody(Long orderItem, Long payment, Long refund) {
         return holdBody(orderItem, payment, refund, nextEventTime());
     }
 
-    private String holdBody(UUID orderItem, UUID payment, UUID refund, Instant occurredAt) {
-        return "{\"orderItemId\": \"" + orderItem + "\", \"paymentId\": \"" + payment + "\", \"refundId\": \"" + refund
-            + "\", \"occurredAt\": \"" + occurredAt + "\"}";
+    private String holdBody(Long orderItem, Long payment, Long refund, Instant occurredAt) {
+        return "{\"orderItemId\": " + orderItem + ", \"paymentId\": " + payment + ", \"refundId\": " + refund
+            + ", \"occurredAt\": \"" + occurredAt + "\"}";
     }
 
-    private String releaseBody(UUID orderItem, UUID refund, String refundResult) {
+    private String releaseBody(Long orderItem, Long refund, String refundResult) {
         return releaseBody(orderItem, refund, refundResult, nextEventTime());
     }
 
-    private String releaseBody(UUID orderItem, UUID refund, String refundResult, Instant occurredAt) {
-        return "{\"orderItemId\": \"" + orderItem + "\", \"refundId\": \"" + refund + "\", \"refundResult\": \"" + refundResult
+    private String releaseBody(Long orderItem, Long refund, String refundResult, Instant occurredAt) {
+        return "{\"orderItemId\": " + orderItem + ", \"refundId\": " + refund + ", \"refundResult\": \"" + refundResult
             + "\", \"occurredAt\": \"" + occurredAt + "\"}";
     }
 

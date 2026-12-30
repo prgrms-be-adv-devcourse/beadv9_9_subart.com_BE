@@ -262,7 +262,7 @@ public class PayoutService {
     }
 
     // 지급사에 보낼 내용. 트랜잭션 밖으로 들고 나가므로 엔터티가 아니라 값만 담는다
-    private record Sending(UUID requestId, String providerRequestKey, UUID creatorId, BigDecimal amount) {
+    private record Sending(UUID requestId, String providerRequestKey, Long creatorId, BigDecimal amount) {
 
         static Sending of(PayoutRequest request, MonthlySettlement settlement) {
             return new Sending(request.getId(), request.getProviderRequestKey(),

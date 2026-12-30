@@ -10,15 +10,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AllocationTest {
 
-    private static final UUID ORDER_ITEM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    private static final Long ORDER_ITEM_ID = 1L;
+    private static final Long CREATOR_ID = 2L;
     private static final Instant RECOGNIZED_AT = Instant.parse("2026-11-30T14:59:59Z");
     private static final Instant NOW = Instant.parse("2026-11-30T15:00:05Z");
     private static final BigDecimal BASIS_AMOUNT = new BigDecimal("1000");

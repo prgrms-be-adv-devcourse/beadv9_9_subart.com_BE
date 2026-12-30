@@ -5,17 +5,16 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PayoutHoldTest {
 
-    private static final UUID PAYMENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000030");
-    private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
-    private static final UUID ORDER_ITEM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    private static final UUID REFUND_ID = UUID.fromString("00000000-0000-0000-0000-000000000020");
+    private static final Long PAYMENT_ID = 30L;
+    private static final Long CREATOR_ID = 2L;
+    private static final Long ORDER_ITEM_ID = 1L;
+    private static final Long REFUND_ID = 20L;
     private static final Instant REQUESTED_AT = Instant.parse("2026-12-03T04:00:00Z");     // 환불 요청이 일어난 시각
     private static final Instant REJECTED_AT = Instant.parse("2026-12-03T04:30:00Z");      // 환불 결과가 나온 시각
     private static final Instant REQUESTED_AGAIN_AT = Instant.parse("2026-12-03T04:40:00Z");

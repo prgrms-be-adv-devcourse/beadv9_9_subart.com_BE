@@ -26,10 +26,10 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
     private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(nullable = false, updatable = false)
-    private UUID paymentId;                 // 보류 원천. 결제 도메인 payments.id
+    private Long paymentId;                 // 보류 원천. 결제 도메인 payments.id
 
     @Column(updatable = false)
-    private UUID creatorId;                 // 보류 대상. 비어 있으면 결제 전체 보류
+    private Long creatorId;                 // 보류 대상. 비어 있으면 결제 전체 보류
 
     @Column(updatable = false)
     private UUID allocationId;              // 멈춘 배분. Allocation.id. 환불 보류는 항상 채운다
@@ -58,7 +58,7 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
     // 환불 요청으로 배분 한 건에 지급 보류를 건다. 창작자는 배분의 창작자를 그대로 복사한다.
     // 배분의 상태는 바꾸지 않는다. 호출하는 쪽이 이어서 allocation.hold()를 부른다.
     // 같은 배분·같은 환불로 두 번 만들어지는 것은 유니크 제약이 막는다
-    public static PayoutHold forRefund(Allocation allocation, UUID paymentId, UUID refundId, Instant occurredAt) {
+    public static PayoutHold forRefund(Allocation allocation, Long paymentId, Long refundId, Instant occurredAt) {
         Objects.requireNonNull(allocation, "allocation");
         Objects.requireNonNull(paymentId, "paymentId");
         Objects.requireNonNull(refundId, "refundId");
@@ -77,7 +77,7 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
     }
 
     // 환불 보류의 원천 키. 같은 환불인지 이 값으로 가린다
-    public static String refundSourceKey(UUID refundId) {
+    public static String refundSourceKey(Long refundId) {
         Objects.requireNonNull(refundId, "refundId");
         return REASON_REFUND + ":" + refundId;
     }

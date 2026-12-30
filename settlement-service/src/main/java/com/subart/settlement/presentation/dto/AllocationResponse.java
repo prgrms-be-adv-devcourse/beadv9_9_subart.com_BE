@@ -13,8 +13,8 @@ import java.util.UUID;
 @Schema(description = "배분")
 public record AllocationResponse(
     @Schema(description = "배분 식별자") UUID id,
-    @Schema(description = "주문 항목 식별자") UUID orderItemId,
-    @Schema(description = "창작자 식별자") UUID creatorId,
+    @Schema(description = "주문 항목 식별자") Long orderItemId,
+    @Schema(description = "창작자 식별자") Long creatorId,
     @Schema(description = "매출 유형") RevenueSourceType revenueSourceType,
     @Schema(description = "배분 기준액", example = "1000.00") BigDecimal basisAmount,
     @Schema(description = "창작자 비율(bps). 8000은 80%", example = "8000") int creatorRateBps,

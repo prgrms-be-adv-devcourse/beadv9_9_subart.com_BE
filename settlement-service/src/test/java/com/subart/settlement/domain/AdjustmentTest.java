@@ -1,5 +1,6 @@
 package com.subart.settlement.domain;
 
+import com.subart.settlement.TestIds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,9 +15,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AdjustmentTest {
 
-    private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    private static final Long CREATOR_ID = 2L;
     private static final UUID SETTLEMENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    private static final UUID REFUND_ID = UUID.fromString("00000000-0000-0000-0000-000000000020");
+    private static final Long REFUND_ID = 20L;
     private static final Instant NOW = Instant.parse("2026-12-15T01:00:00Z");
 
     @Test
@@ -81,7 +82,7 @@ class AdjustmentTest {
 
     private static Allocation allocationIn(AllocationStatus status) {
         Allocation allocation = Allocation.calculate(
-                UUID.randomUUID(), CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"), NOW, NOW);
+                TestIds.random(), CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"), NOW, NOW);
         switch (status) {
             case CALCULATED -> { }
             case HELD -> allocation.hold();

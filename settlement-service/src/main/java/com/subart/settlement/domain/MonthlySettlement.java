@@ -29,7 +29,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
     private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(nullable = false, updatable = false)
-    private UUID creatorId;                 // 정산 대상. user-service creators.id
+    private Long creatorId;                 // 정산 대상. user-service creators.id
 
     @Column(nullable = false, updatable = false)
     private LocalDate periodStartDate;      // 정산 기간 시작일 (포함)
@@ -56,7 +56,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
     private List<MonthlySettlementItem> items = new ArrayList<>();
 
     // 정산서 생성. 항목 없이 DRAFT로 시작한다
-    public static MonthlySettlement create(UUID creatorId, LocalDate periodStartDate,
+    public static MonthlySettlement create(Long creatorId, LocalDate periodStartDate,
                                            LocalDate periodEndDateExclusive, LocalDate scheduledPayoutDate) {
         Objects.requireNonNull(creatorId, "creatorId");
         Objects.requireNonNull(periodStartDate, "periodStartDate");

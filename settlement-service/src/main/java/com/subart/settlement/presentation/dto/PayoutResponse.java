@@ -12,7 +12,7 @@ import java.util.UUID;
 @Schema(description = "정산서 한 건의 지급 처리 결과")
 public record PayoutResponse(
     @Schema(description = "정산서 식별자") UUID settlementId,
-    @Schema(description = "창작자 식별자") UUID creatorId,
+    @Schema(description = "창작자 식별자") Long creatorId,
     @Schema(description = "지급 금액. 정산서의 정산금", example = "1600.00") BigDecimal amount,
     @Schema(description = "처리 뒤 정산서 상태. 지급이 끝나면 `PAID`, 실패했거나 결과를 모르면 `PROCESSING`") MonthlySettlementStatus settlementStatus,
     @Schema(description = "지급 요청 식별자. 0원 정산서는 지급 요청이 없어 null", nullable = true) UUID payoutRequestId,

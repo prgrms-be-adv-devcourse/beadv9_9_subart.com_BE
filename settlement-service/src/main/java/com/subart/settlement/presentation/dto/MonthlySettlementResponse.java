@@ -12,7 +12,7 @@ import java.util.UUID;
 @Schema(description = "월 정산서")
 public record MonthlySettlementResponse(
     @Schema(description = "정산서 식별자") UUID id,
-    @Schema(description = "창작자 식별자") UUID creatorId,
+    @Schema(description = "창작자 식별자") Long creatorId,
     @Schema(description = "정산 기간 시작일(포함)", example = "2026-11-01") LocalDate periodStartDate,
     @Schema(description = "정산 기간 종료일(미포함)", example = "2026-12-01") LocalDate periodEndDateExclusive,
     @Schema(description = "지급 예정일", example = "2026-12-15") LocalDate scheduledPayoutDate,

@@ -11,7 +11,7 @@ import java.util.UUID;
 public record RefundHoldInfo(
     UUID holdId,
     UUID allocationId,
-    UUID creatorId,
+    Long creatorId,
     AllocationStatus allocationStatus,
     boolean active,
     Instant releasedAt

@@ -10,7 +10,7 @@ import java.util.UUID;
 // 월 정산서 한 건의 내용. 항목은 개수만 싣는다
 public record MonthlySettlementInfo(
     UUID id,
-    UUID creatorId,
+    Long creatorId,
     LocalDate periodStartDate,
     LocalDate periodEndDateExclusive,
     LocalDate scheduledPayoutDate,

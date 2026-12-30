@@ -57,8 +57,8 @@ Enum adjustment_status {
 
 Table allocation {
   id uuid [pk]
-  order_item_id uuid [not null, note: '매출 원천. order-service order_items.id (FK 없음)']
-  creator_id uuid [not null, note: '배분 대상. user-service creators.id (FK 없음)']
+  order_item_id bigint [not null, note: '매출 원천. order-service order_items.id (FK 없음)']
+  creator_id bigint [not null, note: '배분 대상. user-service creators.id (FK 없음)']
   revenue_source_type revenue_source_type [not null]
   basis_amount "numeric(19,2)" [not null, note: '배분 기준액. 0보다 크다']
   creator_rate_bps integer [not null, note: '창작자 비율. 8000 = 80%']
@@ -79,7 +79,7 @@ Table allocation {
 
 Table monthly_settlement {
   id uuid [pk]
-  creator_id uuid [not null, note: '정산 대상. user-service creators.id (FK 없음)']
+  creator_id bigint [not null, note: '정산 대상. user-service creators.id (FK 없음)']
   period_start_date date [not null, note: '정산 기간 시작일 (포함)']
   period_end_date_exclusive date [not null, note: '정산 기간 종료일 (미포함)']
   scheduled_payout_date date [not null, note: '지급 예정일. 15일']
@@ -154,8 +154,8 @@ Table adjustment {
 
 Table payout_hold {
   id uuid [pk]
-  payment_id uuid [not null, note: '보류 원천. 결제 도메인 payments.id (FK 없음)']
-  creator_id uuid [note: '보류 대상. 비어 있으면 결제 전체 보류. user-service creators.id (FK 없음)']
+  payment_id bigint [not null, note: '보류 원천. 결제 도메인 payments.id (FK 없음)']
+  creator_id bigint [note: '보류 대상. 비어 있으면 결제 전체 보류. user-service creators.id (FK 없음)']
   allocation_id uuid [note: '멈춘 배분. 환불 보류는 항상 채운다. 창작자나 결제 전체를 멈추는 보류는 비운다']
   source_key varchar(255) [not null, note: 'REFUND:{refundId}']
   reason_code varchar(255) [not null, note: 'MVP는 REFUND']

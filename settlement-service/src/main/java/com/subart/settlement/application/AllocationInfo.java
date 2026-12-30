@@ -11,8 +11,8 @@ import java.util.UUID;
 // 배분 한 건의 내용. 엔터티를 presentation으로 넘기지 않으려고 값만 옮긴다
 public record AllocationInfo(
     UUID id,
-    UUID orderItemId,
-    UUID creatorId,
+    Long orderItemId,
+    Long creatorId,
     RevenueSourceType revenueSourceType,
     BigDecimal basisAmount,
     int creatorRateBps,

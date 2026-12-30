@@ -13,7 +13,7 @@ import java.util.UUID;
 
 interface MonthlySettlementJpaRepository extends JpaRepository<MonthlySettlement, UUID> {
 
-    Optional<MonthlySettlement> findByCreatorIdAndPeriodStartDate(UUID creatorId, LocalDate periodStartDate);
+    Optional<MonthlySettlement> findByCreatorIdAndPeriodStartDate(Long creatorId, LocalDate periodStartDate);
 
     @Query("select s from MonthlySettlement s join s.items i where i.allocationId = :allocationId")
     Optional<MonthlySettlement> findByItemAllocationId(@Param("allocationId") UUID allocationId);
