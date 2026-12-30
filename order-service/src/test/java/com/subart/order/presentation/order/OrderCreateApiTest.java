@@ -19,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -48,6 +49,7 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
@@ -138,6 +140,22 @@ class OrderCreateApiTest {
 
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM orders WHERE member_id = ?", Integer.class, memberId)).isZero();
         verify(payments, never()).prepare(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("회차 조회는 트랜잭션 밖에서, 결제 생성은 트랜잭션 안에서 한다")
+    void looksUpUnitsOutsideTransaction() throws Exception {
+        List<Boolean> inTransaction = new ArrayList<>();
+        willAnswer(call -> {
+            inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
+            return List.of(new UnitSnapshot(unit2, TestIds.next(), new BigDecimal("700"), 259_200, true));
+        }).given(unitReader).findAll(any());
+        willAnswer(call -> inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive()))
+                .given(payments).prepare(any(), any(), any());
+
+        order(unit2).andExpect(status().isCreated());
+
+        assertThat(inTransaction).containsExactly(false, true);
     }
 
     @Test
