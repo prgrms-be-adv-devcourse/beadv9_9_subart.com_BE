@@ -141,7 +141,7 @@ class OrderSchemaMigrationTest {
     @DisplayName("이용권을 저장하고 다시 읽으면 값이 그대로다")
     void savesRentalEntitlement() {
         UUID orderItemId = insertOrderItem("PAID");
-        RentalEntitlement created = RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200);
+        RentalEntitlement created = RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z"));
         entityManager.persist(created);
         entityManager.flush();
         entityManager.clear();
@@ -163,8 +163,8 @@ class OrderSchemaMigrationTest {
     @DisplayName("주문 항목 하나에 이용권은 하나만 저장된다")
     void rejectsSecondRentalEntitlement() {
         UUID orderItemId = insertOrderItem("PAID");
-        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
-        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z")));
+        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z")));
 
         assertThatThrownBy(() -> entityManager.flush())
                 .isInstanceOf(ConstraintViolationException.class)
@@ -174,7 +174,7 @@ class OrderSchemaMigrationTest {
     @Test
     @DisplayName("없는 주문 항목의 이용권을 거부한다")
     void rejectsRentalEntitlementWithoutOrderItem() {
-        entityManager.persist(RentalEntitlement.create(UUID.randomUUID(), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+        entityManager.persist(RentalEntitlement.create(UUID.randomUUID(), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z")));
 
         assertThatThrownBy(() -> entityManager.flush())
                 .isInstanceOf(ConstraintViolationException.class)
@@ -188,7 +188,7 @@ class OrderSchemaMigrationTest {
     })
     @DisplayName("끝이 시작보다 뒤가 아닌 기간과 1보다 작은 이벤트 순번을 DB가 거부한다")
     void rejectsInvalidRentalEntitlement(String assignment, String constraint) {
-        entityManager.persist(RentalEntitlement.create(insertOrderItem("PAID"), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+        entityManager.persist(RentalEntitlement.create(insertOrderItem("PAID"), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z")));
         entityManager.flush();
 
         assertThatThrownBy(() -> jdbcTemplate.update("UPDATE rental_entitlement SET " + assignment))
