@@ -1,5 +1,6 @@
 package com.subart.order.infrastructure;
 
+import com.subart.order.TestIds;
 import com.subart.order.domain.entitlement.RentalEntitlement;
 import com.subart.order.domain.order.OrderItem;
 import com.subart.order.domain.order.OrderItemStatus;
@@ -25,7 +26,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -49,8 +49,8 @@ class OrderSchemaMigrationTest {
 
     private static final Pattern QUOTED_VALUE = Pattern.compile("'([^']*)'");
 
-    private final UUID memberId = UUID.randomUUID();
-    private final UUID unitId = UUID.randomUUID();
+    private final Long memberId = TestIds.next();
+    private final Long unitId = TestIds.next();
 
     @Autowired
     JdbcTemplate jdbcTemplate;
@@ -61,20 +61,6 @@ class OrderSchemaMigrationTest {
     @Test
     @DisplayName("Flyway로 만든 테이블이 엔터티와 맞는다")
     void contextLoads() {
-    }
-
-    @Test
-    @DisplayName("DB에서 읽은 엔터티의 식별자는 새로 만든 값이 아니라 저장된 값이다")
-    void keepsStoredIdWhenLoaded() {
-        UUID orderItemId = insertOrderItem("PENDING");
-
-        OrderItem item = entityManager.createQuery("select i from OrderItem i join fetch i.order where i.memberId = :memberId", OrderItem.class)
-                .setParameter("memberId", memberId)
-                .getSingleResult();
-
-        assertThat(item.getId()).isEqualTo(orderItemId);
-        assertThat(item.getOrder().getId()).isEqualTo(jdbcTemplate.queryForObject(
-                "SELECT order_id FROM order_item WHERE id = ?", UUID.class, orderItemId));
     }
 
     // validate는 CHECK를 검사하지 않는다. enum만 바꾸고 마이그레이션을 빠뜨리면 이 테스트가 잡는다
@@ -140,8 +126,8 @@ class OrderSchemaMigrationTest {
     @Test
     @DisplayName("이용권을 저장하고 다시 읽으면 값이 그대로다")
     void savesRentalEntitlement() {
-        UUID orderItemId = insertOrderItem("PAID");
-        RentalEntitlement created = RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200);
+        Long orderItemId = insertOrderItem("PAID");
+        RentalEntitlement created = RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z"));
         entityManager.persist(created);
         entityManager.flush();
         entityManager.clear();
@@ -156,17 +142,15 @@ class OrderSchemaMigrationTest {
         assertThat(found.getFirstReadAt()).isNull();
         assertThat(found.getRevokedAt()).isNull();
         assertThat(found.getEventSequence()).isEqualTo(1);
-        assertThat(found.isNew()).isFalse();
     }
 
     @Test
     @DisplayName("주문 항목 하나에 이용권은 하나만 저장된다")
     void rejectsSecondRentalEntitlement() {
-        UUID orderItemId = insertOrderItem("PAID");
-        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
-        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+        Long orderItemId = insertOrderItem("PAID");
+        entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z")));
 
-        assertThatThrownBy(() -> entityManager.flush())
+        assertThatThrownBy(() -> entityManager.persist(RentalEntitlement.create(orderItemId, memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z"))))
                 .isInstanceOf(ConstraintViolationException.class)
                 .hasMessageContaining("uq_rental_entitlement_order_item");
     }
@@ -174,9 +158,8 @@ class OrderSchemaMigrationTest {
     @Test
     @DisplayName("없는 주문 항목의 이용권을 거부한다")
     void rejectsRentalEntitlementWithoutOrderItem() {
-        entityManager.persist(RentalEntitlement.create(UUID.randomUUID(), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
 
-        assertThatThrownBy(() -> entityManager.flush())
+        assertThatThrownBy(() -> entityManager.persist(RentalEntitlement.create(TestIds.next(), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z"))))
                 .isInstanceOf(ConstraintViolationException.class)
                 .hasMessageContaining("fk_rental_entitlement_order_item");
     }
@@ -188,7 +171,7 @@ class OrderSchemaMigrationTest {
     })
     @DisplayName("끝이 시작보다 뒤가 아닌 기간과 1보다 작은 이벤트 순번을 DB가 거부한다")
     void rejectsInvalidRentalEntitlement(String assignment, String constraint) {
-        entityManager.persist(RentalEntitlement.create(insertOrderItem("PAID"), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), 259200));
+        entityManager.persist(RentalEntitlement.create(insertOrderItem("PAID"), memberId, unitId, Instant.parse("2026-12-28T08:00:00Z"), Instant.parse("2026-12-31T08:00:00Z")));
         entityManager.flush();
 
         assertThatThrownBy(() -> jdbcTemplate.update("UPDATE rental_entitlement SET " + assignment))
@@ -196,9 +179,9 @@ class OrderSchemaMigrationTest {
                 .hasMessageContaining(constraint);
     }
 
-    private UUID insertOrderItem(String status) {
-        UUID orderId = UUID.randomUUID();
-        UUID orderItemId = UUID.randomUUID();
+    private Long insertOrderItem(String status) {
+        Long orderId = TestIds.next();
+        Long orderItemId = TestIds.next();
         jdbcTemplate.update("""
                 INSERT INTO orders (id, member_id, order_no, total_amount, status, created_at)
                 VALUES (?, ?, ?, 700, 'PENDING', now())
@@ -206,7 +189,7 @@ class OrderSchemaMigrationTest {
         jdbcTemplate.update("""
                 INSERT INTO order_item (id, order_id, member_id, unit_id, creator_id, price, duration_seconds, status, ends_at)
                 VALUES (?, ?, ?, ?, ?, 700, 259200, ?, CASE WHEN ? THEN now() + interval '72 hours' END)
-                """, orderItemId, orderId, memberId, unitId, UUID.randomUUID(), status, List.of("PAID", "REFUNDED").contains(status));
+                """, orderItemId, orderId, memberId, unitId, TestIds.next(), status, List.of("PAID", "REFUNDED").contains(status));
         return orderItemId;
     }
 }

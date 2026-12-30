@@ -81,10 +81,10 @@
 
 | 컬럼 | 타입 | 뜻 |
 | --- | --- | --- |
-| `id` | uuid | 이용권 ID. content-service의 사본도 이 값을 쓴다 |
-| `order_item_id` | uuid, UNIQUE, 외래 키 | 주문 항목 |
-| `member_id` | uuid | 빌린 회원 |
-| `unit_id` | uuid | 빌린 회차 |
+| `id` | bigint | 이용권 ID. content-service의 사본도 이 값을 쓴다 |
+| `order_item_id` | bigint, UNIQUE, 외래 키 | 주문 항목 |
+| `member_id` | bigint | 빌린 회원 |
+| `unit_id` | bigint | 빌린 회차 |
 | `starts_at` | timestamptz | 결제가 확정된 시각 |
 | `ends_at` | timestamptz | `starts_at`에 주문 항목의 `duration_seconds`를 더한 시각 |
 | `first_read_at` | timestamptz, 비어 있을 수 있음 | 본문이 처음 나간 시각. content-service가 알려 주면 채운다. 이벤트가 늦을 수 있어 화면 안내에만 쓴다 |

@@ -1,5 +1,6 @@
 package com.subart.order.application.entitlement;
 
+import com.subart.order.TestIds;
 import com.subart.order.domain.order.OrderItem;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +18,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,10 +37,10 @@ class EntitlementServiceTest {
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17");
 
     private final Instant paidAt = Instant.parse("2026-12-28T08:00:00Z");
-    private final UUID orderId = UUID.randomUUID();
-    private final UUID memberId = UUID.randomUUID();
-    private final UUID threeDayItemId = UUID.randomUUID();
-    private final UUID oneDayItemId = UUID.randomUUID();
+    private final Long orderId = TestIds.next();
+    private final Long memberId = TestIds.next();
+    private final Long threeDayItemId = TestIds.next();
+    private final Long oneDayItemId = TestIds.next();
 
     @Autowired
     private EntitlementService entitlementService;
@@ -64,11 +64,11 @@ class EntitlementServiceTest {
         jdbcTemplate.update("""
                 INSERT INTO order_item (id, order_id, member_id, unit_id, creator_id, price, duration_seconds, status, ends_at)
                 VALUES (?, ?, ?, ?, ?, 700, 259200, 'PAID', '2026-12-31T08:00:00Z')
-                """, threeDayItemId, orderId, memberId, UUID.randomUUID(), UUID.randomUUID());
+                """, threeDayItemId, orderId, memberId, TestIds.next(), TestIds.next());
         jdbcTemplate.update("""
                 INSERT INTO order_item (id, order_id, member_id, unit_id, creator_id, price, duration_seconds, status, ends_at)
                 VALUES (?, ?, ?, ?, ?, 300, 86400, 'PAID', '2026-12-29T08:00:00Z')
-                """, oneDayItemId, orderId, memberId, UUID.randomUUID(), UUID.randomUUID());
+                """, oneDayItemId, orderId, memberId, TestIds.next(), TestIds.next());
     }
 
     @Test
