@@ -17,19 +17,19 @@ import java.util.List;
 @Schema(description = "트랙 수정 요청. 보내지 않은(null) 항목은 바꾸지 않는다")
 public record UpdateTrackRequest(
     @Schema(description = "제목. 1~200자. 지울 수 없다", example = "첫차 (Remastered)", nullable = true)
-    @HasVisibleText @Size(max = 200) @StorableText String title,
+    @HasVisibleText @Size(max = MusicTrack.MAX_TITLE_LENGTH) @StorableText String title,
 
     @Schema(description = "국제 표준 녹음 코드(ISRC). 빈 문자열이면 지운다", example = "KR-A40-26-00001", nullable = true)
     @Pattern(regexp = "|" + Isrc.FORMAT, message = "ISRC의 형식이 아닙니다") String isrc,
 
     @Schema(description = "가사 언어. BCP-47 태그. 8자 이하. 빈 문자열이면 지운다", example = "ko", nullable = true)
-    @Size(max = 8) @Pattern(regexp = "|" + MusicTrack.LANGUAGE_FORMAT, message = "언어 태그의 형식이 아닙니다") String language,
+    @Size(max = MusicTrack.MAX_LANGUAGE_LENGTH) @Pattern(regexp = "|" + MusicTrack.LANGUAGE_FORMAT, message = "언어 태그의 형식이 아닙니다") String language,
 
     @Schema(description = "대표 장르 id. 새로 고르는 장르는 GET /music/genres가 돌려주는 id여야 한다. 지울 수 없다", example = "3", nullable = true)
     Long genreId,
 
     @Schema(description = "가사. 20,000자 이하. 빈 문자열이면 지운다", example = "새벽 네 시의 정류장", nullable = true)
-    @Size(max = 20_000) @StorableText String lyrics,
+    @Size(max = MusicTrack.MAX_LYRICS_LENGTH) @StorableText String lyrics,
 
     @Schema(description = "연주곡이면 true. 가사가 있는 트랙을 연주곡으로 바꾸려면 lyrics와 language를 빈 문자열로 함께 보낸다", example = "false", nullable = true)
     Boolean inst,
@@ -41,7 +41,7 @@ public record UpdateTrackRequest(
     AiDisclosure aiDisclosure,
 
     @Schema(description = "크레딧 목록. 보내면 전체를 이 목록으로 바꾼다. 빈 배열이면 모두 지운다. 최대 50개", nullable = true)
-    @Size(max = 50) List<@NotNull @Valid TrackCreditRequest> credits
+    @Size(max = MusicTrack.MAX_CREDITS) List<@NotNull @Valid TrackCreditRequest> credits
 ) {
 
     public UpdateTrackCommand toCommand(Long trackId, Long creatorId) {

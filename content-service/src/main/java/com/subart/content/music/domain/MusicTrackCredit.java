@@ -24,7 +24,7 @@ public class MusicTrackCredit {
     @Column(nullable = false)
     private MusicCreditRole role;           // 참여 역할
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = MusicTrack.MAX_CREDIT_NAME_LENGTH)
     private String displayName;             // 표기 이름. 플랫폼 밖 참여자도 가능
 
     @Column

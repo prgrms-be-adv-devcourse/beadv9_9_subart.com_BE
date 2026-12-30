@@ -26,9 +26,11 @@ import java.util.Set;
     columnNames = {"owner_creator_id", "name"}))
 public class MusicArtist {
 
-    private static final int MAX_NAME_LENGTH = 100;
-    private static final int MAX_BIO_LENGTH = 1000;    // 초기값
-    private static final int MAX_GENRES = 3;     // BR-M22. 초기값
+    // 한도는 여기에만 적는다. 요청 검증(@Size)과 컬럼 길이도 이 값을 쓴다.
+    // 활동명의 한도를 바꾸면 DB의 컬럼도 새 마이그레이션으로 바꾼다. 빠뜨리면 MusicTextLengthIntegrityTest가 실패한다.
+    public static final int MAX_NAME_LENGTH = 100;
+    public static final int MAX_BIO_LENGTH = 1000;     // 초기값
+    public static final int MAX_GENRES = 3;            // BR-M22. 초기값
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -37,7 +39,7 @@ public class MusicArtist {
     @Column(name = "owner_creator_id", nullable = false, updatable = false)
     private Long ownerCreatorId;            // user-service creator.id
 
-    @Column(nullable = false, length = 100) // 같은 크리에이터가 다른 활동명으로 활동 가능
+    @Column(nullable = false, length = MAX_NAME_LENGTH) // 같은 크리에이터가 다른 활동명으로 활동 가능
     private String name;
 
     @Column(columnDefinition = "text")

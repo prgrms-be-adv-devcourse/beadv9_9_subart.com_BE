@@ -1,5 +1,6 @@
 package com.subart.content.music.infrastructure;
 
+import com.subart.content.music.domain.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // 가격의 규칙을 DB가 스스로 지키는지 본다. 애플리케이션을 거치지 않고 SQL을 직접 보낸다.
+// 하한과 상한은 숫자로 적지 않고 Money의 상수를 쓴다. 자바와 DB 가운데 한쪽만 바꾸면 실패한다.
 // Docker가 떠 있어야 한다. 테스트마다 넣은 데이터는 되돌린다(@Transactional).
 @Testcontainers
 @Transactional
@@ -75,24 +77,24 @@ class MusicTrackPriceIntegrityTest {
     // ---- 금액
 
     @Test
-    @DisplayName("100원과 1,000,000원은 받는다")
+    @DisplayName("하한과 상한 금액은 받는다")
     void acceptsBoundaryAmounts() {
-        insertPrice(PRICE_3, TRACK_1, "100");
-        insertPrice(PRICE_4, TRACK_1, "1000000");
+        insertPrice(PRICE_3, TRACK_1, String.valueOf(Money.MIN_TRACK_PRICE));
+        insertPrice(PRICE_4, TRACK_1, String.valueOf(Money.MAX_TRACK_PRICE));
 
         assertEquals(3, jdbcTemplate.queryForObject("select count(*) from music_track_price_version where track_id = " + TRACK_1, Integer.class));
     }
 
     @Test
-    @DisplayName("99원은 거부한다")
+    @DisplayName("하한보다 1원 적으면 거부한다")
     void rejectsBelowFloor() {
-        assertThrows(DataIntegrityViolationException.class, () -> insertPrice(PRICE_3, TRACK_1, "99"));
+        assertThrows(DataIntegrityViolationException.class, () -> insertPrice(PRICE_3, TRACK_1, String.valueOf(Money.MIN_TRACK_PRICE - 1)));
     }
 
     @Test
-    @DisplayName("1,000,001원은 거부한다")
+    @DisplayName("상한보다 1원 많으면 거부한다")
     void rejectsAboveCeiling() {
-        assertThrows(DataIntegrityViolationException.class, () -> insertPrice(PRICE_3, TRACK_1, "1000001"));
+        assertThrows(DataIntegrityViolationException.class, () -> insertPrice(PRICE_3, TRACK_1, String.valueOf(Money.MAX_TRACK_PRICE + 1)));
     }
 
     @Test

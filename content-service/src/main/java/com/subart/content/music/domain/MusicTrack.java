@@ -28,11 +28,13 @@ public class MusicTrack {
 
     public static final String LANGUAGE_FORMAT = "[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}";    // ko, en-US. 요청 검증도 이 형식을 쓴다
 
-    private static final int MAX_TITLE_LENGTH = 200;
-    private static final int MAX_LANGUAGE_LENGTH = 8;
-    private static final int MAX_LYRICS_LENGTH = 20_000;
-    private static final int MAX_CREDITS = 50;                  // 초기값
-    private static final int MAX_CREDIT_NAME_LENGTH = 100;
+    // 한도는 여기에만 적는다. 요청 검증(@Size)과 컬럼 길이도 이 값을 쓴다.
+    // 길이의 한도를 바꾸면 DB의 컬럼과 CHECK도 새 마이그레이션으로 바꾼다. 빠뜨리면 MusicTextLengthIntegrityTest가 실패한다.
+    public static final int MAX_TITLE_LENGTH = 200;
+    public static final int MAX_LANGUAGE_LENGTH = 8;
+    public static final int MAX_LYRICS_LENGTH = 20_000;
+    public static final int MAX_CREDITS = 50;                   // 초기값
+    public static final int MAX_CREDIT_NAME_LENGTH = 100;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,13 +46,13 @@ public class MusicTrack {
     @Column(nullable = false)
     private Long primaryArtistId;           // 대표 아티스트. MusicArtist.id
 
-    @Column(nullable = false, length = 200)
+    @Column(nullable = false, length = MAX_TITLE_LENGTH)
     private String title;
 
     @Embedded
     private Isrc isrc;                      // 선택. 국제 표준 녹음 코드. 컬럼은 isrc
 
-    @Column(length = 8)
+    @Column(length = MAX_LANGUAGE_LENGTH)
     private String language;                // 선택. BCP-47 언어 태그. 연주곡은 비워 둔다
 
     @Column(nullable = false)
