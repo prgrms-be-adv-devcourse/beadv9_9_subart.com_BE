@@ -7,7 +7,8 @@
  *
  * <p>ERD v1.16 설계 영역: 계정과 권리(01).
  *
- * <p>소유 테이블: users, creators, series_favorites, creator_follows, user_blocks, user_reports,
- * user_report_actions, user_sanctions
+ * <p>회원 테이블은 PostgreSQL 17 예약어인 {@code user}를 피하기 위해 {@code users}를 쓴다.
+ * <p>추가 예정 테이블: creator, series_favorite, creator_follow, user_block, user_report,
+ * user_report_action, user_sanction
  */
 package com.subart.user.domain;
