@@ -199,12 +199,12 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
   }
   ```
 
-- `PaymentConfirmed`에 `orderId`와 `memberId`는 담지 않는다. 정산의 배분과 환불 보류가 쓰지 않는다. 매출 유형(`revenueSourceType`)도 담지 않는다. 정산이 `RENTAL_SALE`로 채운다고 [PR 113](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/113)에서 답했다.
-- 제안: 정산으로 가는 결제 확정과 환불 이벤트의 Kafka 키는 모두 `paymentId`로 한다. 같은 결제의 이벤트가 들어간 순서대로 읽힌다. 그래도 환불 이벤트가 먼저 와서 배분이 없으면 정산은 버리지 않고 다시 시도한다.
+- `PaymentConfirmed`에 `orderId`와 `memberId`는 담지 않는다. 정산의 배분과 환불 보류가 쓰지 않는다. 매출 유형(`revenueSourceType`)도 담지 않는다. MVP에서는 정산이 `RENTAL_SALE`로 채우고, 매출 종류가 늘어나면 정산이 항목 추가를 요청한다.
+- 정산으로 가는 결제 확정과 환불 이벤트의 Kafka 키는 모두 `paymentId`로 한다. 같은 결제의 이벤트가 들어간 순서대로 읽힌다. 그래도 환불 이벤트가 먼저 와서 배분이 없으면 정산은 버리지 않고 다시 시도한다.
 
   ![환불 이벤트가 결제 확정 이벤트보다 먼저 올 때의 문제와 대책 두 가지](payment-event-order.png)
 
-- 환불 이벤트의 항목은 정산이 확인했고 `PaymentConfirmed`의 항목, Kafka 키, 재시도는 확인이 남았다. (Q21) 예치금 환불은 `RefundCompleted`만 보내도 정산이 처리한다. (Q5) 거절된 환불을 다시 요청할 때는 이벤트 순서를 지키는 방법을 정해야 한다. (Q4)
+- `PaymentConfirmed`와 환불 이벤트의 항목, Kafka 키, 재시도는 [정산과 맞췄다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/161#issuecomment-8207731981). (Q21) 예치금 환불은 `RefundCompleted`만 보내도 정산이 처리한다. (Q5) 거절된 환불을 다시 요청할 때는 이벤트 순서를 지키는 방법을 정해야 한다. (Q4)
 
 ## 10. 주문 패키지와의 계약
 
