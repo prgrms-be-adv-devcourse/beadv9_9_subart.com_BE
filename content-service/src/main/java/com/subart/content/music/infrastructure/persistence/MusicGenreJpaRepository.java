@@ -5,7 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Collection;
 import java.util.List;
 
 // Spring Data JPA 저장소. 어댑터만 쓴다. application과 domain은 이 타입을 모른다.
@@ -16,5 +15,5 @@ interface MusicGenreJpaRepository extends JpaRepository<MusicGenre, Long> {
     List<MusicGenre> findActiveInDisplayOrder();
 
     @Query("select g from MusicGenre g where g.isActive = true and g.id in :ids")
-    List<MusicGenre> findActiveByIdIn(@Param("ids") Collection<Long> ids);
+    List<MusicGenre> findActiveByIdIn(@Param("ids") List<Long> ids);
 }

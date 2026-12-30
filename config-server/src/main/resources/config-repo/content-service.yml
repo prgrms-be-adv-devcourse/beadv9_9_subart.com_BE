@@ -18,6 +18,13 @@ spring:
   flyway:
     validate-migration-naming: true
 
+# 소설
+content:
+  novel:
+    # 대여 시간. 모든 회차가 같다(2026-12-30 결정). 바꾼 뒤에는 config-server와 content-service를 차례로 다시 실행한다.
+    # 주문은 주문할 때의 값을 복사해 두므로, 바꿔도 이미 한 주문의 대여 시간은 그대로다.
+    rental-duration: 72h
+
 # OpenAPI 문서. JSON은 /v3/api-docs, 화면은 /swagger-ui.html에서 본다.
 springdoc:
   packages-to-scan: com.subart.content

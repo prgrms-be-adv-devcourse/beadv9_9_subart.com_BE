@@ -2,6 +2,7 @@ package com.subart.content.novel.domain;
 
 import com.subart.content.common.domain.StoredObject;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -38,8 +39,9 @@ public class NovelUnit {
     @AttributeOverride(name = "checksumSha256", column = @Column(name = "thumbnail_checksum_sha256", length = 64))
     private StoredObject thumbnail;         // 선택. 비어 있으면 작품 표지를 보여 준다
 
+    @NotNull    // 저장하기 전에 검사한다. nullable = false만으로는 JPA가 막지 않고 DB까지 간다
     @Embedded
-    private Money rentalPrice;              // 선택. 대여 가격. 비어 있으면 아직 정하지 않은 것이고 대여할 수 없다. 컬럼은 rental_price_amount
+    private Money rentalPrice;              // 대여 가격. 비울 수 없다. 무료 회차는 0원이다. 컬럼은 rental_price_amount
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -68,4 +70,10 @@ public class NovelUnit {
     @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
+
+    // 지금 새로 대여할 수 있는지. 공개됐고, 무료가 아니고, 가격이 0원보다 큰 회차만 그렇다.
+    // 무료 범위를 줄여 0원인 회차가 유료가 돼도 가격을 정하기 전에는 팔지 않는다. season은 이 회차가 속한 시즌이다.
+    public boolean isRentable(NovelSeason season) {
+        return status == NovelPublicationStatus.PUBLISHED && !season.isFree(episodeNo) && rentalPrice.isPositive();
+    }
 }

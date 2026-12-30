@@ -218,7 +218,15 @@ class NovelSchemaIntegrityTest {
         updatePrice(UNIT_1, "100");
         updatePrice(UNIT_2, "1000");
 
-        assertEquals(2, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount is not null", Integer.class));
+        assertEquals(2, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount in (100, 1000)", Integer.class));
+    }
+
+    @Test
+    @DisplayName("무료 회차에 넣는 0원은 받는다")
+    void acceptsZeroPrice() {
+        updatePrice(UNIT_1, "0");
+
+        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount = 0", Integer.class));
     }
 
     @Test
@@ -237,6 +245,13 @@ class NovelSchemaIntegrityTest {
     @DisplayName("100.5원은 거부한다")
     void rejectsFraction() {
         assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "100.5"));
+    }
+
+    @Test
+    @DisplayName("가격을 비우면 거부한다")
+    void rejectsMissingPrice() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+            jdbcTemplate.update("update novel_unit set rental_price_amount = null where id = " + UNIT_1));
     }
 
     // ---- 회차 버전
@@ -288,8 +303,8 @@ class NovelSchemaIntegrityTest {
 
     // 회차는 공개 버전이 없는 DRAFT로 넣는다.
     private void insertUnit(long id, long seasonId, int episodeNo, String title) {
-        jdbcTemplate.update("insert into novel_unit (id, season_id, episode_no, title, status, created_at, updated_at)"
-            + " values (" + id + ", " + seasonId + ", ?, '" + title + "', 'DRAFT', now(), now())", episodeNo);
+        jdbcTemplate.update("insert into novel_unit (id, season_id, episode_no, title, rental_price_amount, status, created_at, updated_at)"
+            + " values (" + id + ", " + seasonId + ", ?, '" + title + "', 500, 'DRAFT', now(), now())", episodeNo);
     }
 
     // 파일 키는 버전마다 달라야 하므로 랜덤 문자열을 넣는다. 해시는 16진수 64자면 된다.

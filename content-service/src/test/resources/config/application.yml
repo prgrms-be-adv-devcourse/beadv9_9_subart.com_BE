@@ -1,0 +1,5 @@
+# 테스트에서만 읽는 설정. main의 application.yml 위에 덮어쓴다.
+# 테스트는 Config Server 없이 돈다. 코드에 기본값이 없는 설정은 여기에 적는다.
+content:
+  novel:
+    rental-duration: 72h
