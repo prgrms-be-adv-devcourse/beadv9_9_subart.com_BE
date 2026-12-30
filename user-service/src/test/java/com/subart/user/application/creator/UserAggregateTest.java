@@ -1,0 +1,228 @@
+package com.subart.user.application.creator;
+
+import com.subart.common.error.BusinessException;
+import com.subart.user.application.user.UserService;
+import com.subart.user.presentation.creator.CreatorController;
+import com.subart.user.common.exception.EntityNotFoundException;
+import com.subart.user.domain.user.Role;
+import com.subart.user.domain.user.User;
+import com.subart.user.domain.user.UserRepository;
+import com.subart.user.infrastructure.user.UserRepositoryAdapter;
+import com.subart.user.common.exception.GlobalExceptionHandler;
+import jakarta.persistence.EntityManager;
+import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
+import com.subart.user.presentation.user.UserController;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@DataJpaTest(properties = {
+    "spring.config.name=user-aggregate-test",
+    "spring.cloud.config.enabled=false",
+    "spring.jpa.hibernate.ddl-auto=validate"
+})
+@Import({UserRepositoryAdapter.class, UserService.class, CreatorService.class})
+class UserAggregateTest {
+    @Autowired UserRepository users;
+    @Autowired UserService service;
+    @Autowired CreatorService creators;
+    @Autowired EntityManager em;
+
+    private Long register() {
+        return users.save(User.register("one@example.com", "이름", "010", "닉네임")).getId();
+    }
+
+    @Test
+    void newMemberHasOnlyUserRole() {
+        Long id = register();
+        em.flush();
+        em.clear();
+        assertTrue(users.findById(id).orElseThrow().hasRole(Role.USER));
+        assertThrows(CreatorNotFoundException.class, () -> creators.findByUserId(id));
+    }
+
+    @Test
+    void creatorKeepsAccountAndProfileAcrossRepeatedRequests() {
+        Long id = register();
+        Long creatorId = creators.register(id).creatorId();
+        assertNotNull(creatorId);
+        assertEquals(creatorId, creators.register(id).creatorId());
+        em.flush();
+        em.clear();
+        User creator = users.findById(id).orElseThrow();
+        assertTrue(creator.hasRole(Role.USER));
+        assertTrue(creator.hasRole(Role.CREATOR));
+        assertTrue(creators.findByUserId(id).active());
+        assertEquals(creatorId, creators.findByUserId(id).creatorId());
+        assertEquals("닉네임", service.getMyProfile(id).nickname());
+    }
+
+    @Test
+    void withdrawnMemberCannotBecomeCreator() {
+        Long id = register();
+        withdraw(id);
+        assertThrows(IllegalStateException.class, () -> creators.register(id));
+    }
+
+    @Test
+    void withdrawnCreatorLosesEligibility() {
+        Long id = register();
+        creators.register(id);
+        withdraw(id);
+        assertFalse(creators.findByUserId(id).active());
+    }
+
+    @Test
+    void publishingAndDirectSalesUseTheSameIndependentCreatorId() {
+        em.createNativeQuery("""
+            INSERT INTO users (id, email, name, phone_number, nickname, status)
+            VALUES (90001, 'other@example.com', '이름', '010', '닉네임', 'ACTIVE')
+            """).executeUpdate();
+        var controller = new CreatorController(creators);
+        var registered = controller.register(() -> "90001");
+        em.flush();
+        em.clear();
+        assertNotEquals(90001L, registered.creatorId());
+        assertEquals(registered, controller.findCreator(90001L));
+    }
+
+    private MockMvc mvc() {
+        return MockMvcBuilders.standaloneSetup(new CreatorController(creators), new UserController(service))
+            .setControllerAdvice(new GlobalExceptionHandler()).build();
+    }
+
+    @Test
+    void registeredCreatorReturnsCreatorIdAndActive() throws Exception {
+        Long id = register();
+        Long creatorId = creators.register(id).creatorId();
+        mvc().perform(get("/internal/members/{memberId}/creator", id))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(content().json("""
+                {"creatorId":%d,"active":true}
+                """.formatted(creatorId), JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void unknownMemberReturnsMemberNotFound() throws Exception {
+        expectNotFound("/internal/members/-1/creator", "MEMBER_NOT_FOUND", "회원을 찾을 수 없습니다.");
+    }
+
+    @Test
+    void unregisteredCreatorReturnsNotFoundProblem() throws Exception {
+        expectNotFound("/internal/members/" + register() + "/creator",
+            "CREATOR_NOT_FOUND", "창작자를 찾을 수 없습니다.");
+    }
+
+    private void expectNotFound(String path, String code, String detail) throws Exception {
+        mvc().perform(get(path))
+            .andExpect(status().isNotFound())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(content().json("""
+                {"status":404,"title":"Not Found","code":"%s","detail":"%s","instance":"%s"}
+                """.formatted(code, detail, path), JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void unexpectedLookupFailureHidesInternalDetails() throws Exception {
+        var failing = org.mockito.Mockito.mock(CreatorService.class);
+        org.mockito.Mockito.when(failing.findByUserId(42L)).thenThrow(new RuntimeException("private"));
+        MockMvcBuilders.standaloneSetup(new CreatorController(failing))
+            .setControllerAdvice(new GlobalExceptionHandler()).build()
+            .perform(get("/internal/members/42/creator"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(content().json("""
+                {"status":500,"title":"Internal Server Error","code":"INTERNAL_ERROR",
+                 "detail":"서버에서 오류가 발생했습니다.","instance":"/internal/members/42/creator"}
+                """, JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void malformedMemberIdReturnsBadRequest() throws Exception {
+        mvc().perform(get("/internal/members/abc/creator"))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void memberEndpointsReturnDirectDtosAndSharedProblems() throws Exception {
+        var api = mvc();
+        var result = api.perform(post("/user").contentType(MediaType.APPLICATION_JSON).content("""
+            {"email":"one@example.com","name":"이름","phoneNumber":"010","nickname":"닉네임"}
+            """)).andExpect(status().isOk()).andExpect(jsonPath("$.id").isNumber()).andReturn();
+        Long id = em.createQuery("select u.id from User u where u.email = 'one@example.com'", Long.class)
+            .getSingleResult();
+        String expected = """
+            {"id":%d,"email":"one@example.com","name":"이름","phoneNumber":"010"}
+            """.formatted(id);
+        content().json(expected, JsonCompareMode.STRICT).match(result);
+        api.perform(get("/user/{userId}", id)).andExpect(status().isOk())
+            .andExpect(content().json(expected, JsonCompareMode.STRICT));
+        api.perform(get("/users/me").principal(id::toString)).andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"nickname":"닉네임","status":"ACTIVE"}
+                """, JsonCompareMode.STRICT));
+        expectNotFound("/user/-1", "MEMBER_NOT_FOUND", "회원을 찾을 수 없습니다.");
+    }
+
+    @Test
+    void creatorRegistrationReturnsDirectDtoAndSharedProblems() throws Exception {
+        Long id = register();
+        mvc().perform(post("/creators").principal(id::toString))
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"creatorId":%d,"active":true}
+                """.formatted(creators.findByUserId(id).creatorId()), JsonCompareMode.STRICT));
+        mvc().perform(post("/creators")).andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
+    }
+
+    @Test
+    void anonymousRegistrationIsRejected() {
+        var controller = new CreatorController(creators);
+        assertThrows(BusinessException.class, () -> controller.register(null));
+    }
+
+    @Test
+    void endingQualificationPreservesAccountAndCreatorIdentity() {
+        Long id = register();
+        Long creatorId = creators.register(id).creatorId();
+        creators.endQualification(id);
+        em.flush();
+        em.clear();
+
+        var info = creators.findByUserId(id);
+        assertEquals(creatorId, info.creatorId());
+        assertFalse(info.active());
+        assertTrue(users.findById(id).orElseThrow().hasRole(Role.USER));
+        assertEquals("닉네임", service.getMyProfile(id).nickname());
+        assertEquals(com.subart.user.domain.user.UserStatus.ACTIVE, service.getMyProfile(id).status());
+    }
+
+    private void withdraw(Long id) {
+        em.flush();
+        em.createNativeQuery("UPDATE users SET status = 'WITHDRAWN' WHERE id = ?1")
+            .setParameter(1, id).executeUpdate();
+        em.clear();
+    }
+
+    @Test
+    void unknownUserCannotBecomeCreator() {
+        assertThrows(EntityNotFoundException.class, () -> creators.register(-1L));
+    }
+}

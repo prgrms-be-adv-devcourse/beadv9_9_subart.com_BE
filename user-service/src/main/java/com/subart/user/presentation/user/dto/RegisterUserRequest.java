@@ -1,6 +1,6 @@
-package com.subart.user.presentation.dto;
+package com.subart.user.presentation.user.dto;
 
-import com.subart.user.application.dto.RegisterUserCommand;
+import com.subart.user.application.user.dto.RegisterUserCommand;
 import lombok.NonNull;
 
 public record RegisterUserRequest(

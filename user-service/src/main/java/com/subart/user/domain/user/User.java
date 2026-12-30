@@ -1,9 +1,11 @@
-package com.subart.user.domain;
+package com.subart.user.domain.user;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
+import java.util.Arrays;
 
 @Entity
 @Table(name = "users")
@@ -30,6 +32,11 @@ public class User {
     @Column(nullable = false)
     private UserStatus status;
 
+    @Getter(AccessLevel.NONE)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Role[] roles = {Role.USER};
+
     private User(String email, String name, String phoneNumber, String nickname) {
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("이메일은 필수입니다.");
@@ -45,12 +52,29 @@ public class User {
         return new User(email, name, phoneNumber, nickname);
     }
 
+    public boolean hasRole(Role role) {
+        return Arrays.asList(roles).contains(role);
+    }
+
+    public void becomeCreator() {
+        if (status != UserStatus.ACTIVE) {
+            throw new IllegalStateException("활성 회원만 창작자가 될 수 있습니다.");
+        }
+        if (!hasRole(Role.CREATOR)) {
+            roles = new Role[] {Role.USER, Role.CREATOR};
+        }
+    }
+
+    public void revokeCreatorRole() {
+        roles = Arrays.stream(roles).filter(role -> role != Role.CREATOR).toArray(Role[]::new);
+    }
+
     public void changeNickname(String nickname) {
         this.profile = new UserProfile(nickname);
     }
 
-    public void updateProfile(String name, String phoneNumber) {
-        this.name = name;
-        this.phoneNumber = phoneNumber;
-    }
+//    public void updateProfile(String name, String phoneNumber) {
+//        this.name = name;
+//        this.phoneNumber = phoneNumber;
+//    }
 }

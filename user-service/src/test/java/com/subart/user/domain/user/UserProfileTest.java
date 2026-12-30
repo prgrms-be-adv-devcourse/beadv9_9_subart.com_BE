@@ -1,9 +1,7 @@
-package com.subart.user;
+package com.subart.user.domain.user;
 
-import com.subart.user.application.dto.UserProfileInfo;
-import com.subart.user.domain.User;
-import com.subart.user.domain.UserStatus;
-import com.subart.user.presentation.dto.UserProfileResponse;
+import com.subart.user.application.user.dto.UserProfileInfo;
+import com.subart.user.presentation.user.dto.UserProfileResponse;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
