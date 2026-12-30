@@ -24,8 +24,8 @@ final class ArtistApiDocs {
 
         **규칙**
         - 활동명은 1~100자다. 같은 창작자 안에서 겹칠 수 없고, 다른 창작자와는 겹쳐도 된다.
-        - 장르는 비워 둘 수 있다. 넣는다면 최대 3개이고 같은 코드를 두 번 넣을 수 없다.
-        - 장르 코드는 `GET /music/genres`가 돌려주는 `code`만 쓸 수 있다.
+        - 장르는 비워 둘 수 있다. 넣는다면 최대 3개이고 같은 장르를 두 번 넣을 수 없다.
+        - 장르는 `GET /music/genres`가 돌려주는 `id`로 고른다.
         - 프로필 이미지는 아직 받지 않는다. 응답의 `profileImageKey`는 `null`이다.
 
         **오류는 `code`로 분기한다.** `detail`의 문구는 바뀔 수 있다.
@@ -39,8 +39,8 @@ final class ArtistApiDocs {
         **보낸 항목만 바꾼다.** 보내지 않았거나 `null`인 항목은 그대로 둔다. 빈 본문(`{}`)이면 아무것도 바꾸지 않고 지금 상태를 돌려준다.
         - `name`: 1~100자다. 같은 창작자의 다른 아티스트와 겹칠 수 없다. 지금 이름을 그대로 보내도 된다.
         - `bio`: 보낸 값으로 바꾼다. `null`로 지울 수는 없다.
-        - `genreCodes`: 보내면 장르 전체를 그 목록으로 바꾼다. 빈 배열이면 모두 지운다. 최대 3개이고 같은 코드를 두 번 넣을 수 없다.
-          새로 넣는 코드는 `GET /music/genres`가 돌려주는 `code`여야 한다. 이미 붙어 있던 장르는 그 뒤에 꺼졌더라도 그대로 둘 수 있다.
+        - `genreIds`: 보내면 장르 전체를 그 목록으로 바꾼다. 빈 배열이면 모두 지운다. 최대 3개이고 같은 장르를 두 번 넣을 수 없다.
+          새로 넣는 장르는 `GET /music/genres`가 돌려주는 `id`여야 한다. 이미 붙어 있던 장르는 그 뒤에 꺼졌더라도 그대로 둘 수 있다.
         - 소유 창작자는 바꿀 수 없다.
 
         **오류는 `code`로 분기한다.** `detail`의 문구는 바뀔 수 있다.
@@ -66,7 +66,7 @@ final class ArtistApiDocs {
         {"detail": "장르는 중복 없이 최대 3개까지 고를 수 있습니다.", "instance": "/music/artists", "status": 400, "title": "Bad Request", "code": "ARTIST_GENRE_LIMIT_EXCEEDED"}""";
 
     static final String EXAMPLE_GENRE_NOT_SELECTABLE = """
-        {"detail": "고를 수 없는 장르입니다: synthwave", "instance": "/music/artists", "status": 400, "title": "Bad Request", "code": "GENRE_NOT_SELECTABLE"}""";
+        {"detail": "고를 수 없는 장르입니다: 99", "instance": "/music/artists", "status": 400, "title": "Bad Request", "code": "GENRE_NOT_SELECTABLE"}""";
 
     static final String EXAMPLE_LOGIN_REQUIRED = """
         {"detail": "로그인이 필요합니다.", "instance": "/music/artists", "status": 401, "title": "Unauthorized", "code": "LOGIN_REQUIRED"}""";

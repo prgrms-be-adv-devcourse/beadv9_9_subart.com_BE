@@ -1,8 +1,9 @@
 package com.subart.content.music.domain;
 
-import com.subart.content.common.domain.AssignedIdEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -15,10 +16,13 @@ import java.time.Instant;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MusicGenre extends AssignedIdEntity<String> {
+public class MusicGenre {
     @Id
-    @Column(length = 40)
-    private String code;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 아티스트, 릴리스, 트랙이 이 값을 가리킨다
+
+    @Column(nullable = false, unique = true, length = 40)
+    private String code;                    // 예: indie_rock. 사람이 읽는 이름표. 겹칠 수 없다
 
     @Column(nullable = false, unique = true, length = 60)
     private String displayName;
@@ -36,9 +40,4 @@ public class MusicGenre extends AssignedIdEntity<String> {
     @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
-
-    @Override
-    public String getId() {
-        return code;                        // AssignedIdEntity<>를 위해 getId() 제공해야 함.
-    }
 }

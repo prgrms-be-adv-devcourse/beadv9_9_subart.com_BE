@@ -31,12 +31,12 @@ public class MusicArtistCommandService {
         if (!creators.isCreator(command.ownerCreatorId())) {
             throw new BusinessException(ContentErrorCode.CREATOR_REQUIRED);
         }
-        List<MusicGenreCode> genreCodes = selectableGenres(command.genreCodes(), Set.of());
+        List<Long> genreIds = selectableGenres(command.genreIds(), Set.of());
         if (artists.existsByOwnerAndName(command.ownerCreatorId(), command.name())) {
             throw new BusinessException(MusicErrorCode.ARTIST_NAME_DUPLICATED);
         }
 
-        MusicArtist artist = MusicArtist.create(command.ownerCreatorId(), command.name(), command.bio(), genreCodes);
+        MusicArtist artist = MusicArtist.create(command.ownerCreatorId(), command.name(), command.bio(), genreIds);
         return MusicArtistInfo.from(artists.save(artist));
     }
 
@@ -55,16 +55,15 @@ public class MusicArtistCommandService {
         if (renaming && artists.existsByOwnerAndName(artist.getOwnerCreatorId(), command.name())) {
             throw new BusinessException(MusicErrorCode.ARTIST_NAME_DUPLICATED);
         }
-        List<MusicGenreCode> newGenres = null;
-        if (command.genreCodes() != null) {
-            Set<String> attached = artist.getGenres().stream().map(MusicGenreCode::getValue).collect(Collectors.toSet());
-            newGenres = selectableGenres(command.genreCodes(), attached);
+        List<Long> newGenreIds = null;
+        if (command.genreIds() != null) {
+            newGenreIds = selectableGenres(command.genreIds(), artist.getGenreIds());
         }
 
         // 바꾼다. 아티스트가 규칙 위반(장르 개수, 활동명)으로 거절하면 예외가 나가 저장하지 않고 트랜잭션이 되돌려진다.
         // 바꾼 뒤에는 저장소를 읽지 않는다. 읽으면 바뀐 값이 그 조회보다 먼저 DB로 나갈 수 있다(자동 flush).
-        if (newGenres != null) {
-            artist.changeGenres(newGenres);
+        if (newGenreIds != null) {
+            artist.changeGenres(newGenreIds);
         }
         if (renaming) {
             artist.rename(command.name());
@@ -75,21 +74,20 @@ public class MusicArtistCommandService {
         return MusicArtistInfo.from(artists.save(artist));
     }
 
-    // 새로 고르는 장르는 활성 코드여야 한다(BR-M22). 없는 코드나 꺼 둔 장르가 있으면 GENRE_NOT_SELECTABLE.
+    // 새로 고르는 장르는 활성 장르여야 한다(BR-M22). 없는 장르나 꺼 둔 장르가 있으면 GENRE_NOT_SELECTABLE.
     // 이미 붙어 있는 장르(attached)는 그 뒤에 꺼졌더라도 그대로 둘 수 있다.
-    // 활성 코드인지 먼저 보므로, 뒤에서 값 객체로 바꿀 때 형식 오류가 나지 않는다.
-    private List<MusicGenreCode> selectableGenres(List<String> codes, Set<String> attached) {
-        List<String> newlyChosen = codes.stream().filter(code -> !attached.contains(code)).distinct().toList();
+    private List<Long> selectableGenres(List<Long> genreIds, Set<Long> attached) {
+        List<Long> newlyChosen = genreIds.stream().filter(id -> !attached.contains(id)).distinct().toList();
         if (!newlyChosen.isEmpty()) {
-            Set<String> selectable = genres.findActiveByCodes(newlyChosen).stream()
-                .map(MusicGenre::getCode)
+            Set<Long> selectable = genres.findActiveByIds(newlyChosen).stream()
+                .map(MusicGenre::getId)
                 .collect(Collectors.toSet());
-            for (String code : newlyChosen) {
-                if (!selectable.contains(code)) {
-                    throw new BusinessException(MusicErrorCode.GENRE_NOT_SELECTABLE, "고를 수 없는 장르입니다: " + code);
+            for (Long id : newlyChosen) {
+                if (!selectable.contains(id)) {
+                    throw new BusinessException(MusicErrorCode.GENRE_NOT_SELECTABLE, "고를 수 없는 장르입니다: " + id);
                 }
             }
         }
-        return codes.stream().map(MusicGenreCode::new).toList();
+        return genreIds;
     }
 }

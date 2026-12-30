@@ -42,16 +42,16 @@ class MusicDtoMappingTest {
     @Test
     @DisplayName("등록 요청의 값과 요청한 창작자가 Command로 옮겨진다")
     void createRequestBecomesCommand() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 밴드", "소개", List.of("indie_rock", "folk"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 밴드", "소개", List.of(1L, 3L));
 
         assertThat(request.toCommand(CREATOR_ID))
-            .isEqualTo(new CreateArtistCommand(CREATOR_ID, "새벽 밴드", "소개", List.of("indie_rock", "folk")));
+            .isEqualTo(new CreateArtistCommand(CREATOR_ID, "새벽 밴드", "소개", List.of(1L, 3L)));
     }
 
     @Test
     @DisplayName("등록 요청에 목록이 없으면 Command에는 빈 목록이 들어간다")
     void createRequestWithoutListsUsesEmptyLists() {
-        assertThat(new CreateArtistRequest("새벽 밴드", null, null).toCommand(CREATOR_ID).genreCodes()).isEqualTo(List.of());
+        assertThat(new CreateArtistRequest("새벽 밴드", null, null).toCommand(CREATOR_ID).genreIds()).isEqualTo(List.of());
 
         CreateTrackRequest track = new CreateTrackRequest(ARTIST_ID, "첫 곡", null, null, null, null, false, false,
             AiDisclosure.NOT_DECLARED, null);
@@ -107,20 +107,20 @@ class MusicDtoMappingTest {
     @Test
     @DisplayName("장르 응답은 표시 이름을 name으로 내보낸다")
     void genreResponseRenamesDisplayName() {
-        assertThat(GenreResponse.from(new MusicGenreView("indie_rock", "인디 록", (short) 10)))
-            .isEqualTo(new GenreResponse("indie_rock", "인디 록", (short) 10));
+        assertThat(GenreResponse.from(new MusicGenreView(1L, "indie_rock", "인디 록", (short) 10)))
+            .isEqualTo(new GenreResponse(1L, "indie_rock", "인디 록", (short) 10));
     }
 
     @Test
     @DisplayName("Info로 만든 응답과 View로 만든 응답이 같다")
     void responseIsSameFromInfoAndView() {
-        MusicArtistInfo info = new MusicArtistInfo(ARTIST_ID, CREATOR_ID, "새벽 밴드", "소개", "artists/a.webp", List.of("folk"),
+        MusicArtistInfo info = new MusicArtistInfo(ARTIST_ID, CREATOR_ID, "새벽 밴드", "소개", "artists/a.webp", List.of(3L),
             NOW, NOW);
-        MusicArtistView view = new MusicArtistView(ARTIST_ID, "새벽 밴드", "소개", "artists/a.webp", List.of("folk"));
+        MusicArtistView view = new MusicArtistView(ARTIST_ID, "새벽 밴드", "소개", "artists/a.webp", List.of(3L));
 
         assertThat(ArtistResponse.from(info)).isEqualTo(ArtistResponse.from(view));
         assertThat(ArtistResponse.from(info))
-            .isEqualTo(new ArtistResponse(ARTIST_ID, "새벽 밴드", "소개", "artists/a.webp", List.of("folk")));
+            .isEqualTo(new ArtistResponse(ARTIST_ID, "새벽 밴드", "소개", "artists/a.webp", List.of(3L)));
     }
 
     @Test

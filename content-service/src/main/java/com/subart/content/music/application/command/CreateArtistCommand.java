@@ -7,6 +7,6 @@ public record CreateArtistCommand(
     Long ownerCreatorId,  // 요청한 창작자. 아티스트의 소유자가 된다
     String name,
     String bio,
-    List<String> genreCodes
+    List<Long> genreIds
 ) {
 }

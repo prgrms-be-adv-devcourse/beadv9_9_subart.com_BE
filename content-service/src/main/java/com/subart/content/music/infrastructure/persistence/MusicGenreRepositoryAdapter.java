@@ -26,4 +26,9 @@ class MusicGenreRepositoryAdapter implements MusicGenreRepository {
     public List<MusicGenre> findActiveByCodes(Collection<String> codes) {
         return jpaRepository.findActiveByCodeIn(codes);
     }
+
+    @Override
+    public List<MusicGenre> findActiveByIds(Collection<Long> ids) {
+        return jpaRepository.findActiveByIdIn(ids);
+    }
 }
