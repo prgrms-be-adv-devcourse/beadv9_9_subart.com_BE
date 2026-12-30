@@ -10,7 +10,6 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 // domain의 MusicArtistRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다.
 @Repository
@@ -25,7 +24,7 @@ class MusicArtistRepositoryAdapter implements MusicArtistRepository {
     }
 
     @Override
-    public Optional<MusicArtist> findById(UUID id) {
+    public Optional<MusicArtist> findById(Long id) {
         return jpaRepository.findById(id);
     }
 
@@ -35,7 +34,7 @@ class MusicArtistRepositoryAdapter implements MusicArtistRepository {
     }
 
     @Override
-    public boolean existAll(Set<UUID> ids) {
+    public boolean existAll(Set<Long> ids) {
         return jpaRepository.countByIdIn(ids) == ids.size();
     }
 

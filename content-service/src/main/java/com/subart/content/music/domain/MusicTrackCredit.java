@@ -30,7 +30,7 @@ public class MusicTrackCredit {
     private String displayName;             // 표기 이름. 플랫폼 밖 참여자도 가능
 
     @Column
-    private UUID artistId;                  // 선택. 플랫폼 아티스트면 MusicArtist.id
+    private Long artistId;                  // 선택. 플랫폼 아티스트면 MusicArtist.id
 
     @Column(nullable = false)
     private short sortOrder;                // 표기 순서. 작은 값이 먼저
@@ -45,7 +45,7 @@ public class MusicTrackCredit {
     }
 
     // 역할과 표기 이름은 바꾸지 않는다. 이 둘이 다르면 다른 크레딧이다.
-    void change(UUID artistId, int sortOrder) {
+    void change(Long artistId, int sortOrder) {
         this.artistId = artistId;
         this.sortOrder = (short) sortOrder;
     }

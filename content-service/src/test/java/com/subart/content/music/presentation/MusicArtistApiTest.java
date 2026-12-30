@@ -33,7 +33,6 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,7 +62,7 @@ class MusicArtistApiTest {
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
     private static final Long NOT_A_CREATOR = 3L;
-    private static final Long NOT_EXIST = 999_999L;     // 없는 장르
+    private static final Long NOT_EXIST = 999_999L;     // 없는 식별자
 
     // 목 데이터: 요청 본문
     private static final String DAWN_RADIO = """
@@ -107,7 +106,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("조회: 등록한 아티스트를 돌려준다. 장르는 id 순서다")
     void getReturnsRegisteredArtist() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
         reload();
 
         MockHttpServletResponse response = perform(get("/music/artists/{id}", artistId), null, null);
@@ -115,7 +114,7 @@ class MusicArtistApiTest {
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(body.propertyNames()).containsExactlyInAnyOrder("id", "name", "bio", "profileImageKey", "genreIds");
-        assertThat(body.get("id").asString()).isEqualTo(artistId.toString());
+        assertThat(body.get("id").asLong()).isEqualTo(artistId);
         assertThat(body.get("name").asString()).isEqualTo("새벽 라디오");
         assertThat(body.get("bio").asString()).isEqualTo("늦은 밤에 듣기 좋은 포크를 만듭니다.");
         assertThat(body.get("profileImageKey").isNull()).isTrue();
@@ -125,7 +124,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("조회: 로그인 헤더 없이 부를 수 있다")
     void getNeedsNoHeader() throws Exception {
-        UUID artistId = register(CREATOR, NOON_RADIO);
+        Long artistId = register(CREATOR, NOON_RADIO);
 
         assertThat(perform(get("/music/artists/{id}", artistId), null, null).getStatus()).isEqualTo(200);
     }
@@ -133,14 +132,14 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("조회: 없는 식별자면 404 ARTIST_NOT_FOUND")
     void getRejectsUnknownId() throws Exception {
-        MockHttpServletResponse response = perform(get("/music/artists/{id}", UUID.randomUUID()), null, null);
+        MockHttpServletResponse response = perform(get("/music/artists/{id}", NOT_EXIST), null, null);
 
         assertProblem(response, 404, "ARTIST_NOT_FOUND");
         assertThat(json(response).get("detail").asString()).isEqualTo("아티스트를 찾을 수 없습니다.");
     }
 
     @Test
-    @DisplayName("조회: 식별자가 UUID가 아니면 400")
+    @DisplayName("조회: 식별자가 숫자가 아니면 400")
     void getRejectsMalformedId() throws Exception {
         assertProblem(perform(get("/music/artists/abc"), null, null), 400, "BAD_REQUEST");
     }
@@ -152,17 +151,16 @@ class MusicArtistApiTest {
     void createRegistersArtist() throws Exception {
         MockHttpServletResponse response = perform(post("/music/artists"), CREATOR, DAWN_RADIO);
         JsonNode body = json(response);
-        String artistId = body.get("id").asString();
+        Long artistId = body.get("id").asLong();
 
         assertThat(response.getStatus()).isEqualTo(201);
         assertThat(response.getHeader("Location")).isEqualTo("/music/artists/" + artistId);
-        assertThat(UUID.fromString(artistId).version()).isEqualTo(7);
         assertThat(body.get("name").asString()).isEqualTo("새벽 라디오");
         assertThat(ids(body.get("genreIds"))).containsExactly(2L, 3L);
 
-        assertThat(ownerOf(UUID.fromString(artistId))).isEqualTo(CREATOR);
+        assertThat(ownerOf(artistId)).isEqualTo(CREATOR);
         assertThat(jdbcTemplate.queryForList(
-            "select genre_id from music_artist_genre where artist_id = ? order by genre_id", Long.class, UUID.fromString(artistId)))
+            "select genre_id from music_artist_genre where artist_id = ? order by genre_id", Long.class, artistId))
             .containsExactly(2L, 3L);
     }
 
@@ -255,7 +253,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("등록과 수정: 소개는 1,000자까지 받고 1,001자는 400이다")
     void limitsBioLength() throws Exception {
-        UUID artistId = register(CREATOR, bioOnly("가".repeat(1000)));
+        Long artistId = register(CREATOR, bioOnly("가".repeat(1000)));
 
         assertRejectedField(perform(post("/music/artists"), CREATOR, bioOnly("가".repeat(1001))), "bio");
         assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, bioOnly("가".repeat(1001))), "bio");
@@ -264,7 +262,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("등록과 수정이 줄바꿈이 든 소개를 똑같이 받는다")
     void createAndUpdateAcceptLineBreakInBio() throws Exception {
-        UUID artistId = register(CREATOR, """
+        Long artistId = register(CREATOR, """
             {"name": "새벽 라디오", "bio": "첫 줄\\n둘째 줄"}""");
 
         MockHttpServletResponse updated = perform(patch("/music/artists/{id}", artistId), CREATOR, """
@@ -279,7 +277,7 @@ class MusicArtistApiTest {
     void createAndUpdateTreatLineBreakInNameAlike() throws Exception {
         MockHttpServletResponse created = perform(post("/music/artists"), CREATOR, nameOnly("새벽\\n라디오"));
         assertThat(created.getStatus()).isEqualTo(201);
-        UUID artistId = UUID.fromString(json(created).get("id").asString());
+        Long artistId = json(created).get("id").asLong();
 
         MockHttpServletResponse updated = perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly("한낮\\n라디오"));
 
@@ -330,14 +328,14 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 소유자가 보낸 활동명, 소개, 장르를 바꾼다")
     void updateChangesGivenFields() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         MockHttpServletResponse response = perform(patch("/music/artists/{id}", artistId), CREATOR, """
             {"name": "새벽 라디오 2", "bio": "새벽에 녹음한 곡을 올립니다.", "genreIds": [11, 3]}""");
         JsonNode body = json(response);
 
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(body.get("id").asString()).isEqualTo(artistId.toString());
+        assertThat(body.get("id").asLong()).isEqualTo(artistId);
         assertThat(body.get("name").asString()).isEqualTo("새벽 라디오 2");
         assertThat(body.get("bio").asString()).isEqualTo("새벽에 녹음한 곡을 올립니다.");
         assertThat(ids(body.get("genreIds"))).containsExactly(3L, 11L);
@@ -353,7 +351,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 보내지 않은 항목은 그대로 둔다. 빈 본문이면 아무것도 바꾸지 않는다")
     void updateKeepsMissingFields() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         JsonNode bioOnly = json(perform(patch("/music/artists/{id}", artistId), CREATOR, """
             {"bio": "소개만 바꿉니다."}"""));
@@ -369,7 +367,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 빈 배열을 보내면 장르를 모두 지운다")
     void updateClearsGenres() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         JsonNode body = json(perform(patch("/music/artists/{id}", artistId), CREATOR, """
             {"genreIds": []}"""));
@@ -382,7 +380,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 소유자가 아니면 403 ARTIST_NOT_OWNED이고 바뀌지 않는다")
     void updateRejectsNonOwner() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         assertProblem(perform(patch("/music/artists/{id}", artistId), OTHER_CREATOR, NOON_RADIO), 403, "ARTIST_NOT_OWNED");
 
@@ -393,16 +391,16 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 헤더가 없으면 401, 없는 아티스트면 404")
     void updateRejectsMissingHeaderAndUnknownArtist() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         assertProblem(perform(patch("/music/artists/{id}", artistId), null, NOON_RADIO), 401, "LOGIN_REQUIRED");
-        assertProblem(perform(patch("/music/artists/{id}", UUID.randomUUID()), CREATOR, NOON_RADIO), 404, "ARTIST_NOT_FOUND");
+        assertProblem(perform(patch("/music/artists/{id}", NOT_EXIST), CREATOR, NOON_RADIO), 404, "ARTIST_NOT_FOUND");
     }
 
     @Test
     @DisplayName("수정: 같은 창작자의 다른 아티스트가 쓰는 이름은 409, 지금 이름을 그대로 보내면 200")
     void updateRejectsNameOfAnotherArtist() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
         register(CREATOR, NOON_RADIO);
 
         assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, NOON_RADIO), 409, "ARTIST_NAME_DUPLICATED");
@@ -412,7 +410,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 활동명이 공백이거나 장르가 4개면 400 VALIDATION_FAILED")
     void updateRejectsInvalidValues() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         MockHttpServletResponse blank = perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly("   "));
         assertProblem(blank, 400, "VALIDATION_FAILED");
@@ -424,7 +422,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 활동명이 전각 공백뿐이면 등록과 똑같이 400 VALIDATION_FAILED이고, 함께 보낸 것도 저장하지 않는다")
     void updateRejectsFullWidthBlankName() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, """
             {"name": "\\u3000", "bio": "바뀐 소개", "genreIds": [4]}"""), "name");
@@ -441,7 +439,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 보이는 글자가 없는 활동명은 400 VALIDATION_FAILED이고 이름이 그대로다")
     void updateRejectsInvisibleName() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         for (String name : List.of("\\u00A0", "\\u200B", "\\u3164", "\\u2800", "\\u200B\\u00A0\\u3164")) {
             assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly(name)), "name");
@@ -454,7 +452,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 활동명과 소개에 NUL 문자가 있으면 400 VALIDATION_FAILED이고 바뀌지 않는다")
     void updateRejectsNul() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, nameOnly("한낮\\u0000라디오")), "name");
         assertRejectedField(perform(patch("/music/artists/{id}", artistId), CREATOR, """
@@ -469,7 +467,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 한 항목이라도 거절되면 함께 보낸 다른 항목도 바뀌지 않는다")
     void updateChangesNothingWhenRejected() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);
+        Long artistId = register(CREATOR, DAWN_RADIO);
 
         assertProblem(perform(patch("/music/artists/{id}", artistId), CREATOR, """
             {"name": "바뀐 이름", "bio": "바뀐 소개", "genreIds": [4, 4]}"""), 400, "ARTIST_GENRE_LIMIT_EXCEEDED");
@@ -486,7 +484,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("수정: 이미 붙은 장르는 꺼졌어도 둘 수 있고, 꺼 둔 장르를 새로 넣으면 400이다")
     void updateKeepsAttachedInactiveGenre() throws Exception {
-        UUID artistId = register(CREATOR, """
+        Long artistId = register(CREATOR, """
             {"name": "재즈 밴드", "genreIds": [11]}""");
         jdbcTemplate.update("update music_genre set is_active = false where code in ('jazz', 'etc')");
 
@@ -521,7 +519,7 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("DB: 코드를 거치지 않고 넣어도 같은 아티스트에 같은 장르를 두 번 넣을 수 없다")
     void databaseRejectsDuplicatedGenreRow() throws Exception {
-        UUID artistId = register(CREATOR, DAWN_RADIO);       // 장르 2, 3
+        Long artistId = register(CREATOR, DAWN_RADIO);       // 장르 2, 3
 
         assertThatThrownBy(() -> jdbcTemplate.update(
             "insert into music_artist_genre (artist_id, genre_id) values (?, 3)", artistId))
@@ -531,18 +529,18 @@ class MusicArtistApiTest {
     @Test
     @DisplayName("DB: 코드를 거치지 않고 넣어도 활동명 없이는 넣을 수 없다")
     void databaseRejectsInvalidNameRow() {
-        String insert = "insert into music_artist (id, owner_creator_id, name, created_at, updated_at) values (?, ?, ?, now(), now())";
+        String insert = "insert into music_artist (owner_creator_id, name, created_at, updated_at) values (?, ?, now(), now())";
 
-        assertThatThrownBy(() -> jdbcTemplate.update(insert, UUID.randomUUID(), CREATOR, null))
+        assertThatThrownBy(() -> jdbcTemplate.update(insert, CREATOR, null))
             .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     @DisplayName("DB: 코드를 거치지 않고 넣어도 101자 활동명은 넣을 수 없다")
     void databaseRejectsTooLongNameRow() {
-        String insert = "insert into music_artist (id, owner_creator_id, name, created_at, updated_at) values (?, ?, ?, now(), now())";
+        String insert = "insert into music_artist (owner_creator_id, name, created_at, updated_at) values (?, ?, now(), now())";
 
-        assertThatThrownBy(() -> jdbcTemplate.update(insert, UUID.randomUUID(), CREATOR, "가".repeat(101)))
+        assertThatThrownBy(() -> jdbcTemplate.update(insert, CREATOR, "가".repeat(101)))
             .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -573,10 +571,10 @@ class MusicArtistApiTest {
     }
 
     // 아티스트를 등록하고 식별자를 돌려준다.
-    private UUID register(Long creatorId, String json) throws Exception {
+    private Long register(Long creatorId, String json) throws Exception {
         MockHttpServletResponse response = perform(post("/music/artists"), creatorId, json);
         assertThat(response.getStatus()).isEqualTo(201);
-        return UUID.fromString(json(response).get("id").asString());
+        return json(response).get("id").asLong();
     }
 
     // 다음 요청이 메모리의 엔터티가 아니라 DB에서 다시 읽게 한다.
@@ -601,7 +599,7 @@ class MusicArtistApiTest {
         assertEquals(List.of(field), fields(json(response).get("errors")));
     }
 
-    private Long ownerOf(UUID artistId) {
+    private Long ownerOf(Long artistId) {
         return jdbcTemplate.queryForObject("select owner_creator_id from music_artist where id = ?", Long.class, artistId);
     }
 

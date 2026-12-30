@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // 트랙 요청의 어노테이션이 나쁜 값을 거절하는지 본다. 올바른 요청에서 값 하나만 나쁘게 바꿔 넣는다.
 class TrackRequestValidationTest {
 
-    private static final UUID ARTIST = UUID.fromString("0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d");
+    private static final Long ARTIST = 11L;
     private static final Long GENRE = 3L;
     private static final AiDisclosure AI = AiDisclosure.NOT_DECLARED;
     private static final TrackCreditRequest COMPOSER = new TrackCreditRequest(MusicCreditRole.COMPOSER, "한새벽", null);

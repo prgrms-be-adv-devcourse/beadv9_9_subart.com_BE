@@ -3,11 +3,10 @@ package com.subart.content.music.application.view;
 import com.subart.content.music.domain.MusicArtist;
 
 import java.util.List;
-import java.util.UUID;
 
 // 아티스트 조회 결과.
 public record MusicArtistView(
-    UUID id,
+    Long id,
     String name,
     String bio,
     String profileImageKey,

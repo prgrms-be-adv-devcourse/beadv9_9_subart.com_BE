@@ -4,11 +4,10 @@ import com.subart.content.music.domain.MusicArtist;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 // 아티스트를 만들거나 고친 결과.
 public record MusicArtistInfo(
-    UUID id,
+    Long id,
     Long ownerCreatorId,  // 수익 귀속 창작자. user-service creator.id
     String name,
     String bio,

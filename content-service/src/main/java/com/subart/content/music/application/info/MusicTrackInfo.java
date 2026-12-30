@@ -12,7 +12,7 @@ import java.util.UUID;
 public record MusicTrackInfo(
     UUID id,
     Long ownerCreatorId,
-    UUID primaryArtistId,
+    Long primaryArtistId,
     String title,
     String isrc,
     String language,

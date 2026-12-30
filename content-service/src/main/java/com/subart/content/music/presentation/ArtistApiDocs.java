@@ -50,14 +50,14 @@ final class ArtistApiDocs {
         요청한 창작자의 식별자(숫자). 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다. \
         이름은 대소문자를 가리지 않는다. 없으면 401(`LOGIN_REQUIRED`)이다.""";
 
-    static final String EXAMPLE_ARTIST_ID = "0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d";
+    static final String EXAMPLE_ARTIST_ID = "3";
     static final String EXAMPLE_CREATOR_ID = "7";
 
     static final String EXAMPLE_BAD_ID = """
         {"detail": "Failed to convert 'artistId' with value: 'abc'", "instance": "/music/artists/abc", "status": 400, "title": "Bad Request", "code": "BAD_REQUEST"}""";
 
     static final String EXAMPLE_NOT_FOUND = """
-        {"detail": "아티스트를 찾을 수 없습니다.", "instance": "/music/artists/0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d", "status": 404, "title": "Not Found", "code": "ARTIST_NOT_FOUND"}""";
+        {"detail": "아티스트를 찾을 수 없습니다.", "instance": "/music/artists/3", "status": 404, "title": "Not Found", "code": "ARTIST_NOT_FOUND"}""";
 
     static final String EXAMPLE_VALIDATION_FAILED = """
         {"detail": "요청 값이 올바르지 않습니다.", "instance": "/music/artists", "status": 400, "title": "Bad Request", "code": "VALIDATION_FAILED", "errors": [{"field": "name", "message": "보이는 글자가 하나 이상 있어야 합니다"}]}""";
@@ -75,7 +75,7 @@ final class ArtistApiDocs {
         {"detail": "창작자만 할 수 있습니다.", "instance": "/music/artists", "status": 403, "title": "Forbidden", "code": "CREATOR_REQUIRED"}""";
 
     static final String EXAMPLE_NOT_OWNED = """
-        {"detail": "이 아티스트의 소유자만 할 수 있습니다.", "instance": "/music/artists/0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d", "status": 403, "title": "Forbidden", "code": "ARTIST_NOT_OWNED"}""";
+        {"detail": "이 아티스트의 소유자만 할 수 있습니다.", "instance": "/music/artists/3", "status": 403, "title": "Forbidden", "code": "ARTIST_NOT_OWNED"}""";
 
     static final String EXAMPLE_NAME_DUPLICATED = """
         {"detail": "같은 활동명의 아티스트가 이미 있습니다.", "instance": "/music/artists", "status": 409, "title": "Conflict", "code": "ARTIST_NAME_DUPLICATED"}""";

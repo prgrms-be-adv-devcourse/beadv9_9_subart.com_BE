@@ -1,8 +1,6 @@
 package com.subart.content.music.domain;
 
 import com.subart.common.error.BusinessException;
-import com.subart.common.id.UuidV7;
-import com.subart.content.common.domain.AssignedIdEntity;
 import com.subart.content.common.domain.ControlCharacters;
 import com.subart.content.common.domain.VisibleCharacters;
 import jakarta.persistence.*;
@@ -19,7 +17,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 
 @Entity
 @Getter
@@ -27,14 +24,15 @@ import java.util.UUID;
 @Table(uniqueConstraints = @UniqueConstraint(
     name = "uq_music_artist_owner_name",
     columnNames = {"owner_creator_id", "name"}))
-public class MusicArtist extends AssignedIdEntity<UUID> {
+public class MusicArtist {
 
     private static final int MAX_NAME_LENGTH = 100;
     private static final int MAX_BIO_LENGTH = 1000;    // 초기값
     private static final int MAX_GENRES = 3;     // BR-M22. 초기값
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @Column(name = "owner_creator_id", nullable = false, updatable = false)
     private Long ownerCreatorId;            // user-service creator.id
@@ -72,7 +70,6 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
             throw new IllegalArgumentException("소유 창작자가 없음");
 
         MusicArtist artist = new MusicArtist();
-        artist.id = UuidV7.generate();
         artist.ownerCreatorId = ownerCreatorId;
         artist.rename(name);
         artist.updateProfile(bio);

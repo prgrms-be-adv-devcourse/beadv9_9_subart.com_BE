@@ -19,7 +19,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -33,7 +32,7 @@ class MusicTrackQueryServiceTest {
     // 목 데이터
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
-    private static final UUID ARTIST = UUID.fromString("0193e7d2-5c10-7a42-9d3e-6b1f0a8c4e21");
+    private static final Long ARTIST = 11L;
     private static final Long POLICY = 31L;
 
     @Mock

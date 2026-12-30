@@ -11,14 +11,13 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
-import java.util.UUID;
 
 // 트랙 등록 요청(F-M04).
 // 형식의 맨 앞에 붙인 "|"는 "빈 문자열이거나"라는 뜻이다. 비워 보낸 선택 항목은 보내지 않은 것과 같다.
 @Schema(description = "트랙 등록 요청")
 public record CreateTrackRequest(
-    @Schema(description = "대표 아티스트의 식별자. 요청한 창작자의 아티스트여야 한다", example = "0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d")
-    @NotNull UUID primaryArtistId,
+    @Schema(description = "대표 아티스트의 식별자. 요청한 창작자의 아티스트여야 한다", example = "3")
+    @NotNull Long primaryArtistId,
 
     @Schema(description = "제목. 1~200자", example = "첫차")
     @NotNull @HasVisibleText @Size(max = 200) @StorableText String title,
