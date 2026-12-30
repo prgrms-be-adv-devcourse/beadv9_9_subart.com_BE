@@ -80,9 +80,7 @@ public class MusicArtistController {
     @ApiResponse(responseCode = "401", description = "`creatorId` 헤더가 없다. `code`는 `LOGIN_REQUIRED`",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = @ExampleObject(name = "LOGIN_REQUIRED", value = ArtistApiDocs.EXAMPLE_LOGIN_REQUIRED)))
-    @ApiResponse(responseCode = "403", description = """
-        요청한 사람이 창작자가 아니다. `code`는 `CREATOR_REQUIRED`. \
-        지금은 창작자 확인이 임시 구현(모든 요청자를 창작자로 본다)이어서 이 응답은 나오지 않는다""",
+    @ApiResponse(responseCode = "403", description = "요청한 사람이 창작자가 아니다. `code`는 `CREATOR_REQUIRED`",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = @ExampleObject(name = "CREATOR_REQUIRED", value = ArtistApiDocs.EXAMPLE_CREATOR_REQUIRED)))
     @ApiResponse(responseCode = "409", description = "같은 창작자에게 같은 활동명의 아티스트가 이미 있다. `code`는 `ARTIST_NAME_DUPLICATED`",

@@ -89,7 +89,7 @@ public class MusicTrackController {
     @ApiResponse(responseCode = "403", description = """
         할 수 없는 사람이다. `code`로 구분한다.
         - `ARTIST_NOT_OWNED`: 대표 아티스트가 다른 창작자의 것이다
-        - `CREATOR_REQUIRED`: 창작자가 아니다. 지금은 창작자 확인이 임시 구현이어서 나오지 않는다""",
+        - `CREATOR_REQUIRED`: 창작자가 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = @ExampleObject(name = "ARTIST_NOT_OWNED", value = TrackApiDocs.EXAMPLE_ARTIST_NOT_OWNED)))
     @ApiResponse(responseCode = "404", description = "대표 아티스트가 없다. `code`는 `ARTIST_NOT_FOUND`",
