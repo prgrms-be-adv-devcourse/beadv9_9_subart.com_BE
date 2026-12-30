@@ -1,22 +1,20 @@
 package com.subart.order.domain.entitlement;
 
+import com.subart.order.TestIds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RentalEntitlementTest {
 
-    private final UUID orderItemId = UUID.randomUUID();
-    private final UUID memberId = UUID.randomUUID();
-    private final UUID unitId = UUID.randomUUID();
+    private final Long orderItemId = TestIds.next();
+    private final Long memberId = TestIds.next();
+    private final Long unitId = TestIds.next();
     private final Instant paidAt = Instant.parse("2026-12-28T08:00:00Z");
     private final Instant endsAt = Instant.parse("2026-12-31T08:00:00Z");
 
@@ -30,12 +28,10 @@ class RentalEntitlementTest {
     }
 
     @Test
-    @DisplayName("새 이용권은 식별자가 있고, 읽거나 회수한 기록이 없고, 이벤트 순번은 1이다")
+    @DisplayName("새 이용권은 읽거나 회수한 기록이 없고, 이벤트 순번은 1이다")
     void createsNewEntitlement() {
         RentalEntitlement entitlement = RentalEntitlement.create(orderItemId, memberId, unitId, paidAt, endsAt);
 
-        assertNotNull(entitlement.getId());
-        assertTrue(entitlement.isNew());
         assertEquals(orderItemId, entitlement.getOrderItemId());
         assertEquals(memberId, entitlement.getMemberId());
         assertEquals(unitId, entitlement.getUnitId());

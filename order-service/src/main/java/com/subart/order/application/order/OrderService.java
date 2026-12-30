@@ -15,7 +15,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
 
 // 주문 조회와 생성. 생성 절차와 순서의 이유는 docs/order/spec.md 5장에 있다.
 @Service
@@ -29,18 +28,18 @@ public class OrderService {
 
     // 남의 주문이어도 없는 주문과 똑같이 답한다.
     @Transactional(readOnly = true)
-    public Order get(UUID memberId, UUID orderId) {
+    public Order get(Long memberId, Long orderId) {
         return orders.find(orderId, memberId)
                 .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)
-    public Page<Order> getHistory(UUID memberId, int page, int size) {
+    public Page<Order> getHistory(Long memberId, int page, int size) {
         return orders.findPage(memberId, page, size);
     }
 
     // 회차 조회는 외부 호출이라 트랜잭션 밖에서 한다.
-    public OrderResult create(UUID memberId, List<UUID> unitIds) {
+    public OrderResult create(Long memberId, List<Long> unitIds) {
         List<UnitSnapshot> units = unitReader.findAll(unitIds).stream()
                 .filter(UnitSnapshot::onSale)
                 .sorted(Comparator.comparing(UnitSnapshot::unitId))     // 두 요청이 같은 순서로 넣어야 교착이 생기지 않는다
@@ -56,8 +55,8 @@ public class OrderService {
 
     // 기존 주문의 취소와 새 주문의 저장은 한 트랜잭션에서 한다.
     // 나누면 새 주문이 거절됐을 때 기존 주문만 취소돼, 독자가 결제하려던 주문을 잃는다.
-    private OrderResult place(UUID memberId, List<OrderLine> lines) {
-        List<UUID> unitIds = lines.stream().map(OrderLine::unitId).toList();
+    private OrderResult place(Long memberId, List<OrderLine> lines) {
+        List<Long> unitIds = lines.stream().map(OrderLine::unitId).toList();
         List<Order> pendingOrders = orders.findPendingOrders(memberId, unitIds);
         for (Order pending : pendingOrders) {
             if (pending.hasSameUnitsAndPrices(lines))

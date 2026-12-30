@@ -1,8 +1,6 @@
 package com.subart.order.domain.order;
 
-import com.subart.common.id.UuidV7;
 import com.subart.common.money.Amounts;
-import com.subart.order.domain.AssignedIdEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -18,7 +16,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 // 주문 한 건. 여러 회차를 묶는다.
@@ -27,7 +24,7 @@ import java.util.stream.Collectors;
 @Table(name = "orders")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Order extends AssignedIdEntity<UUID> {
+public class Order {
 
     public static final int MAX_ITEMS = 50;     // 한 주문에 담을 수 있는 회차 수 (Q13)
 
@@ -36,10 +33,11 @@ public class Order extends AssignedIdEntity<UUID> {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Id
-    private UUID id = UuidV7.generate();    // DB에서 읽을 때는 JPA가 저장된 값으로 덮어쓴다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
     @Column(nullable = false, updatable = false)
-    private UUID memberId;                  // user-service의 회원
+    private Long memberId;                  // user-service의 회원
 
     @Column(nullable = false, updatable = false)
     private String orderNo;                 // 고객에게 보이는 주문번호
@@ -60,7 +58,7 @@ public class Order extends AssignedIdEntity<UUID> {
     private List<OrderItem> items = new ArrayList<>();
 
     // 결제 대기 주문을 항목과 함께 만든다. 합계는 항목 가격으로 계산한다
-    public static Order create(UUID memberId, List<OrderLine> lines) {
+    public static Order create(Long memberId, List<OrderLine> lines) {
         if (lines.isEmpty())
             throw new IllegalArgumentException("주문할 회차가 없음");
         if (lines.size() > MAX_ITEMS)
@@ -93,7 +91,7 @@ public class Order extends AssignedIdEntity<UUID> {
 
     // 회차 구성과 가격이 모두 같은지. 같으면 새로 주문하지 않고 이 주문을 다시 쓴다
     public boolean hasSameUnitsAndPrices(List<OrderLine> lines) {
-        Map<UUID, BigDecimal> prices = lines.stream().collect(Collectors.toMap(OrderLine::unitId, OrderLine::price));
+        Map<Long, BigDecimal> prices = lines.stream().collect(Collectors.toMap(OrderLine::unitId, OrderLine::price));
         return items.size() == lines.size() && items.stream().allMatch(item -> {
             BigDecimal price = prices.get(item.getUnitId());
             return price != null && price.compareTo(item.getPrice()) == 0;

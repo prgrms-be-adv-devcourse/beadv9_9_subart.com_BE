@@ -17,7 +17,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 // domain의 OrderRepository를 Spring Data JPA로 구현한다.
@@ -30,39 +29,39 @@ class OrderRepositoryAdapter implements OrderRepository {
     private final OrderJpaRepository jpaRepository;
 
     @Override
-    public Optional<Order> find(UUID orderId, UUID memberId) {
+    public Optional<Order> find(Long orderId, Long memberId) {
         return jpaRepository.findWithItems(orderId, memberId);
     }
 
     @Override
-    public Optional<Order> findById(UUID orderId) {
+    public Optional<Order> findById(Long orderId) {
         return jpaRepository.findWithItems(orderId);
     }
 
     // 쪽을 먼저 나누고 그 쪽의 항목을 한 번에 읽는다. 함께 읽으면 Hibernate가 전체를 메모리에 올려 쪽을 나눈다.
     @Override
-    public Page<Order> findPage(UUID memberId, int page, int size) {
+    public Page<Order> findPage(Long memberId, int page, int size) {
         Page<Order> found = jpaRepository.findByMemberId(memberId, PageRequest.of(page, size, Sort.by("createdAt", "id").descending()));
         if (found.isEmpty())
             return found;
-        Map<UUID, Order> withItems = jpaRepository.findWithItems(found.getContent()).stream()
+        Map<Long, Order> withItems = jpaRepository.findWithItems(found.getContent()).stream()
                 .collect(Collectors.toMap(Order::getId, order -> order));
         return found.map(order -> withItems.get(order.getId()));
     }
 
     @Override
-    public List<Order> findPendingOrders(UUID memberId, Collection<UUID> unitIds) {
+    public List<Order> findPendingOrders(Long memberId, Collection<Long> unitIds) {
         return jpaRepository.findPendingOrders(memberId, unitIds);
     }
 
     @Override
-    public boolean existsRented(UUID memberId, Collection<UUID> unitIds, Instant now) {
+    public boolean existsRented(Long memberId, Collection<Long> unitIds, Instant now) {
         return jpaRepository.existsRented(memberId, unitIds, now);
     }
 
     @Override
     public void save(Order order) {
-        // Hibernate는 한 번의 flush에서 INSERT를 UPDATE보다 먼저 보낸다. 취소한 항목을 먼저 반영해야 유니크에 걸리지 않는다.
+        // id를 DB가 매기므로 INSERT는 저장하는 순간 나가고 UPDATE는 flush까지 미뤄진다. 취소한 항목을 먼저 반영해야 유니크에 걸리지 않는다.
         jpaRepository.flush();
         try {
             jpaRepository.saveAndFlush(order);

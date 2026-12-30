@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 // 대여 이용권을 만든다. 결제 확정(PaymentConfirmedEvent)을 받은 PaymentResultListener가 부른다.
 // 이 클래스에는 @EventListener를 붙이지 않는다. 항목을 PAID로 바꾸는 리스너와 따로 받으면 어느 쪽이 먼저 불릴지 정해지지 않는다.
@@ -34,8 +33,8 @@ public class EntitlementService {
         if (paidItems.isEmpty())
             throw new IllegalArgumentException("이용권을 만들 주문 항목이 없음");
 
-        List<UUID> itemIds = paidItems.stream().map(OrderItem::getId).toList();
-        Set<UUID> grantedIds = entitlementRepository.findGrantedOrderItemIds(itemIds);
+        List<Long> itemIds = paidItems.stream().map(OrderItem::getId).toList();
+        Set<Long> grantedIds = entitlementRepository.findGrantedOrderItemIds(itemIds);
 
         List<RentalEntitlement> created = new ArrayList<>();
         for (OrderItem item : paidItems) {

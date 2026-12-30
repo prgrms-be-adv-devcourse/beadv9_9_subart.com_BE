@@ -1,12 +1,12 @@
 package com.subart.order.domain.order;
 
+import com.subart.order.TestIds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,7 +17,7 @@ class OrderTest {
 
     private static final Instant APPROVED_AT = Instant.parse("2026-12-28T07:05:00Z");
 
-    private final UUID memberId = UUID.randomUUID();
+    private final Long memberId = TestIds.next();
 
     @Test
     @DisplayName("I2. 합계는 항목 가격의 합이고 항목은 주문한 회원의 결제 대기 항목이다")
@@ -109,6 +109,6 @@ class OrderTest {
     }
 
     private static OrderLine line(String price, long durationSeconds) {
-        return new OrderLine(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal(price), durationSeconds);
+        return new OrderLine(TestIds.next(), TestIds.next(), new BigDecimal(price), durationSeconds);
     }
 }

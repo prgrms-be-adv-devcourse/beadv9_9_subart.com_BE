@@ -11,18 +11,17 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 // Spring Data JPA 저장소. 어댑터만 쓴다. application과 domain은 이 타입을 모른다.
-interface OrderJpaRepository extends JpaRepository<Order, UUID> {
+interface OrderJpaRepository extends JpaRepository<Order, Long> {
 
-    Page<Order> findByMemberId(UUID memberId, Pageable pageable);
+    Page<Order> findByMemberId(Long memberId, Pageable pageable);
 
     @Query("select o from Order o join fetch o.items where o.id = :orderId and o.memberId = :memberId")
-    Optional<Order> findWithItems(@Param("orderId") UUID orderId, @Param("memberId") UUID memberId);
+    Optional<Order> findWithItems(@Param("orderId") Long orderId, @Param("memberId") Long memberId);
 
     @Query("select o from Order o join fetch o.items where o.id = :orderId")
-    Optional<Order> findWithItems(@Param("orderId") UUID orderId);
+    Optional<Order> findWithItems(@Param("orderId") Long orderId);
 
     @Query("select o from Order o join fetch o.items where o in :orders")
     List<Order> findWithItems(@Param("orders") List<Order> orders);
@@ -33,11 +32,11 @@ interface OrderJpaRepository extends JpaRepository<Order, UUID> {
                            where p.memberId = :memberId and p.unitId in :unitIds and p.status = PENDING)
             order by o.id
             """)
-    List<Order> findPendingOrders(@Param("memberId") UUID memberId, @Param("unitIds") Collection<UUID> unitIds);
+    List<Order> findPendingOrders(@Param("memberId") Long memberId, @Param("unitIds") Collection<Long> unitIds);
 
     @Query("""
             select count(i) > 0 from OrderItem i
             where i.memberId = :memberId and i.unitId in :unitIds and i.status = PAID and i.endsAt > :now
             """)
-    boolean existsRented(@Param("memberId") UUID memberId, @Param("unitIds") Collection<UUID> unitIds, @Param("now") Instant now);
+    boolean existsRented(@Param("memberId") Long memberId, @Param("unitIds") Collection<Long> unitIds, @Param("now") Instant now);
 }

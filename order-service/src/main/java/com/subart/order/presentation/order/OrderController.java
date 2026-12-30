@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.UUID;
 
 // 주문 API. 명세는 docs/order/api.md에 있다.
 @RestController
@@ -27,13 +26,13 @@ public class OrderController {
     private final OrderService orderService;
 
     @GetMapping("/orders/{orderId}")
-    public OrderResponse get(@RequestHeader UUID memberId, @PathVariable UUID orderId) {
+    public OrderResponse get(@RequestHeader Long memberId, @PathVariable Long orderId) {
         return OrderResponse.from(orderService.get(memberId, orderId));
     }
 
     // page의 상한은 page × size가 int 범위를 넘어 500이 나는 것을 막는다. 크기 자체에 다른 뜻은 없다.
     @GetMapping("/me/orders")
-    public PageResponse<OrderResponse> getHistory(@RequestHeader UUID memberId,
+    public PageResponse<OrderResponse> getHistory(@RequestHeader Long memberId,
                                                   @RequestParam(defaultValue = "0") @Min(0) @Max(1_000_000) int page,
                                                   @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return PageResponse.from(orderService.getHistory(memberId, page, size).map(OrderResponse::from));
@@ -41,7 +40,7 @@ public class OrderController {
 
     // 새로 만들면 201, 같은 결제 대기 주문이 이미 있으면 200이다.
     @PostMapping("/orders")
-    public ResponseEntity<OrderResponse> create(@RequestHeader UUID memberId, @Valid @RequestBody CreateOrderRequest request) {
+    public ResponseEntity<OrderResponse> create(@RequestHeader Long memberId, @Valid @RequestBody CreateOrderRequest request) {
         OrderResult result = orderService.create(memberId, request.unitIds());
         OrderResponse body = OrderResponse.from(result.order());
         return result.created()
