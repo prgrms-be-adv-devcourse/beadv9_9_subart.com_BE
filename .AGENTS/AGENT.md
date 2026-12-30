@@ -28,6 +28,8 @@ Spring Cloud 기반 Gradle 멀티 모듈이다 (Java 21, Spring Boot 4.2.0, Spri
 - 고치기 전에 관련 코드와 해당 패키지의 `package-info.java`(계층 책임, 소유 테이블)를 읽는다.
 - 의존 방향은 `presentation → application → domain`이다. `infrastructure`는 application·domain이 정의한 인터페이스를 구현한다.
 - 다른 서비스의 테이블을 직접 읽거나 쓰지 않는다. 소유 서비스의 API를 호출한다.
+- 오류는 반드시 `common` 모듈을 써서 낸다. 요청으로 어길 수 있는 규칙은 `ErrorCode`를 구현한 enum에 코드를 두고 `BusinessException`으로 던진다. 부르는 코드의 잘못에만 `IllegalArgumentException` 같은 예외를 쓴다. 이런 예외는 500으로 나간다.
+- 오류 응답은 `common`의 `ProblemDetailExceptionHandler`가 만든다. 서비스에서 본문을 따로 만들지 않고, 예외를 먼저 받아야 하면 이 처리기에 넘긴다. 방법은 README의 [공통 오류 응답](../README.md#공통-오류-응답)에 있다.
 - 요청받은 범위만 바꾼다. 무관한 리팩터링, 의존성 추가, 파일 이동을 하지 않는다.
 - 비밀값(키·토큰·비밀번호)을 커밋하지 않는다. 설정에는 `${ENV_NAME:기본값}` 형태로만 적는다.
 - 주소는 데이터를 가진 서비스의 영역으로 시작한다(예: `/orders/cart`). `/me`는 마이페이지 API에만 쓴다. 요청한 회원은 `memberId` 헤더로 알아낸다.

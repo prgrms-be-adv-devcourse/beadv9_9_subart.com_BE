@@ -54,6 +54,7 @@ type은 파일 종류가 아니라 바꾼 목적으로 고른다.
 
 - 각 서비스는 `presentation → application → domain` 방향으로만 의존한다. `infrastructure`는 application·domain이 정의한 인터페이스를 구현한다.
 - 다른 서비스의 테이블을 직접 읽거나 쓰지 않는다. 소유 서비스의 API를 호출한다.
+- 오류는 반드시 `common` 모듈을 써서 낸다. 서비스마다 오류 응답의 모양을 따로 만들지 않는다. 방법은 README의 [공통 오류 응답](README.md#공통-오류-응답)에 있다.
 - 들여쓰기·줄바꿈은 `.editorconfig`를 따른다 (Java·Gradle 4칸, YAML 2칸).
 - 비밀값(키·토큰·비밀번호)은 커밋하지 않는다. 설정에는 `${ENV_NAME:기본값}` 형태로만 적는다.
 - 포트·DB·라우트 같은 설정은 `config-server/src/main/resources/config-repo/`에서 바꾼다.
