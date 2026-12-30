@@ -70,7 +70,7 @@
 | Q18 | 결제 만료 30분(임의 값)과 PG 인증 유효 시간, PG 조회 주기와 `APPROVING` 대기 시간 | 결제 | 30분. 조회 주기는 없음 | |
 | Q19 | 포인트 지급률 5%(임의 값). 만료가 없어 미사용 포인트가 계속 쌓이는 것을 팀이 아는지 | 팀 | 5%, 만료 없음 | |
 | Q20 | 충전 캐시를 환불하지 않는 것이 법적으로 가능한지 (전자상거래법 청약철회) | 팀 | 환불하지 않는다 | |
-| Q21 | `PaymentConfirmed`에 담을 항목. 정산의 배분 API는 매출 유형(`revenueSourceType`)도 받는데 이벤트에는 없다. 환불 이벤트 세 개의 항목은 [정산이 충분하다고 답했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254) | 정산 | [결제 spec.md](payment/spec.md#9-다른-서비스에-보내는-이벤트) 9장의 항목 | |
+| Q21 | `PaymentConfirmed`에 담을 항목, Kafka 키, 환불 이벤트가 먼저 왔을 때의 재시도. 매출 유형(`revenueSourceType`)은 담지 않고 정산이 채운다고 [PR 113](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/113)에서 답했다. 환불 이벤트 세 개의 항목은 [정산이 충분하다고 답했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254) | 정산 | [결제 spec.md](payment/spec.md#9-다른-서비스에-보내는-이벤트) 9장의 제안 | 외부 이벤트를 저장하기 전 |
 | Q22 | 아웃박스 릴레이를 폴링으로 할지 CDC로 할지 | 콘텐츠(소설) | [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)의 계획은 폴링이다 | |
 | Q23 | 결제 테이블과 `outbox_event`에서 NULL 허용이 적혀 있지 않은 컬럼. 나머지 주문 테이블은 PR 75에서 정했다 | 결제. `outbox_event`는 직접 | [결제 erd.md](payment/erd.md#컬럼)와 [주문 erd.md](order/erd.md#컬럼)에 "미정"으로 표시 | 각 테이블을 만들기 전 |
 | Q24 | PG 승인 뒤 주문이 이미 `FAILED`라 결제 확정이 롤백됐을 때, 승인된 돈을 어떻게 처리하는지 | 결제 | 없음 | |
