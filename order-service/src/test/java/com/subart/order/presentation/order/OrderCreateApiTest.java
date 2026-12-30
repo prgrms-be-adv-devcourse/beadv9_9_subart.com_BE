@@ -1,9 +1,11 @@
 package com.subart.order.presentation.order;
 
 import com.jayway.jsonpath.JsonPath;
+import com.subart.common.error.BusinessException;
 import com.subart.order.TestIds;
 import com.subart.order.application.order.UnitReader;
 import com.subart.order.application.order.UnitSnapshot;
+import com.subart.order.domain.OrderErrorCode;
 import com.subart.payment.application.PaymentFacade;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,6 +49,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -124,6 +127,17 @@ class OrderCreateApiTest {
         assertThat(orderId(again)).isEqualTo(first);
         verify(payments, times(1)).prepare(any(), any(), any());
         verify(payments, never()).failIfReady(any());
+    }
+
+    @Test
+    @DisplayName("회차 정보를 확인하지 못하면 503으로 답하고 주문을 만들지 않는다")
+    void failsWhenUnitLookupFails() throws Exception {
+        willThrow(new BusinessException(OrderErrorCode.UNIT_LOOKUP_FAILED)).given(unitReader).findAll(any());
+
+        order(unit2).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("UNIT_LOOKUP_FAILED"));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM orders WHERE member_id = ?", Integer.class, memberId)).isZero();
+        verify(payments, never()).prepare(any(), any(), any());
     }
 
     @Test

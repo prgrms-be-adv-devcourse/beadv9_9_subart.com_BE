@@ -8,5 +8,6 @@ public enum ErrorCategory {
     FORBIDDEN,          // 역할이나 소유자가 아니다 (403)
     NOT_FOUND,          // 대상이 없다 (404)
     CONFLICT,           // 지금 상태에서는 할 수 없다 (409)
-    RATE_LIMITED        // 한도를 넘었다 (429)
+    RATE_LIMITED,       // 한도를 넘었다 (429)
+    UNAVAILABLE         // 필요한 다른 서비스가 답하지 못한다 (503)
 }

@@ -24,6 +24,7 @@ class ProblemDetailsTest {
         assertThat(ProblemDetails.statusOf(ErrorCategory.NOT_FOUND)).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(ProblemDetails.statusOf(ErrorCategory.CONFLICT)).isEqualTo(HttpStatus.CONFLICT);
         assertThat(ProblemDetails.statusOf(ErrorCategory.RATE_LIMITED)).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(ProblemDetails.statusOf(ErrorCategory.UNAVAILABLE)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @Test
