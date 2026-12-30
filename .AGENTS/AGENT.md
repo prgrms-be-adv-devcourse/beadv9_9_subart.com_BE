@@ -71,7 +71,8 @@ Spring Cloud 기반 Gradle 멀티 모듈이다 (Java 21, Spring Boot 4.2.0, Spri
 
 ## 이슈와 PR
 
-- 기본 브랜치는 `dev`다. 작업 브랜치는 최신 `dev`에서 만들고, PR의 base는 `dev`로 한다. `main`을 base로 하는 PR은 `dev` → `main` PR뿐이다.
+- 기본 브랜치는 `dev`다. PR의 base는 `dev`로 한다. `main`을 base로 하는 PR은 `dev` → `main` PR뿐이다.
+- 작업 브랜치는 `git fetch origin`을 한 뒤 로컬 `dev`가 아니라 `origin/dev`에서 만든다(`git switch -c <브랜치> --no-track origin/dev`). fetch가 실패하면 브랜치를 만들지 않고 사용자에게 알린다.
 - 강사 리뷰어는 `dev` → `main` PR에만 지정한다.
 - 브랜치 이름은 `<type>/<이슈번호>-<짧은-설명>`으로 짓는다.
 - PR 본문은 `.github/PULL_REQUEST_TEMPLATE.md`의 항목(관련 이슈, 문제·배경, 변경 내용, 검증 결과, 체크리스트)을 채운다.
