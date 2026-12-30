@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Collection;
 import java.util.List;
 
 // 회차 조회.
@@ -19,7 +18,7 @@ public class NovelUnitQueryService {
 
     // 여러 회차의 판매 정보를 한 번에 돌려준다. 없는 회차는 빼고, 팔지 않는 회차는 onSale을 false로 답한다.
     @Transactional(readOnly = true)
-    public List<NovelUnitSaleView> findSales(Collection<Long> unitIds) {
+    public List<NovelUnitSaleView> findSales(List<Long> unitIds) {
         return novelUnitRepository.findAllWithSeason(unitIds).stream()
             .map(found -> NovelUnitSaleView.from(found, novelRentalProperties.rentalDuration()))
             .toList();
