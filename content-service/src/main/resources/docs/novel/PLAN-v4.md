@@ -126,7 +126,7 @@ NovelUnitVersion을 회차에 넣지 않은 이유는 셋이다. 버전은 바�
 
 | 방향 | 초안 | 용도 |
 | --- | --- | --- |
-| order → content | `GET /internal/contents/units?unitIds=101&unitIds=102` | 구현했다(5번). 주문하기 전에 회차를 50개까지 한 번에 묻는다. 회차마다 `unitId`, `creatorId`, `price`, `durationSeconds`, `onSale`을 답한다. 공개됐고 유료일 때만 `onSale`이 true다. 가격은 팔지 않는 회차에도 있다. 없는 회차는 결과에서 뺀다. 일부를 조회하지 못하면 요청 전체를 오류로 답한다 |
+| order → content | `GET /internal/contents/units?unitIds=101&unitIds=102` | 구현했다(5번). 주문하기 전에 회차를 50개까지 한 번에 묻는다. 50은 주문과 함께 쓰는 값이라 `common`의 `OrderLimits.MAX_UNITS`에 둔다. 회차마다 `unitId`, `creatorId`, `price`, `durationSeconds`, `onSale`을 답한다. 공개됐고 유료일 때만 `onSale`이 true다. 가격은 팔지 않는 회차에도 있다. 없는 회차는 결과에서 뺀다. 일부를 조회하지 못하면 요청 전체를 오류로 답한다 |
 | order → content | `POST /internal/contents/rentals/{rentalEntitlementId}/suspend` | 환불을 확정하기 직전에 동기로 부른다. 본문을 보낸 적이 없으면 그 자리에서 열람을 멈추고 답한다 |
 | order → content | `GET /internal/contents/rentals/{rentalEntitlementId}/first-delivery` | 첫 열람 이벤트가 늦거나 빠졌을 때 본문을 보낸 적이 있는지 묻는다. 답만 하고 아무것도 바꾸지 않는다 |
 | content → order | `GET /internal/orders/rentals?memberId&unitId` | 이벤트가 아직 오지 않은 대여를 한 번 묻는다 |

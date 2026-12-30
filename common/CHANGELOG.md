@@ -1,0 +1,15 @@
+# common 변경 기록
+
+`common`을 고치는 PR은 같은 PR에서 `build.gradle.kts`의 버전을 올리고 여기에 적는다.
+
+- MAJOR: 쓰는 서비스가 코드를 고쳐야 한다
+- MINOR: 새로 더하기만 했다
+- PATCH: 쓰는 서비스가 달라질 것이 없다
+
+## 0.1.0 (2026-12-30)
+
+- `OrderLimits.MAX_UNITS`를 더했다. 한 주문에 담을 수 있는 회차 수(50)이고, 회차 조회 API도 이 값을 쓴다.
+
+## 0.0.1
+
+- 처음 버전. 오류 코드와 오류 응답(`error`, `web`), 금액의 자릿수(`money.Amounts`), `id.UuidV7`이 있다.

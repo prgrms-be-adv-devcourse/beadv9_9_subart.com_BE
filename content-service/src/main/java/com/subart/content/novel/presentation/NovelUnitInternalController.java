@@ -1,5 +1,6 @@
 package com.subart.content.novel.presentation;
 
+import com.subart.common.order.OrderLimits;
 import com.subart.content.common.presentation.dto.ProblemResponse;
 import com.subart.content.novel.application.NovelUnitQueryService;
 import com.subart.content.novel.presentation.dto.UnitSaleResponse;
@@ -28,8 +29,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NovelUnitInternalController {
 
-    private static final int MAX_UNITS = 50;    // 한 번에 물을 수 있는 회차 수. 한 주문에 담을 수 있는 수와 같다(order-service)
-
     private final NovelUnitQueryService novelUnitQueryService;
 
     @Operation(operationId = "findUnitSales", summary = "회차 판매 정보 조회", description = """
@@ -46,7 +45,7 @@ public class NovelUnitInternalController {
     @GetMapping
     public List<UnitSaleResponse> findSales(
             @Parameter(description = "회차 식별자. 1개부터 50개까지", example = "101")
-            @RequestParam @Size(min = 1, max = MAX_UNITS) List<@NotNull Long> unitIds) {
+            @RequestParam @Size(min = 1, max = OrderLimits.MAX_UNITS) List<@NotNull Long> unitIds) {
         return novelUnitQueryService.findSales(unitIds).stream()
             .map(UnitSaleResponse::from)
             .toList();
