@@ -31,6 +31,11 @@ class MonthlySettlementRepositoryAdapter implements MonthlySettlementRepository 
     }
 
     @Override
+    public Optional<MonthlySettlement> findByAllocationId(UUID allocationId) {
+        return jpaRepository.findByItemAllocationId(allocationId);
+    }
+
+    @Override
     public List<UUID> findIdsByPeriodStartDateAndStatus(LocalDate periodStartDate, MonthlySettlementStatus status) {
         return jpaRepository.findIdsByPeriodStartDateAndStatus(periodStartDate, status);
     }

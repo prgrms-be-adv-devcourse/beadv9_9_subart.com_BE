@@ -99,8 +99,9 @@ Table monthly_settlement_item {
   monthly_settlement_id uuid [not null]
   allocation_id uuid [not null, unique, note: '배분 하나는 정산서 하나에만 들어간다']
   creator_amount "numeric(19,2)" [not null, note: '편입 시점의 창작자 몫']
+  excluded boolean [not null, default: false, note: '지급에서 제외했으면 true. 환불 요청으로 보류 중이거나 환불된 배분이다. 정산서 합계에 넣지 않는다']
 
-  Note: '정산 항목. 정산서에 편입된 배분 한 건'
+  Note: '정산 항목. 정산서에 편입된 배분 한 건. 한번 넣은 항목은 빼지 않는다'
 }
 
 Table payout_request {
@@ -161,6 +162,7 @@ Table payout_hold {
   is_active boolean [not null, note: '보류 중이면 true']
   created_at timestamptz [not null]
   released_at timestamptz [note: '해제 시각']
+  last_event_at timestamptz [not null, note: '마지막으로 반영한 요청·결과가 일어난 시각. 이보다 늦지 않은 것은 반영하지 않는다']
 
   indexes {
     (allocation_id, source_key) [unique, note: '같은 환불로 같은 배분을 두 번 보류하지 않는다']

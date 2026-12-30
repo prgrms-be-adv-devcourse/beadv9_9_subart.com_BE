@@ -178,64 +178,6 @@ class MonthlySettlementTest {
         }
     }
 
-    @Nested
-    @DisplayName("항목 제외 removeItem()")
-    class RemoveItem {
-
-        @Test
-        @DisplayName("항목을 빼고 합계를 다시 계산한다")
-        void removesItemAndRecalculatesTotal() {
-            MonthlySettlement settlement = draft();
-            Allocation first = allocation(CREATOR_ID, 1000);    // 800
-            Allocation second = allocation(CREATOR_ID, 500);    // 400
-            settlement.addItem(first);
-            settlement.addItem(second);
-
-            settlement.removeItem(first.getId());
-
-            assertThat(settlement.getItems()).hasSize(1);
-            assertThat(settlement.getItems().get(0).getAllocationId()).isEqualTo(second.getId());
-            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("400.00"));
-        }
-
-        @Test
-        @DisplayName("마지막 항목을 빼면 합계는 0원이다")
-        void totalBecomesZeroWhenLastItemRemoved() {
-            MonthlySettlement settlement = draft();
-            Allocation allocation = allocation(CREATOR_ID, 1000);
-            settlement.addItem(allocation);
-
-            settlement.removeItem(allocation.getId());
-
-            assertThat(settlement.getItems()).isEmpty();
-            assertThat(settlement.getTotalAmount()).isZero();
-        }
-
-        @Test
-        @DisplayName("정산서에 없는 배분은 뺄 수 없다")
-        void rejectsUnknownAllocation() {
-            MonthlySettlement settlement = draft();
-            settlement.addItem(allocation(CREATOR_ID, 1000));
-
-            assertThatThrownBy(() -> settlement.removeItem(UUID.randomUUID()))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
-        }
-
-        @ParameterizedTest(name = "정산서가 {0}이면 불가")
-        @EnumSource(value = MonthlySettlementStatus.class, names = {"READY", "PROCESSING", "PAID", "HELD"})
-        @DisplayName("DRAFT가 아닌 정산서에서는 뺄 수 없다")
-        void rejectsWhenNotDraft(MonthlySettlementStatus from) {
-            MonthlySettlement settlement = settlementIn(from);
-            UUID allocationId = settlement.getItems().get(0).getAllocationId();
-
-            assertThatThrownBy(() -> settlement.removeItem(allocationId))
-                    .isInstanceOf(IllegalStateException.class);
-            assertThat(settlement.getItems()).hasSize(1);
-            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
-        }
-    }
-
     @Test
     @DisplayName("항목 목록은 밖에서 직접 고칠 수 없다")
     void itemsAreReadOnly() {
@@ -425,8 +367,8 @@ class MonthlySettlementTest {
         }
 
         @Test
-        @DisplayName("해제한 뒤 항목을 빼고 다시 확정할 수 있다")
-        void canRemoveItemAndConfirmAgainAfterRelease() {
+        @DisplayName("해제한 뒤 항목을 지급에서 제외하고 다시 확정할 수 있다")
+        void canExcludeItemAndConfirmAgainAfterRelease() {
             MonthlySettlement settlement = draft();
             Allocation refunded = allocation(CREATOR_ID, 1000);   // 800
             Allocation kept = allocation(CREATOR_ID, 500);        // 400
@@ -436,7 +378,7 @@ class MonthlySettlementTest {
             settlement.hold();
 
             settlement.release();
-            settlement.removeItem(refunded.getId());
+            settlement.excludeItem(refunded.getId());
             settlement.confirm();
 
             assertThat(settlement.getStatus()).isEqualTo(MonthlySettlementStatus.READY);
@@ -451,6 +393,111 @@ class MonthlySettlementTest {
 
             assertThatThrownBy(settlement::release).isInstanceOf(IllegalStateException.class);
             assertThat(settlement.getStatus()).isEqualTo(from);
+        }
+    }
+
+    @Nested
+    @DisplayName("항목을 지급에서 제외 excludeItem(), 다시 넣기 includeItem()")
+    class ExcludeItem {
+
+        @Test
+        @DisplayName("제외하면 항목은 남고 합계에서만 빠진다")
+        void excludesItemFromTotal() {
+            MonthlySettlement settlement = draft();
+            Allocation refunded = allocation(CREATOR_ID, 1000);   // 800
+            Allocation kept = allocation(CREATOR_ID, 500);        // 400
+            settlement.addItem(refunded);
+            settlement.addItem(kept);
+
+            settlement.excludeItem(refunded.getId());
+
+            assertThat(settlement.getItems()).hasSize(2);
+            assertThat(settlement.getItems())
+                    .filteredOn(MonthlySettlementItem::isExcluded)
+                    .extracting(MonthlySettlementItem::getAllocationId)
+                    .containsExactly(refunded.getId());
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("400.00"));
+        }
+
+        @Test
+        @DisplayName("확정한(READY) 정산서에서도 제외할 수 있고 상태는 그대로다")
+        void excludesItemOfReadySettlement() {
+            MonthlySettlement settlement = draft();
+            Allocation refunded = allocation(CREATOR_ID, 1000);   // 800
+            Allocation kept = allocation(CREATOR_ID, 500);        // 400
+            settlement.addItem(refunded);
+            settlement.addItem(kept);
+            settlement.confirm();
+
+            settlement.excludeItem(refunded.getId());
+
+            assertThat(settlement.getStatus()).isEqualTo(MonthlySettlementStatus.READY);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("400.00"));
+        }
+
+        @Test
+        @DisplayName("제외한 항목이 있어도 확정할 수 있다. 합계는 제외하지 않은 항목의 합이다")
+        void confirmsWithExcludedItem() {
+            MonthlySettlement settlement = draft();
+            Allocation refunded = allocation(CREATOR_ID, 1000);
+            Allocation kept = allocation(CREATOR_ID, 500);
+            settlement.addItem(refunded);
+            settlement.addItem(kept);
+            settlement.excludeItem(refunded.getId());
+
+            settlement.confirm();
+
+            assertThat(settlement.getStatus()).isEqualTo(MonthlySettlementStatus.READY);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("400.00"));
+        }
+
+        @Test
+        @DisplayName("다시 넣으면 합계에 돌아온다")
+        void includesItemAgain() {
+            MonthlySettlement settlement = draft();
+            Allocation refunded = allocation(CREATOR_ID, 1000);   // 800
+            Allocation kept = allocation(CREATOR_ID, 500);        // 400
+            settlement.addItem(refunded);
+            settlement.addItem(kept);
+            settlement.excludeItem(refunded.getId());
+
+            settlement.includeItem(refunded.getId());
+
+            assertThat(settlement.getItems()).noneMatch(MonthlySettlementItem::isExcluded);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("1200.00"));
+        }
+
+        @Test
+        @DisplayName("이미 제외한 항목을 또 제외하거나, 제외한 적 없는 항목을 다시 넣을 수 없다")
+        void rejectsRepeating() {
+            MonthlySettlement settlement = draft();
+            Allocation allocation = allocation(CREATOR_ID, 1000);
+            settlement.addItem(allocation);
+
+            assertThatThrownBy(() -> settlement.includeItem(allocation.getId())).isInstanceOf(IllegalStateException.class);
+            settlement.excludeItem(allocation.getId());
+            assertThatThrownBy(() -> settlement.excludeItem(allocation.getId())).isInstanceOf(IllegalStateException.class);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("0.00"));
+        }
+
+        @Test
+        @DisplayName("정산서에 없는 배분은 제외할 수 없다")
+        void rejectsUnknownAllocation() {
+            MonthlySettlement settlement = settlementIn(MonthlySettlementStatus.DRAFT);
+
+            assertThatThrownBy(() -> settlement.excludeItem(UUID.randomUUID())).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest(name = "{0}에서는 불가")
+        @EnumSource(value = MonthlySettlementStatus.class, names = {"PROCESSING", "PAID"})
+        @DisplayName("지급을 시작했거나 끝낸 정산서에서는 제외할 수 없고 합계가 그대로다")
+        void rejectsAfterPayoutStarted(MonthlySettlementStatus from) {
+            MonthlySettlement settlement = settlementIn(from);
+            UUID allocationId = settlement.getItems().get(0).getAllocationId();
+
+            assertThat(settlement.isPayoutStarted()).isTrue();
+            assertThatThrownBy(() -> settlement.excludeItem(allocationId)).isInstanceOf(IllegalStateException.class);
+            assertThat(settlement.getTotalAmount()).isEqualTo(new BigDecimal("800.00"));
         }
     }
 

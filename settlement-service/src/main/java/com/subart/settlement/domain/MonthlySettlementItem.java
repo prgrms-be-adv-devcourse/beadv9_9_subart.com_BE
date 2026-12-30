@@ -33,6 +33,9 @@ public class MonthlySettlementItem {
     @Column(nullable = false, updatable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
     private BigDecimal creatorAmount;       // 편입 시점 금액
 
+    @Column(nullable = false)
+    private boolean excluded;               // 지급에서 제외했으면 true. 환불 요청으로 보류 중이거나 환불된 배분이다
+
     // 정산서(MonthlySettlement.addItem)를 거쳐서만 만든다
     static MonthlySettlementItem of(MonthlySettlement monthlySettlement, UUID allocationId, BigDecimal creatorAmount) {
         MonthlySettlementItem item = new MonthlySettlementItem();
@@ -41,5 +44,14 @@ public class MonthlySettlementItem {
         item.allocationId = allocationId;
         item.creatorAmount = creatorAmount;
         return item;
+    }
+
+    // 정산서(MonthlySettlement.excludeItem, includeItem)를 거쳐서만 바꾼다
+    void exclude() {
+        excluded = true;
+    }
+
+    void include() {
+        excluded = false;
     }
 }

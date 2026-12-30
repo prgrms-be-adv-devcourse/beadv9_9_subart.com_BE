@@ -41,7 +41,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
     private LocalDate scheduledPayoutDate;  // 지급 예정일. 당월 15일
 
     @Column(nullable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)
-    private BigDecimal totalAmount;         // 정산 항목 창작자 몫 합계
+    private BigDecimal totalAmount;         // 지급할 금액. 제외하지 않은 정산 항목의 창작자 몫 합계
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -51,7 +51,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
     @Column(nullable = false)
     private long version;                   // 낙관적 잠금
 
-    // 정산 항목. DRAFT일 때만 넣고 뺄 수 있다
+    // 정산 항목. DRAFT일 때만 넣을 수 있다. 한번 넣은 항목은 빼지 않는다
     @OneToMany(mappedBy = "monthlySettlement", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<MonthlySettlementItem> items = new ArrayList<>();
 
@@ -78,7 +78,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         return settlement;
     }
 
-    // 항목은 addItem, removeItem으로만 바꾼다
+    // 항목은 addItem으로만 넣는다. 한번 넣은 항목은 빼지 않고, 지급하지 않을 때는 excludeItem으로 제외 표시만 한다
     public List<MonthlySettlementItem> getItems() {
         return Collections.unmodifiableList(items);
     }
@@ -101,18 +101,37 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         totalAmount = sumOfItems();
     }
 
-    // 배분 한 건을 제외하고 합계를 다시 계산한다 (지급 보류 등)
-    public void removeItem(UUID allocationId) {
-        requireDraft("항목을 뺄 수 없는 상태");
-        Objects.requireNonNull(allocationId, "allocationId");
-        boolean removed = items.removeIf(item -> item.getAllocationId().equals(allocationId));
-        if (!removed) {
-            throw new IllegalArgumentException("정산서에 없는 배분: " + allocationId);
+    // 항목 하나를 지급에서 제외하고 합계를 다시 계산한다. 항목은 정산서에 그대로 남는다.
+    // 환불 요청이 들어온 배분에 쓴다. 지급을 시작하기 전(DRAFT, READY, HELD)에만 할 수 있다.
+    // 배분의 상태는 바꾸지 않는다. 호출하는 쪽이 이어서 allocation.hold()를 부른다
+    public void excludeItem(UUID allocationId) {
+        requireBeforePayout("항목을 지급에서 제외할 수 없는 상태");
+        MonthlySettlementItem item = findItem(allocationId);
+        if (item.isExcluded()) {
+            throw new IllegalStateException("이미 지급에서 제외한 배분: " + allocationId);
         }
+        item.exclude();
         totalAmount = sumOfItems();
     }
 
-    // 확정. 합계가 항목의 합과 같아야 한다. 이미 READY면 그대로 둔다
+    // 제외했던 항목을 다시 지급 대상으로 넣고 합계를 다시 계산한다. 환불이 실패했을 때 쓴다.
+    // 지급을 시작하기 전(DRAFT, READY, HELD)에만 할 수 있다
+    public void includeItem(UUID allocationId) {
+        requireBeforePayout("항목을 다시 지급 대상으로 넣을 수 없는 상태");
+        MonthlySettlementItem item = findItem(allocationId);
+        if (!item.isExcluded()) {
+            throw new IllegalStateException("지급에서 제외한 적 없는 배분: " + allocationId);
+        }
+        item.include();
+        totalAmount = sumOfItems();
+    }
+
+    // 지급을 이미 시작했거나 끝냈는가. 이때는 보낸 금액을 바꿀 수 없어 항목을 제외하거나 다시 넣지 못한다
+    public boolean isPayoutStarted() {
+        return status == MonthlySettlementStatus.PROCESSING || status == MonthlySettlementStatus.PAID;
+    }
+
+    // 확정. 합계가 제외하지 않은 항목의 합과 같아야 한다. 이미 READY면 그대로 둔다
     public void confirm() {
         if (status == MonthlySettlementStatus.READY) {
             return;
@@ -163,7 +182,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         status = MonthlySettlementStatus.HELD;
     }
 
-    // 보류 해제. DRAFT로 돌아가 항목을 정리한 뒤 다시 확정한다
+    // 보류 해제. DRAFT로 돌아가 다시 확정한다
     public void release() {
         if (status != MonthlySettlementStatus.HELD) {
             throw new IllegalStateException("보류를 해제할 수 없는 상태: " + status);
@@ -177,10 +196,27 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         }
     }
 
+    private void requireBeforePayout(String message) {
+        if (isPayoutStarted()) {
+            throw new IllegalStateException(message + ": " + status);
+        }
+    }
+
+    private MonthlySettlementItem findItem(UUID allocationId) {
+        Objects.requireNonNull(allocationId, "allocationId");
+        return items.stream()
+                .filter(item -> item.getAllocationId().equals(allocationId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("정산서에 없는 배분: " + allocationId));
+    }
+
+    // 지급에서 제외한 항목은 합계에 넣지 않는다
     private BigDecimal sumOfItems() {
         BigDecimal sum = Amounts.ZERO;
         for (MonthlySettlementItem item : items) {
-            sum = sum.add(item.getCreatorAmount());
+            if (!item.isExcluded()) {
+                sum = sum.add(item.getCreatorAmount());
+            }
         }
         return sum;
     }
