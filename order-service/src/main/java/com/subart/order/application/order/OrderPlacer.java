@@ -32,7 +32,7 @@ class OrderPlacer {
             if (pending.hasSameUnitsAndPrices(lines))
                 return new OrderResult(pending, false);
         }
-        pendingOrders.forEach(this::replace);
+        pendingOrders.forEach(this::failPending);
 
         Order order = Order.create(memberId, lines);
         orders.save(order);
@@ -44,7 +44,7 @@ class OrderPlacer {
     }
 
     // 겹치는 결제 대기 주문을 실패로 끝낸다. 결제가 이미 시작됐으면 바꾸지 않고 거절한다.
-    private void replace(Order order) {
+    private void failPending(Order order) {
         if (!payments.failIfReady(order.getId()))
             throw new BusinessException(OrderErrorCode.ORDER_PAYMENT_IN_PROGRESS);
         order.markFailed();
