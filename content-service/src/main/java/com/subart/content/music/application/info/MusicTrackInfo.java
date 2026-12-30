@@ -23,7 +23,7 @@ public record MusicTrackInfo(
     AiDisclosure aiDisclosure,
     MusicPublicationStatus status,
     UUID currentAudioVersionId,
-    UUID currentPriceVersionId,
+    Long currentPriceVersionId,
     Instant publishedAt,
     long revision,
     Instant createdAt,

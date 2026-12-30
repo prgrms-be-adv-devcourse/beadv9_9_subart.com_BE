@@ -54,7 +54,7 @@ class MusicTrackCommandServiceTest {
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
     private static final UUID GUEST_ARTIST = UUID.fromString("0193e7d2-6d21-7b53-8e4f-7c201b9d5f32");
-    private static final UUID POLICY = UUID.fromString("0193e7d2-7e32-7c64-9f50-8d312cae6043");
+    private static final Long POLICY = 31L;
     private static final Long FOLK = 3L;                // 장르의 id
     private static final Long ROCK = 4L;
     private static final Long NOT_SELECTABLE = 99L;     // 없거나 꺼 둔 장르
@@ -338,7 +338,7 @@ class MusicTrackCommandServiceTest {
         assertTrue(info.added());
         assertEquals(new BigDecimal("1000.00"), info.amount());
         assertEquals(POLICY, info.policyVersionId());
-        assertEquals(track.getCurrentPriceVersionId(), info.id());
+        assertEquals(1, track.getPriceVersions().size());
     }
 
     @Test
@@ -346,12 +346,12 @@ class MusicTrackCommandServiceTest {
     void addPriceKeepsSameAmount() {
         given(tracks.findById(track.getId())).willReturn(Optional.of(track));
         given(pricePolicies.currentVersionId()).willReturn(POLICY);
-        MusicTrackPriceInfo first = service.addPrice(new AddTrackPriceCommand(track.getId(), CREATOR, new BigDecimal("1000")));
+        service.addPrice(new AddTrackPriceCommand(track.getId(), CREATOR, new BigDecimal("1000")));
 
         MusicTrackPriceInfo again = service.addPrice(new AddTrackPriceCommand(track.getId(), CREATOR, new BigDecimal("1000")));
 
         assertFalse(again.added());
-        assertEquals(first.id(), again.id());
+        assertEquals(new BigDecimal("1000.00"), again.amount());
         assertEquals(1, track.getPriceVersions().size());
     }
 

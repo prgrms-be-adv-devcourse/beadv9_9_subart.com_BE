@@ -7,7 +7,6 @@ import com.subart.content.music.domain.Money;
 import com.subart.content.music.domain.MusicErrorCode;
 import com.subart.content.music.domain.MusicTrack;
 import com.subart.content.music.domain.MusicTrackDetails;
-import com.subart.content.music.domain.MusicTrackPriceVersion;
 import com.subart.content.music.domain.MusicTrackRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +34,7 @@ class MusicTrackQueryServiceTest {
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
     private static final UUID ARTIST = UUID.fromString("0193e7d2-5c10-7a42-9d3e-6b1f0a8c4e21");
-    private static final UUID POLICY = UUID.fromString("0193e7d2-7e32-7c64-9f50-8d312cae6043");
+    private static final Long POLICY = 31L;
 
     @Mock
     private MusicTrackRepository tracks;
@@ -62,15 +61,14 @@ class MusicTrackQueryServiceTest {
     }
 
     @Test
-    @DisplayName("가격을 정한 트랙은 현재 가격의 버전과 금액을 함께 준다")
+    @DisplayName("가격을 정한 트랙은 현재 가격의 금액을 함께 준다")
     void readsCurrentPrice() {
         draft.addPrice(Money.trackPrice(new BigDecimal("1000")), POLICY, Instant.parse("2026-12-28T03:00:00Z"));
-        MusicTrackPriceVersion current = draft.addPrice(Money.trackPrice(new BigDecimal("1500")), POLICY, Instant.parse("2026-12-28T04:00:00Z"));
+        draft.addPrice(Money.trackPrice(new BigDecimal("1500")), POLICY, Instant.parse("2026-12-28T04:00:00Z"));
         given(tracks.findById(draft.getId())).willReturn(Optional.of(draft));
 
         MusicTrackView view = service.getTrack(draft.getId(), CREATOR);
 
-        assertEquals(current.getId(), view.price().id());
         assertEquals(new BigDecimal("1500.00"), view.price().amount());
     }
 

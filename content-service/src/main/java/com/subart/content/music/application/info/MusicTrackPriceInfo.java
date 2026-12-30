@@ -9,11 +9,11 @@ import java.util.UUID;
 
 // 트랙 가격 버전을 추가한 결과. 가격은 고치지 않고 버전을 더한다.
 public record MusicTrackPriceInfo(
-    UUID id,
+    Long id,
     UUID trackId,
     BigDecimal amount,
     Currency currency,
-    UUID policyVersionId,
+    Long policyVersionId,
     Instant effectiveAt,
     Long createdByCreatorId,
     boolean added  // 이번 요청으로 새로 더했으면 true. 지금과 같은 금액이라 그대로면 false

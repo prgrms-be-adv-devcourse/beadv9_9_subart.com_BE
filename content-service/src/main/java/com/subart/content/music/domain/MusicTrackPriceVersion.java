@@ -1,6 +1,5 @@
 package com.subart.content.music.domain;
 
-import com.subart.common.id.UuidV7;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -8,7 +7,6 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Entity
 @Getter
@@ -19,7 +17,8 @@ import java.util.UUID;
 public class MusicTrackPriceVersion {
 
     @Id
-    private UUID id;                        // 주문 항목이 스냅샷으로 참조한다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 주문 항목이 스냅샷으로 참조한다
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "track_id", nullable = false, updatable = false)
@@ -29,7 +28,7 @@ public class MusicTrackPriceVersion {
     private Money price;                    // 소장 가격. 컬럼은 price_amount, currency
 
     @Column(nullable = false)
-    private UUID policyVersionId;           // 가격 정책 버전. policy-service policy_versions.id
+    private Long policyVersionId;           // 가격 정책 버전. policy-service policy_versions.id
 
     @Column(nullable = false)
     private Instant effectiveAt;            // 시행 시각. 같은 트랙에서 겹치지 않는다
@@ -38,8 +37,7 @@ public class MusicTrackPriceVersion {
     private Long createdByCreatorId;        // 가격을 정한 창작자. user-service creator.id
 
     // 트랙의 addPrice만 만든다. 그래서 public을 붙이지 않는다. 만든 뒤에 바꾸는 메서드는 두지 않는다.
-    MusicTrackPriceVersion(MusicTrack track, Money price, UUID policyVersionId, Instant effectiveAt) {
-        this.id = UuidV7.generate();
+    MusicTrackPriceVersion(MusicTrack track, Money price, Long policyVersionId, Instant effectiveAt) {
         this.track = track;
         this.price = price;
         this.policyVersionId = policyVersionId;
@@ -47,7 +45,7 @@ public class MusicTrackPriceVersion {
         this.createdByCreatorId = track.getOwnerCreatorId();    // 가격은 소유 창작자만 정한다
     }
 
-    boolean isSame(Money price, UUID policyVersionId) {
+    boolean isSame(Money price, Long policyVersionId) {
         return this.price.equals(price) && this.policyVersionId.equals(policyVersionId);
     }
 }

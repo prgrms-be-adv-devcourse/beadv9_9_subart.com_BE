@@ -5,11 +5,10 @@ import com.subart.content.music.domain.MusicTrackPriceVersion;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 // 트랙의 현재 가격. 버전 식별자와 금액은 언제나 같은 가격 버전에서 함께 나온다.
 public record MusicTrackPriceView(
-    UUID id,
+    Long id,
     BigDecimal amount,
     Currency currency,
     Instant effectiveAt

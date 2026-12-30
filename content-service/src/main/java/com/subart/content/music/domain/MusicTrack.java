@@ -78,8 +78,11 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     @Column
     private UUID currentAudioVersionId;     // 현재 재생에 쓰는 음원 버전. 공개 전에는 비어 있을 수 있음
 
-    @Column
-    private UUID currentPriceVersionId;     // 현재 판매 가격 버전. 공개 전에는 비어 있을 수 있음
+    // 현재 판매 가격. 아래 priceVersions 가운데 하나다. 공개 전에는 비어 있을 수 있음.
+    // id가 아니라 객체로 가리킨다. 새 가격은 저장해야 id가 생기므로, 저장할 때 Hibernate가 id를 읽어 넣게 한다
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "current_price_version_id")
+    private MusicTrackPriceVersion currentPriceVersion;
 
     @Column
     private Instant publishedAt;            // 처음 공개된 시각
@@ -170,7 +173,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
 
     // 새 가격 버전을 더하고 현재 가격을 그것으로 옮긴다. 있던 버전은 고치지 않는다. 금액의 규칙은 Money가 지킨다.
     // 지금과 같은 금액과 정책이면 더하지 않고 현재 버전을 돌려준다. 같은 요청을 다시 보내도 버전이 늘지 않는다.
-    public MusicTrackPriceVersion addPrice(Money price, UUID policyVersionId, Instant now) {
+    public MusicTrackPriceVersion addPrice(Money price, Long policyVersionId, Instant now) {
         if (price == null || policyVersionId == null || now == null)
             throw new IllegalArgumentException("가격이나 가격 정책 버전, 시각이 없음");
 
@@ -180,15 +183,18 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
         }
         MusicTrackPriceVersion added = new MusicTrackPriceVersion(this, price, policyVersionId, nextEffectiveAt(now));
         priceVersions.add(added);
-        currentPriceVersionId = added.getId();
+        currentPriceVersion = added;
         return added;
     }
 
-    // 현재 가격. 아직 정하지 않았으면 비어 있다. 시행 시각이 아니라 currentPriceVersionId가 정한다.
+    // 현재 가격. 아직 정하지 않았으면 비어 있다. 시행 시각이 아니라 currentPriceVersion이 정한다.
     public Optional<MusicTrackPriceVersion> currentPrice() {
-        return priceVersions.stream()
-            .filter(version -> version.getId().equals(currentPriceVersionId))
-            .findFirst();
+        return Optional.ofNullable(currentPriceVersion);
+    }
+
+    // 현재 가격 버전의 id. 가격을 정하지 않았거나 아직 저장하지 않았으면 null이다.
+    public Long getCurrentPriceVersionId() {
+        return currentPriceVersion == null ? null : currentPriceVersion.getId();
     }
 
     // 공개된 트랙은 누구나 볼 수 있다. 그 밖의 상태는 소유 창작자만 본다. 비회원이면 null을 넘긴다.

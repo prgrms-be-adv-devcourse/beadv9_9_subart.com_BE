@@ -11,7 +11,7 @@ import java.util.UUID;
 // 트랙 가격 버전 응답(F-M06).
 @Schema(description = "트랙 가격")
 public record TrackPriceResponse(
-    @Schema(description = "가격 버전 식별자", example = "0193f2b1-1a2b-7c3d-8e4f-5a6b7c8d9e0f") UUID id,
+    @Schema(description = "가격 버전 식별자", example = "31") Long id,
     @Schema(description = "트랙 식별자", example = "0193f2a5-3b4c-7d5e-8f60-718293a4b5c6") UUID trackId,
     @Schema(description = "소장 가격", example = "1000.00") BigDecimal amount,
     @Schema(description = "통화", example = "KRW") Currency currency,

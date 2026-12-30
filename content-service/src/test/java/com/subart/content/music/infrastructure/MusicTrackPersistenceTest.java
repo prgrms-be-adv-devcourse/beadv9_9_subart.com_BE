@@ -11,6 +11,7 @@ import com.subart.content.music.application.command.UpdateTrackCommand;
 import com.subart.content.music.application.info.MusicTrackPriceInfo;
 import com.subart.content.music.application.view.MusicTrackView;
 import com.subart.content.music.domain.Isrc;
+import com.subart.content.music.domain.Money;
 import com.subart.content.music.domain.MusicArtist;
 import com.subart.content.music.domain.MusicArtistRepository;
 import com.subart.content.music.domain.MusicCreditRole;
@@ -33,12 +34,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -146,10 +149,26 @@ class MusicTrackPersistenceTest {
         MusicTrackPriceInfo second = commandService.addPrice(price("1500"));
 
         MusicTrackView track = queryService.getTrack(trackId, CREATOR);
+        assertNotNull(second.id());
         assertEquals(second.id(), track.price().id());
         assertEquals(new BigDecimal("1500.00"), track.price().amount());
         assertEquals(second.effectiveAt(), track.price().effectiveAt());
         assertEquals(2, countPrices());
+    }
+
+    @Test
+    @DisplayName("한 번도 저장하지 않은 트랙에 가격을 정하고 저장하면 가격의 식별자가 채워지고 그 가격이 현재 가격이다")
+    void savesNewTrackWithPrice() {
+        MusicTrack track = MusicTrack.create(CREATOR, artistId,
+            new MusicTrackDetails("막차", null, null, 3L, null, false, false, AiDisclosure.NOT_DECLARED), List.of());
+        track.addPrice(Money.trackPrice(new BigDecimal("1000")), 1L, Instant.parse("2026-12-29T03:00:00Z"));
+
+        transaction.executeWithoutResult(status -> tracks.save(track));
+
+        assertNotNull(track.getCurrentPriceVersionId());
+        MusicTrackView saved = queryService.getTrack(track.getId(), CREATOR);
+        assertEquals(track.getCurrentPriceVersionId(), saved.price().id());
+        assertEquals(new BigDecimal("1000.00"), saved.price().amount());
     }
 
     @Test
