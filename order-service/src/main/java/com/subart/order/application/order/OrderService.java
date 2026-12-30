@@ -3,7 +3,6 @@ package com.subart.order.application.order;
 import com.subart.common.error.BusinessException;
 import com.subart.order.domain.OrderErrorCode;
 import com.subart.order.domain.order.Order;
-import com.subart.order.domain.order.OrderItem;
 import com.subart.order.domain.order.OrderLine;
 import com.subart.order.domain.order.OrderRepository;
 import com.subart.payment.application.PaymentFacade;
@@ -16,9 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 // 주문 조회와 생성. 생성 절차와 순서의 이유는 docs/order/spec.md 5장에 있다.
 @Service
@@ -51,21 +48,22 @@ public class OrderService {
         if (units.size() != unitIds.size())
             throw new BusinessException(OrderErrorCode.UNIT_NOT_FOR_SALE);
 
-        return transaction.execute(status -> place(memberId, units));
+        List<OrderLine> lines = units.stream()
+                .map(unit -> new OrderLine(unit.unitId(), unit.creatorId(), unit.price(), unit.durationSeconds()))
+                .toList();
+        return transaction.execute(status -> place(memberId, lines));
     }
 
-    private OrderResult place(UUID memberId, List<UnitSnapshot> units) {
-        List<UUID> unitIds = units.stream().map(UnitSnapshot::unitId).toList();
+    private OrderResult place(UUID memberId, List<OrderLine> lines) {
+        List<UUID> unitIds = lines.stream().map(OrderLine::unitId).toList();
         List<Order> pendingOrders = orders.findPendingOrders(memberId, unitIds);
         for (Order pending : pendingOrders) {
-            if (hasSameUnitsAndPrices(pending.getItems(), units))
+            if (pending.hasSameUnitsAndPrices(lines))
                 return new OrderResult(pending, false);
         }
         pendingOrders.forEach(this::replace);
 
-        Order order = Order.create(memberId, units.stream()
-                .map(unit -> new OrderLine(unit.unitId(), unit.creatorId(), unit.price(), unit.durationSeconds()))
-                .toList());
+        Order order = Order.create(memberId, lines);
         orders.save(order);
         // 저장한 뒤에 확인한다. 먼저 확인하면 그 사이에 확정된 결제를 놓친다.
         if (orders.existsRented(memberId, unitIds, Instant.now()))
@@ -79,13 +77,5 @@ public class OrderService {
         if (!payments.failIfReady(order.getId()))
             throw new BusinessException(OrderErrorCode.ORDER_PAYMENT_IN_PROGRESS);
         order.markFailed();
-    }
-
-    private static boolean hasSameUnitsAndPrices(List<OrderItem> items, List<UnitSnapshot> units) {
-        Map<UUID, UnitSnapshot> unitById = units.stream().collect(Collectors.toMap(UnitSnapshot::unitId, unit -> unit));
-        return items.size() == units.size() && items.stream().allMatch(item -> {
-            UnitSnapshot unit = unitById.get(item.getUnitId());
-            return unit != null && unit.price().compareTo(item.getPrice()) == 0;
-        });
     }
 }

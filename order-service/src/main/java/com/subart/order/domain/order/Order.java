@@ -17,7 +17,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 // 주문 한 건. 여러 회차를 묶는다.
 // 애그리거트 루트다. 항목은 여기의 메서드로만 만들고 바꾼다
@@ -87,6 +89,15 @@ public class Order extends AssignedIdEntity<UUID> {
     // 읽기 전용이다. 클래스의 @Getter가 만드는 getter를 대신한다
     public List<OrderItem> getItems() {
         return Collections.unmodifiableList(items);
+    }
+
+    // 회차 구성과 가격이 모두 같은지. 같으면 새로 주문하지 않고 이 주문을 다시 쓴다
+    public boolean hasSameUnitsAndPrices(List<OrderLine> lines) {
+        Map<UUID, BigDecimal> prices = lines.stream().collect(Collectors.toMap(OrderLine::unitId, OrderLine::price));
+        return items.size() == lines.size() && items.stream().allMatch(item -> {
+            BigDecimal price = prices.get(item.getUnitId());
+            return price != null && price.compareTo(item.getPrice()) == 0;
+        });
     }
 
     // 결제가 확정됐다. 항목도 함께 바꾸고 대여가 끝나는 시각을 채운다

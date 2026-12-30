@@ -82,6 +82,24 @@ class OrderTest {
         assertThat(order.getItems()).extracting(OrderItem::getStatus).containsOnly(OrderItemStatus.CANCELED);
     }
 
+    @Test
+    @DisplayName("회차 구성과 가격이 모두 같아야 같은 주문이다. 순서와 소수점 자릿수는 보지 않는다")
+    void comparesUnitsAndPrices() {
+        OrderLine first = line("700");
+        OrderLine second = line("1000");
+        Order order = Order.create(memberId, List.of(first, second));
+
+        assertThat(order.hasSameUnitsAndPrices(List.of(second, first))).isTrue();
+        assertThat(order.hasSameUnitsAndPrices(List.of(first, withPrice(second, "1000.00")))).isTrue();
+        assertThat(order.hasSameUnitsAndPrices(List.of(first, withPrice(second, "900")))).isFalse();
+        assertThat(order.hasSameUnitsAndPrices(List.of(first))).isFalse();
+        assertThat(order.hasSameUnitsAndPrices(List.of(first, line("1000")))).isFalse();
+    }
+
+    private static OrderLine withPrice(OrderLine line, String price) {
+        return new OrderLine(line.unitId(), line.creatorId(), new BigDecimal(price), line.durationSeconds());
+    }
+
     private static List<OrderLine> lines(int count) {
         return Stream.generate(() -> line("700")).limit(count).toList();
     }
