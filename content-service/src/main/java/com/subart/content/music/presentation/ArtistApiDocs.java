@@ -47,7 +47,8 @@ final class ArtistApiDocs {
         """;
 
     static final String CREATOR_ID_HEADER = """
-        요청한 창작자의 식별자(숫자). 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다. \
+        요청한 창작자의 식별자(숫자). 로그인이 붙기 전까지 쓰는 임시 헤더다. \
+        게이트웨이(8080)는 이 헤더를 지우므로 content-service(8082)로 불러야 한다. \
         이름은 대소문자를 가리지 않는다. 없으면 401(`LOGIN_REQUIRED`)이다.""";
 
     static final String EXAMPLE_ARTIST_ID = "3";

@@ -10,6 +10,10 @@ spring:
     gateway:
       server:
         webflux:
+          # 밖에서 들어온 요청자 헤더를 모든 라우트에서 지운다. 지우지 않으면 누구나 남의 창작자 번호를 적어 보낼 수 있다.
+          # creatorId는 임시 헤더다. 로그인이 붙으면 게이트웨이가 확인한 회원 id를 memberId로 넘긴다(#156). 그 전까지 이 헤더가 필요한 요청은 401이다.
+          default-filters:
+            - RemoveRequestHeader=creatorId
           # 위에서부터 검사한다 — 구체적인 경로를 먼저 둔다.
           routes:
             # /units/** 가운데 다른 서비스가 소유한 하위 경로 (content-route 보다 위)
