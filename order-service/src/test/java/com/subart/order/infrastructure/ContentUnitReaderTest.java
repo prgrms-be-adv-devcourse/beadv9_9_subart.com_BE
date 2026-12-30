@@ -78,7 +78,7 @@ class ContentUnitReaderTest {
 
         List<UnitSnapshot> units = reader.findAll(List.of(UNIT_1, UNIT_2));
 
-        assertThat(requested).hasToString("/internal/contents/sellable?unitIds=" + UNIT_1 + "&unitIds=" + UNIT_2);
+        assertThat(requested).hasToString("/internal/contents/units?unitIds=" + UNIT_1 + "&unitIds=" + UNIT_2);
         assertThat(units).containsExactly(
                 new UnitSnapshot(UNIT_1, CREATOR_ID, new BigDecimal("700.00"), 259_200, true),
                 new UnitSnapshot(UNIT_2, CREATOR_ID, null, 259_200, false));
