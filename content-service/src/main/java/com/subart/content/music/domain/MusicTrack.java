@@ -1,9 +1,7 @@
 package com.subart.content.music.domain;
 
 import com.subart.common.error.BusinessException;
-import com.subart.common.id.UuidV7;
 import com.subart.content.common.domain.AiDisclosure;
-import com.subart.content.common.domain.AssignedIdEntity;
 import com.subart.content.common.domain.ControlCharacters;
 import com.subart.content.common.domain.VisibleCharacters;
 import jakarta.persistence.*;
@@ -22,12 +20,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MusicTrack extends AssignedIdEntity<UUID> {
+public class MusicTrack {
 
     public static final String LANGUAGE_FORMAT = "[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}";    // ko, en-US. 요청 검증도 이 형식을 쓴다
 
@@ -38,7 +35,8 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     private static final int MAX_CREDIT_NAME_LENGTH = 100;
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @Column(nullable = false, updatable = false)
     private Long ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
@@ -76,7 +74,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     private MusicPublicationStatus status;  // 게시 상태
 
     @Column
-    private UUID currentAudioVersionId;     // 현재 재생에 쓰는 음원 버전. 공개 전에는 비어 있을 수 있음
+    private Long currentAudioVersionId;     // 현재 재생에 쓰는 음원 버전. 공개 전에는 비어 있을 수 있음
 
     // 현재 판매 가격. 아래 priceVersions 가운데 하나다. 공개 전에는 비어 있을 수 있음.
     // id가 아니라 객체로 가리킨다. 새 가격은 저장해야 id가 생기므로, 저장할 때 Hibernate가 id를 읽어 넣게 한다
@@ -120,7 +118,6 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
             throw new IllegalArgumentException("소유 창작자나 대표 아티스트가 없음");
 
         MusicTrack track = new MusicTrack();
-        track.id = UuidV7.generate();
         track.ownerCreatorId = ownerCreatorId;
         track.primaryArtistId = primaryArtistId;
         track.status = MusicPublicationStatus.DRAFT;

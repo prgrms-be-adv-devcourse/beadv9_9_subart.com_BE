@@ -6,11 +6,10 @@ import com.subart.content.music.domain.MusicTrack;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 // 트랙을 만들거나 고친 결과.
 public record MusicTrackInfo(
-    UUID id,
+    Long id,
     Long ownerCreatorId,
     Long primaryArtistId,
     String title,
@@ -22,7 +21,7 @@ public record MusicTrackInfo(
     boolean explicit,
     AiDisclosure aiDisclosure,
     MusicPublicationStatus status,
-    UUID currentAudioVersionId,
+    Long currentAudioVersionId,
     Long currentPriceVersionId,
     Instant publishedAt,
     long revision,

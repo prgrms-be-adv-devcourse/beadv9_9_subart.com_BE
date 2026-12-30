@@ -33,6 +33,7 @@ class MusicTrackQueryServiceTest {
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
     private static final Long ARTIST = 11L;
+    private static final Long TRACK = 21L;
     private static final Long POLICY = 31L;
 
     @Mock
@@ -51,9 +52,9 @@ class MusicTrackQueryServiceTest {
     @Test
     @DisplayName("소유 창작자는 DRAFT 트랙을 볼 수 있다. 가격을 정하지 않았으면 price가 null이다")
     void ownerReadsDraft() {
-        given(tracks.findById(draft.getId())).willReturn(Optional.of(draft));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(draft));
 
-        MusicTrackView view = service.getTrack(draft.getId(), CREATOR);
+        MusicTrackView view = service.getTrack(TRACK, CREATOR);
 
         assertEquals("첫차", view.title());
         assertNull(view.price());
@@ -64,9 +65,9 @@ class MusicTrackQueryServiceTest {
     void readsCurrentPrice() {
         draft.addPrice(Money.trackPrice(new BigDecimal("1000")), POLICY, Instant.parse("2026-12-28T03:00:00Z"));
         draft.addPrice(Money.trackPrice(new BigDecimal("1500")), POLICY, Instant.parse("2026-12-28T04:00:00Z"));
-        given(tracks.findById(draft.getId())).willReturn(Optional.of(draft));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(draft));
 
-        MusicTrackView view = service.getTrack(draft.getId(), CREATOR);
+        MusicTrackView view = service.getTrack(TRACK, CREATOR);
 
         assertEquals(new BigDecimal("1500.00"), view.price().amount());
     }
@@ -74,9 +75,9 @@ class MusicTrackQueryServiceTest {
     @Test
     @DisplayName("다른 창작자에게 DRAFT 트랙은 없는 트랙이다")
     void hidesDraftFromOtherCreator() {
-        given(tracks.findById(draft.getId())).willReturn(Optional.of(draft));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(draft));
 
-        BusinessException e = assertThrows(BusinessException.class, () -> service.getTrack(draft.getId(), OTHER_CREATOR));
+        BusinessException e = assertThrows(BusinessException.class, () -> service.getTrack(TRACK, OTHER_CREATOR));
 
         assertEquals(MusicErrorCode.TRACK_NOT_FOUND, e.getErrorCode());
     }
@@ -84,9 +85,9 @@ class MusicTrackQueryServiceTest {
     @Test
     @DisplayName("비회원에게 DRAFT 트랙은 없는 트랙이다")
     void hidesDraftFromGuest() {
-        given(tracks.findById(draft.getId())).willReturn(Optional.of(draft));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(draft));
 
-        BusinessException e = assertThrows(BusinessException.class, () -> service.getTrack(draft.getId(), null));
+        BusinessException e = assertThrows(BusinessException.class, () -> service.getTrack(TRACK, null));
 
         assertEquals(MusicErrorCode.TRACK_NOT_FOUND, e.getErrorCode());
     }
@@ -94,9 +95,9 @@ class MusicTrackQueryServiceTest {
     @Test
     @DisplayName("없는 트랙이면 거절한다")
     void rejectsUnknownTrack() {
-        given(tracks.findById(draft.getId())).willReturn(Optional.empty());
+        given(tracks.findById(TRACK)).willReturn(Optional.empty());
 
-        BusinessException e = assertThrows(BusinessException.class, () -> service.getTrack(draft.getId(), CREATOR));
+        BusinessException e = assertThrows(BusinessException.class, () -> service.getTrack(TRACK, CREATOR));
 
         assertEquals(MusicErrorCode.TRACK_NOT_FOUND, e.getErrorCode());
     }

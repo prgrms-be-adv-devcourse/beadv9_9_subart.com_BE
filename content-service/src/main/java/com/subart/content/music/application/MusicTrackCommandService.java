@@ -27,7 +27,6 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 // 트랙 등록과 수정(F-M04), 가격 추가(F-M06).
 @Service
@@ -113,7 +112,7 @@ public class MusicTrackCommandService {
 
     // 고칠 트랙을 읽는다. 트랙을 바꾸는 요청은 모두 여기를 먼저 지난다.
     // 음원을 처리하는 동안 트랙을 잠그는 확인도 음원 업로드 단계에서 여기에 더한다. 트랙을 읽은 뒤에 확인해야 틈이 없다.
-    private MusicTrack trackToEdit(UUID trackId, Long requesterCreatorId) {
+    private MusicTrack trackToEdit(Long trackId, Long requesterCreatorId) {
         MusicTrack track = tracks.findById(trackId)
             .orElseThrow(() -> new BusinessException(MusicErrorCode.TRACK_NOT_FOUND));
         if (!track.getOwnerCreatorId().equals(requesterCreatorId)) {

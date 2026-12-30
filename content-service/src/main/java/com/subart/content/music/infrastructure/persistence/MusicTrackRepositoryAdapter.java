@@ -11,7 +11,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
-import java.util.UUID;
 
 // domain의 MusicTrackRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다.
 @Repository
@@ -28,7 +27,7 @@ class MusicTrackRepositoryAdapter implements MusicTrackRepository {
     }
 
     @Override
-    public Optional<MusicTrack> findById(UUID id) {
+    public Optional<MusicTrack> findById(Long id) {
         return jpaRepository.findById(id);
     }
 
@@ -37,13 +36,13 @@ class MusicTrackRepositoryAdapter implements MusicTrackRepository {
         return jpaRepository.existsByIsrc(isrc);
     }
 
-    // 새 트랙만 save로 넘긴다. 읽어 온 트랙은 Hibernate가 바뀐 곳을 알고 있어서 flush만 하면 된다.
-    // 읽어 온 트랙에도 save를 부르면 새 크레딧마다 DB에 있는지 확인하는 SELECT가 하나씩 더 나간다.
+    // 새 트랙(id가 없다)만 save로 넘긴다. 읽어 온 트랙은 Hibernate가 바뀐 곳을 알고 있어서 flush만 하면 된다.
+    // 읽어 온 트랙에도 save를 부르면 merge가 되어, 새 크레딧과 가격은 복사본이 저장되고 넘긴 객체에는 id가 채워지지 않는다.
     // flush는 SQL을 바로 내보낸다. 커밋 때까지 미루면 충돌이 서비스 밖에서 터져 오류 코드로 바꿀 수 없다.
     @Override
     public void save(MusicTrack track) {
         try {
-            if (track.isNew()) {
+            if (track.getId() == null) {
                 jpaRepository.save(track);
             }
             jpaRepository.flush();

@@ -1,13 +1,12 @@
 package com.subart.content.music.domain;
 
 import java.util.Optional;
-import java.util.UUID;
 
 // 트랙 저장소. 구현은 infrastructure의 어댑터가 한다.
 // 크레딧과 가격 버전의 저장소는 따로 두지 않는다. 트랙과 함께 읽고 저장한다.
 public interface MusicTrackRepository {
 
-    Optional<MusicTrack> findById(UUID id);
+    Optional<MusicTrack> findById(Long id);
 
     // 그 ISRC를 쓰는 트랙이 플랫폼에 이미 있는지.
     boolean existsByIsrc(Isrc isrc);
