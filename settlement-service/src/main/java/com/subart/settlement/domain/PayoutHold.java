@@ -74,6 +74,18 @@ public class PayoutHold {
         return hold;
     }
 
+    // 보류 요청 없이 환불 결과만 온 경우(예치금 환불)에 쓴다.
+    // 어느 환불로 배분을 멈췄는지 기록만 남기고, 처음부터 풀린 보류를 만든다.
+    // now는 정산이 처리한 시각, occurredAt은 환불 결과가 나온 시각이다
+    public static PayoutHold releasedForRefund(Allocation allocation, Long paymentId, Long refundId,
+                                               Instant now, Instant occurredAt) {
+        Objects.requireNonNull(now, "now");
+        PayoutHold hold = forRefund(allocation, paymentId, refundId, occurredAt);
+        hold.isActive = false;
+        hold.releasedAt = now;
+        return hold;
+    }
+
     // 환불 보류의 원천 키. 같은 환불인지 이 값으로 가린다
     public static String refundSourceKey(Long refundId) {
         Objects.requireNonNull(refundId, "refundId");

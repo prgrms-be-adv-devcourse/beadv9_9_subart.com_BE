@@ -159,9 +159,9 @@ Table payout_hold {
   allocation_id bigint [note: '멈춘 배분. 환불 보류는 항상 채운다. 창작자나 결제 전체를 멈추는 보류는 비운다']
   source_key varchar(255) [not null, note: 'REFUND:{refundId}']
   reason_code varchar(255) [not null, note: 'MVP는 REFUND']
-  is_active boolean [not null, note: '보류 중이면 true']
+  is_active boolean [not null, note: '보류 중이면 true. 보류 요청 없이 온 환불 성공으로 남긴 보류는 처음부터 false']
   created_at timestamptz [not null]
-  released_at timestamptz [note: '해제 시각']
+  released_at timestamptz [note: '해제 시각. 보류 요청 없이 온 환불 성공이면 그 결과를 처리한 시각']
   last_event_at timestamptz [not null, note: '마지막으로 반영한 요청·결과가 일어난 시각. 이보다 늦지 않은 것은 반영하지 않는다']
 
   indexes {

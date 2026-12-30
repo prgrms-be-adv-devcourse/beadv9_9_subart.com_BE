@@ -550,15 +550,94 @@ class RefundHoldApiTest {
     }
 
     @Test
-    @DisplayName("보류를 건 적 없는 환불의 결과는 404 REFUND_HOLD_NOT_FOUND이고 배분은 그대로다")
-    void rejectsReleasingWithoutHold() throws Exception {
+    @DisplayName("보류를 건 적 없는 환불의 실패 결과는 404 REFUND_HOLD_NOT_FOUND이고 배분은 그대로다")
+    void rejectsFailedResultWithoutHold() throws Exception {
         Long allocationId = allocate(orderItemId, creatorId, "1000");
 
-        release("SUCCEEDED")
+        release("FAILED")
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("REFUND_HOLD_NOT_FOUND"));
 
         assertThat(allocationStatus(allocationId)).isEqualTo("CALCULATED");
+        assertThat(countHolds(allocationId)).isZero();
+    }
+
+    @Test
+    @DisplayName("보류 요청 없이 환불 성공만 오면 배분은 VOID가 되고, 결제를 적은 풀린 보류가 남는다")
+    void succeededResultWithoutHoldVoidsAllocation() throws Exception {
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
+
+        release("SUCCEEDED")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.orderItemId").value(orderItemId))
+            .andExpect(jsonPath("$.refundId").value(refundId))
+            .andExpect(jsonPath("$.allocationStatus").value("VOID"))
+            .andExpect(jsonPath("$.active").value(false))
+            .andExpect(jsonPath("$.releasedAt").isNotEmpty());
+
+        assertThat(allocationStatus(allocationId)).isEqualTo("VOID");
+        Map<String, Object> row = holdRow(allocationId);
+        assertThat(row.get("payment_id")).isEqualTo(paymentId);
+        assertThat(row.get("creator_id")).isEqualTo(creatorId);
+        assertThat(row.get("source_key")).isEqualTo("REFUND:" + refundId);
+        assertThat(row.get("is_active")).isEqualTo(false);
+        assertThat(row.get("released_at")).isNotNull();
+        assertThat(createSettlement()).isNull();        // 무효가 된 배분은 정산서에 들어가지 않는다
+    }
+
+    @Test
+    @DisplayName("보류 요청 없이 온 환불 성공을 다시 보내도 배분은 VOID 그대로이고 보류는 하나다")
+    void succeededResultWithoutHoldTwiceChangesNothing() throws Exception {
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
+        release("SUCCEEDED").andExpect(status().isOk());
+
+        release("SUCCEEDED")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.allocationStatus").value("VOID"))
+            .andExpect(jsonPath("$.active").value(false));
+
+        assertThat(allocationStatus(allocationId)).isEqualTo("VOID");
+        assertThat(countHolds(allocationId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("확정한(READY) 정산서에 든 배분에 보류 요청 없이 환불 성공이 오면 그 항목만 지급에서 제외된다")
+    void succeededResultWithoutHoldExcludesItemInReadySettlement() throws Exception {
+        Long refunded = allocate(orderItemId, creatorId, "1000");       // 창작자 몫 800
+        Long other = allocate(TestIds.random(), creatorId, "1500");    // 창작자 몫 1200
+        Long settlementId = readySettlement();
+
+        release("SUCCEEDED")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.allocationStatus").value("VOID"));
+
+        assertThat(allocationStatus(refunded)).isEqualTo("VOID");
+        assertThat(settlementStatus(settlementId)).isEqualTo("READY");
+        assertThat(totalAmount(settlementId)).isEqualByComparingTo("1200");
+        assertThat(excludedAllocationIds(settlementId)).containsExactly(refunded);
+
+        payoutService.payDue();
+
+        assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
+        assertThat(paidAmount(settlementId)).isEqualByComparingTo("1200");
+        assertThat(allocationStatus(other)).isEqualTo("SETTLED");
+    }
+
+    @Test
+    @DisplayName("지급이 끝난 배분에 보류 요청 없이 환불 성공이 오면 409 REFUND_HOLD_NOT_ALLOWED이고 배분은 그대로다")
+    void rejectsSucceededResultWithoutHoldForPaidAllocation() throws Exception {
+        Long allocationId = allocate(orderItemId, creatorId, "1000");
+        Long settlementId = readySettlement();
+        payoutService.payDue();
+        assertThat(settlementStatus(settlementId)).isEqualTo("PAID");
+
+        release("SUCCEEDED")
+            .andExpect(status().isConflict())
+            .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("REFUND_HOLD_NOT_ALLOWED"));
+
+        assertThat(allocationStatus(allocationId)).isEqualTo("SETTLED");
+        assertThat(countHolds(allocationId)).isZero();
     }
 
     @Test
@@ -575,6 +654,11 @@ class RefundHoldApiTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         send(PATH + "/release", "{\"orderItemId\": " + orderItemId + ", \"refundId\": " + refundId + ", \"refundResult\": \"FAILED\"}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        // 결제가 없다
+        send(PATH + "/release", "{\"orderItemId\": " + orderItemId + ", \"refundId\": " + refundId
+            + ", \"refundResult\": \"SUCCEEDED\", \"occurredAt\": \"" + FIRST_EVENT + "\"}")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         send(PATH + "/release", releaseBody(orderItemId, refundId, "CANCELLED"))
@@ -647,8 +731,8 @@ class RefundHoldApiTest {
     }
 
     private String releaseBody(Long orderItem, Long refund, String refundResult, Instant occurredAt) {
-        return "{\"orderItemId\": " + orderItem + ", \"refundId\": " + refund + ", \"refundResult\": \"" + refundResult
-            + "\", \"occurredAt\": \"" + occurredAt + "\"}";
+        return "{\"orderItemId\": " + orderItem + ", \"paymentId\": " + paymentId + ", \"refundId\": " + refund
+            + ", \"refundResult\": \"" + refundResult + "\", \"occurredAt\": \"" + occurredAt + "\"}";
     }
 
     private ResultActions send(String path, String body) throws Exception {

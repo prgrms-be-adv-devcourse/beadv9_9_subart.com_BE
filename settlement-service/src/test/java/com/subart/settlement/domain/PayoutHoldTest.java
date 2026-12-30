@@ -43,6 +43,21 @@ class PayoutHoldTest {
     }
 
     @Test
+    @DisplayName("보류 요청 없이 온 환불 결과로는 처음부터 풀린 보류를 만든다")
+    void createsReleasedHoldForRefund() {
+        PayoutHold hold = PayoutHold.releasedForRefund(allocation, PAYMENT_ID, REFUND_ID, RELEASED_AT, REJECTED_AT);
+
+        assertThat(hold.getPaymentId()).isEqualTo(PAYMENT_ID);
+        assertThat(hold.getCreatorId()).isEqualTo(CREATOR_ID);
+        assertThat(hold.getAllocationId()).isEqualTo(allocation.getId());
+        assertThat(hold.getSourceKey()).isEqualTo("REFUND:" + REFUND_ID);
+        assertThat(hold.isActive()).isFalse();
+        assertThat(hold.getReleasedAt()).isEqualTo(RELEASED_AT);
+        assertThat(hold.getLastEventAt()).isEqualTo(REJECTED_AT);
+        assertThat(allocation.getStatus()).isEqualTo(AllocationStatus.CALCULATED);     // 배분의 상태는 바꾸지 않는다
+    }
+
+    @Test
     @DisplayName("보류를 만들어도 배분의 상태는 바뀌지 않는다")
     void doesNotChangeAllocationStatus() {
         PayoutHold.forRefund(allocation, PAYMENT_ID, REFUND_ID, REQUESTED_AT);
