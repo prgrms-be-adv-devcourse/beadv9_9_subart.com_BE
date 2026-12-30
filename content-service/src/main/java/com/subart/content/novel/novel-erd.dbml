@@ -1,7 +1,11 @@
-// Subart v1.22 · 10 소설 도메인 보기 · 2026-12-30
+// Subart v1.23 · 10 소설 도메인 보기 · 2026-12-30
+// 소설 ERD의 원본이다. 소설의 테이블을 바꾸면 이 파일을 고친다. 기획서에는 이 파일의 사본을 넣는다.
 // content-service(subart_content)의 소설 테이블과 함께 쓰는 기록 테이블(outbox_event, inbox_event, api_call_log)을 모은 파일이다.
 // 보는 법: https://dbdiagram.io 에 붙여 넣는다.
 //
+// v1.23에서 달라진 것 (2026-12-30 결정)
+//   1. 시리즈 찜(novel_series_favorite)을 더했다. user-service에 두려던 것을 옮겼다(ND-10). 찜 수는 이벤트 없이 같은 트랜잭션에서 센다. 그래서 inbox_event의 허용값에서 찜 이벤트 두 개와 NOVEL_SERIES_STAT을 뺐다.
+//   2. 회차의 대여 가격은 비울 수 없고 무료 회차는 0원이다(ND-19). V20261230_10과 V20261230_11에서 바꿨다.
 // v1.22에서 달라진 것 (2026-12-30 결정)
 //   1. 이벤트의 번호는 uuid로 둔다. 서비스마다 1부터 매기면 서로 겹치기 때문이다. outbox_event와 inbox_event도 기본 키는 id(bigint)이고, 이벤트의 번호는 겹칠 수 없는 컬럼(event_id)이다.
 //   2. novel_change_history.target_code를 뺀다. 장르와 태그에도 id가 있어 target_id로 가리킨다.
@@ -12,7 +16,7 @@
 //   3. EPUB의 파일 키는 버전 id가 아니라 랜덤 문자열로 만든다.
 //   4. 요청 번호(correlation_id)는 행의 식별자가 아니라 uuid 그대로다.
 //
-// 구현(2026-12-29): novel_genre, novel_tag, novel_series, novel_series_tag, novel_season, novel_unit, novel_unit_version, novel_change_history 8개는 content-service의 마이그레이션 V20261229_1, V20261229_2로 만들고(PR 128) V20261229_3에서 식별자를 bigint로 바꿨다. target_code는 V20261230_9에서 뺐다. 나머지 소설 테이블 6개와 기록 테이블 3개는 쓰는 기능의 이슈에서 만든다.
+// 구현(2026-12-29): novel_genre, novel_tag, novel_series, novel_series_tag, novel_season, novel_unit, novel_unit_version, novel_change_history 8개는 content-service의 마이그레이션 V20261229_1, V20261229_2로 만들고(PR 128) V20261229_3에서 식별자를 bigint로 바꿨다. target_code는 V20261230_9에서 뺐다. 나머지 소설 테이블 7개와 기록 테이블 3개는 쓰는 기능의 이슈에서 만든다.
 // 결정(2026-12-29): 환불은 결제 시각부터 72시간 이내이고 한 번도 열람하지 않았을 때만 된다(POL-05, ND-16).
 // 결정(2026-12-28): ND-01 원고는 EPUB으로 받는다. ND-02 파일은 지금 로컬 폴더에 두고 나중에 S3로 옮긴다. DB에는 파일 키와 해시, 크기만 둔다.
 // 결정(2026-12-28): 감상 기록은 consumption-service에서 다룬다. 여기에는 두지 않는다.
@@ -20,16 +24,16 @@
 // 값이 정해진 컬럼(상태, 종류, 서비스 이름 등)은 Java enum + varchar(255) + CHECK로 관리한다. 값의 기준은 Java enum이다.
 // 값을 늘리거나 빼면 Java enum과 CHECK를 바꾸는 마이그레이션을 같은 PR에 넣는다(2026-12-28 결정).
 // 상태 전이와 불변식은 domain이 검사하고, 여기의 제약은 마지막 방어선이다.
-// 외부 참조(content_report_action, content_report, users, bookmark, cart_item, consumption_progress, consumption_session, order_item, rental_entitlement, creator, series_favorite)는 관계에 쓰는 컬럼만 둔 stub이다. 다른 서비스 테이블에는 FK를 만들지 않는다. 다른 서비스의 id도 같은 팀 결정에 따라 bigint로 적었고, 그 서비스의 코드는 담당자가 바꾼다.
+// 외부 참조(content_report_action, content_report, users, bookmark, cart_item, consumption_progress, consumption_session, order_item, rental_entitlement, creator)는 관계에 쓰는 컬럼만 둔 stub이다. 다른 서비스 테이블에는 FK를 만들지 않는다. 다른 서비스의 id도 같은 팀 결정에 따라 bigint로 적었고, 그 서비스의 코드는 담당자가 바꾼다.
 // novel_reading_eligibility의 원본은 order-service에 있고 이벤트로만 고친다. 작가 필명과 회원 표시 이름은 저장하지 않고 API로 묻는다. 회차의 대여 가격은 novel_unit에 있다.
 // 데이터 변경, 이벤트 송수신, 다른 서비스와 주고받은 API는 DB에 기록하고 지우지 않는다(2026-12-28 결정). 독자의 조회는 서버 로그에 둔다.
 
-Project subart_v1_22_novel {
+Project subart_v1_23_novel {
   database_type: 'PostgreSQL'
   Note: '''
-  Subart v1.22 소설 도메인. 소설 소유 14개 테이블 + 음악과 함께 쓰는 기록 테이블 3개, 외부 참조 11개.
+  Subart v1.23 소설 도메인. 소설 소유 15개 테이블 + 음악과 함께 쓰는 기록 테이블 3개, 외부 참조 10개.
   시리즈 > 시즌 > 회차 > 회차 버전. 독자가 읽는 본문은 언제나 공개된 버전 하나다.
-  애그리거트: NovelSeries(NovelSeason 포함) / NovelUnit / NovelUnitVersion(회차와 별개, 추가만) / NovelReadingEligibility / NovelComment(회차 또는 시리즈) / NovelSeriesReview / NovelBannerPlacement.
+  애그리거트: NovelSeries(NovelSeason 포함) / NovelUnit / NovelUnitVersion(회차와 별개, 추가만) / NovelReadingEligibility / NovelComment(회차 또는 시리즈) / NovelSeriesReview / NovelSeriesFavorite / NovelBannerPlacement.
   기준 정보: NovelGenre, NovelTag. 집계: NovelSeriesStat. 이력: NovelChangeHistory.
   '''
 }
@@ -148,7 +152,6 @@ Enum outbox_event_type {
 
 Enum inbox_consumer {
   NOVEL_READING_ELIGIBILITY [note: '소설 열람 자격에 반영']
-  NOVEL_SERIES_STAT [note: '소설 찜 수에 반영']
   MUSIC_PLAYBACK_ELIGIBILITY [note: '음악 재생 자격에 반영']
 }
 
@@ -157,8 +160,6 @@ Enum inbox_event_type {
   ENTITLEMENT_REFUND_REQUESTED [note: '환불을 요청함. 지금 설계에서는 음악만 받는다']
   ENTITLEMENT_RESTORED [note: '환불이 실패해 되돌림']
   ENTITLEMENT_REVOKED [note: '환불이 끝나 회수함']
-  SERIES_FAVORITED [note: '작품을 찜함']
-  SERIES_UNFAVORITED [note: '찜을 취소함']
 }
 
 Enum api_call_target {
@@ -217,7 +218,7 @@ Table novel_tag {
 }
 
 Table novel_series {
-  id bigint [pk, increment, note: '시리즈 식별자. user-service의 찜과 감상 기록의 이어보기가 가리킨다']
+  id bigint [pk, increment, note: '시리즈 식별자. 감상 기록의 이어보기가 가리킨다']
   owner_creator_id bigint [not null, note: '작품의 주인. user-service creator.id이며 user-service 응답의 creatorId를 넣는다. 만든 뒤에 바뀌지 않는다']
   title varchar(200) [not null, note: '작품 제목']
   description text [note: '선택. 작품 소개']
@@ -287,7 +288,7 @@ Table novel_unit {
   updated_at timestamptz [not null, note: '마지막 변경 시각']
   indexes {
     (season_id, episode_no) [unique, name: 'uq_novel_unit_season_episode_no', note: '한 시즌에서 같은 번호를 두 번 쓰지 못한다. 시즌의 회차 목록에도 쓴다']
-    (status, publish_at) [name: 'ix_novel_unit_publish_at', note: '예약 공개 작업이 공개할 회차를 찾는다. 실제 마이그레이션은 WHERE status = SCHEDULED 부분 인덱스']
+    publish_at [name: 'ix_novel_unit_publish_at', note: '예약 공개 작업이 공개할 회차를 찾는다. 실제 마이그레이션은 WHERE status = SCHEDULED 부분 인덱스']
   }
   checks {
     `episode_no > 0` [name: 'ck_novel_unit_episode_no']
@@ -359,7 +360,7 @@ Table novel_reading_eligibility {
 
 Table novel_series_stat {
   series_id bigint [pk, note: '시리즈 식별자']
-  favorite_count bigint [not null, default: 0, note: '찜 수. user-service의 찜 이벤트로 더하고 뺀다. 뺀 이벤트가 먼저 오면 잠시 0보다 작을 수 있어 CHECK를 두지 않는다']
+  favorite_count bigint [not null, default: 0, note: '찜 수. 찜하거나 취소할 때 novel_series_favorite와 같은 트랜잭션에서 더하고 뺀다']
   review_count bigint [not null, default: 0, note: '보이는 리뷰 수']
   rating_sum bigint [not null, default: 0, note: '보이는 리뷰의 별점을 모두 더한 값. review_count로 나누면 평균이다']
   published_unit_count integer [not null, default: 0, note: '공개된 회차 수']
@@ -370,10 +371,23 @@ Table novel_series_stat {
     last_published_at [name: 'ix_novel_series_stat_last_published']
   }
   checks {
+    `favorite_count >= 0` [name: 'ck_novel_series_stat_favorite_count']
     `review_count >= 0 AND rating_sum BETWEEN review_count AND review_count * 5` [name: 'ck_novel_series_stat_rating']
     `published_unit_count >= 0` [name: 'ck_novel_series_stat_published_units']
   }
   Note: '용어: 시리즈 집계(NovelSeriesStat). 찜순·별점순 순위와 최신순 정렬에 쓰는 수. 작가가 고치는 novel_series와 나누어, 찜이 늘 때마다 작가의 수정이 충돌하지 않게 한다. 조회수는 두지 않는다(v1.18 D-07).'
+}
+
+Table novel_series_favorite {
+  user_id bigint [not null, note: '찜한 회원. user-service users.id']
+  series_id bigint [not null, note: '찜한 시리즈']
+  created_at timestamptz [not null, note: '찜한 시각']
+  indexes {
+    (user_id, series_id) [pk]
+    (user_id, created_at) [name: 'ix_novel_series_favorite_user_created', note: '내가 찜한 작품을 최신순으로 읽는다']
+    series_id [name: 'ix_novel_series_favorite_series']
+  }
+  Note: '용어: 시리즈 찜(NovelSeriesFavorite). 회원 한 명이 시리즈 하나를 한 번만 찜한다. 취소하면 행을 지운다. 찜 수는 novel_series_stat.favorite_count를 본다. 2026-12-30에 user-service에서 옮겼다(ND-10).'
 }
 
 Table novel_comment {
@@ -529,9 +543,9 @@ Table outbox_event {
 Table inbox_event {
   id bigint [pk, increment, note: '행의 식별자. 저장할 때 DB가 매긴다']
   event_id uuid [not null, note: '받은 이벤트의 번호. 보낸 서비스의 outbox_event.event_id']
-  consumer varchar(255) [not null, note: '이벤트를 받아 처리하는 우리 코드가 적는 자기 이름. inbox_consumer의 값: NOVEL_READING_ELIGIBILITY 소설 열람 자격에 반영 / NOVEL_SERIES_STAT 소설 찜 수에 반영 / MUSIC_PLAYBACK_ELIGIBILITY 음악 재생 자격에 반영']
+  consumer varchar(255) [not null, note: '이벤트를 받아 처리하는 우리 코드가 적는 자기 이름. inbox_consumer의 값: NOVEL_READING_ELIGIBILITY 소설 열람 자격에 반영 / MUSIC_PLAYBACK_ELIGIBILITY 음악 재생 자격에 반영']
   source_service varchar(255) [not null, note: '보낸 서비스. 메시지에 담겨 온 이름을 옮겨 적는다. service_name의 값']
-  event_type varchar(255) [not null, note: '이벤트의 종류. 우리가 처리하는 것만 저장한다. inbox_event_type의 값: ENTITLEMENT_GRANTED 대여나 소장이 생김 / ENTITLEMENT_REFUND_REQUESTED 환불을 요청함 / ENTITLEMENT_RESTORED 환불이 실패해 되돌림 / ENTITLEMENT_REVOKED 환불이 끝나 회수함 / SERIES_FAVORITED 작품을 찜함 / SERIES_UNFAVORITED 찜을 취소함']
+  event_type varchar(255) [not null, note: '이벤트의 종류. 우리가 처리하는 것만 저장한다. inbox_event_type의 값: ENTITLEMENT_GRANTED 대여나 소장이 생김 / ENTITLEMENT_REFUND_REQUESTED 환불을 요청함 / ENTITLEMENT_RESTORED 환불이 실패해 되돌림 / ENTITLEMENT_REVOKED 환불이 끝나 회수함']
   aggregate_id bigint [not null, note: '발행 쪽 애그리거트 식별자']
   aggregate_seq bigint [not null, note: '발행 쪽 애그리거트별 순번']
   payload jsonb [not null, note: '받은 본문. 다시 반영하거나 원인을 찾을 때 본다']
@@ -547,9 +561,9 @@ Table inbox_event {
     correlation_id [name: 'ix_inbox_event_correlation']
   }
   checks {
-    `consumer IN ('NOVEL_READING_ELIGIBILITY', 'NOVEL_SERIES_STAT', 'MUSIC_PLAYBACK_ELIGIBILITY')` [name: 'ck_inbox_event_consumer']
+    `consumer IN ('NOVEL_READING_ELIGIBILITY', 'MUSIC_PLAYBACK_ELIGIBILITY')` [name: 'ck_inbox_event_consumer']
     `source_service IN ('USER_SERVICE', 'CONTENT_SERVICE', 'ORDER_SERVICE', 'PAYMENT_SERVICE', 'SETTLEMENT_SERVICE', 'POLICY_SERVICE', 'CONSUMPTION_SERVICE', 'NOTIFICATION_SERVICE')` [name: 'ck_inbox_event_source_service']
-    `event_type IN ('ENTITLEMENT_GRANTED', 'ENTITLEMENT_REFUND_REQUESTED', 'ENTITLEMENT_RESTORED', 'ENTITLEMENT_REVOKED', 'SERIES_FAVORITED', 'SERIES_UNFAVORITED')` [name: 'ck_inbox_event_event_type']
+    `event_type IN ('ENTITLEMENT_GRANTED', 'ENTITLEMENT_REFUND_REQUESTED', 'ENTITLEMENT_RESTORED', 'ENTITLEMENT_REVOKED')` [name: 'ck_inbox_event_event_type']
     `(status IN ('APPLIED', 'IGNORED')) = (processed_at IS NOT NULL)` [name: 'ck_inbox_event_processed']
     `attempt_count >= 0` [name: 'ck_inbox_event_attempt_count']
     `status IN ('RECEIVED', 'APPLIED', 'IGNORED', 'FAILED')` [name: 'ck_inbox_event_status']
@@ -616,7 +630,7 @@ Table bookmark {
 
 Table cart_item {
   id bigint [pk]
-  unit_id bigint
+  unit_id bigint [not null]
   Note: '외부 참조 · order-service cart_item. FK를 만들지 않는다'
 }
 
@@ -634,7 +648,7 @@ Table consumption_session {
 
 Table order_item {
   id bigint [pk]
-  unit_id bigint
+  unit_id bigint [not null]
   Note: '외부 참조 · order-service order_item. FK를 만들지 않는다'
 }
 
@@ -647,11 +661,6 @@ Table rental_entitlement {
 Table creator {
   id bigint [pk]
   Note: '외부 참조 · user-service creator. FK를 만들지 않는다'
-}
-
-Table series_favorite {
-  series_id bigint [not null]
-  Note: '외부 참조 · user-service series_favorite. FK를 만들지 않는다'
 }
 
 // ───────────── 관계 ─────────────
@@ -675,6 +684,7 @@ Ref: novel_comment.hide_action_id > content_report_action.id
 Ref: novel_series_review.hide_action_id > content_report_action.id
 Ref: novel_series_review.(user_id, rental_entitlement_id) > novel_reading_eligibility.(user_id, rental_entitlement_id)
 Ref: novel_banner_placement.series_id > novel_series.id
+Ref: novel_series_favorite.series_id > novel_series.id
 Ref: content_report.unit_id > novel_unit.id
 Ref: content_report.comment_id > novel_comment.id
 Ref: content_report.review_id > novel_series_review.id
@@ -691,7 +701,7 @@ Ref: order_item.unit_id > novel_unit.id
 Ref: rental_entitlement.unit_id > novel_unit.id
 Ref: novel_series_review.user_id > users.id
 Ref: novel_series.owner_creator_id > creator.id
-Ref: series_favorite.series_id > novel_series.id
+Ref: novel_series_favorite.user_id > users.id
 Ref: rental_entitlement.id - novel_reading_eligibility.rental_entitlement_id
 Ref: novel_reading_eligibility.user_id > users.id
 Ref: novel_change_history.actor_user_id > users.id
@@ -729,6 +739,7 @@ TableGroup novel_community {
 TableGroup novel_curation {
   novel_banner_placement
   novel_series_stat
+  novel_series_favorite
 }
 
 TableGroup novel_reading_eligibility {
@@ -756,5 +767,4 @@ TableGroup external_refs {
   order_item
   rental_entitlement
   creator
-  series_favorite
 }
