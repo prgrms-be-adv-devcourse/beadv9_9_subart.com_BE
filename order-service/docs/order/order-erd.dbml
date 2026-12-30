@@ -6,7 +6,7 @@
 // 보는 법: https://dbdiagram.io 에 붙여 넣는다.
 //
 // 규칙
-// - 식별자는 모두 UUID v7이고 객체를 만들 때 넣는다.
+// - 식별자는 모두 bigint이고 저장할 때 DB가 매긴다(IDENTITY). outbox_event의 id만 uuid다.
 // - 금액은 numeric(19,2)다.
 // - enum은 DB에 varchar(255)와 CHECK로 저장한다.
 // - FK는 같은 패키지 안에서만 건다. 결제 패키지와 다른 서비스의 테이블은 식별자만 갖는다.
@@ -31,9 +31,9 @@ Enum order_item_status {
 }
 
 Table cart_item {
-  id uuid [pk]
-  member_id uuid [not null, note: '회원. user-service (FK 없음)']
-  unit_id uuid [not null, note: '회차. content-service (FK 없음)']
+  id bigint [pk]
+  member_id bigint [not null, note: '회원. user-service (FK 없음)']
+  unit_id bigint [not null, note: '회차. content-service (FK 없음)']
   created_at timestamptz [not null, note: '담은 시각']
 
   indexes {
@@ -44,8 +44,8 @@ Table cart_item {
 }
 
 Table orders {
-  id uuid [pk]
-  member_id uuid [not null, note: '회원. user-service (FK 없음)']
+  id bigint [pk]
+  member_id bigint [not null, note: '회원. user-service (FK 없음)']
   order_no varchar(255) [not null, note: '고객 화면과 문의 응대에 쓰는 번호. 한국 날짜와 무작위 8자리. 예: 20261229-7K3M9QXT (Q11)']
   total_amount "numeric(19,2)" [not null, note: '항목 price의 합. 0보다 크다']
   status order_status [not null]
@@ -60,11 +60,11 @@ Table orders {
 }
 
 Table order_item {
-  id uuid [pk]
-  order_id uuid [not null]
-  member_id uuid [not null, note: '회원. user-service (FK 없음). 부분 유니크와 조회를 위해 복사한다']
-  unit_id uuid [not null, note: '회차. content-service (FK 없음)']
-  creator_id uuid [not null, note: '주문 시점의 창작자. user-service (FK 없음)']
+  id bigint [pk]
+  order_id bigint [not null]
+  member_id bigint [not null, note: '회원. user-service (FK 없음). 부분 유니크와 조회를 위해 복사한다']
+  unit_id bigint [not null, note: '회차. content-service (FK 없음)']
+  creator_id bigint [not null, note: '주문 시점의 창작자. user-service (FK 없음)']
   price "numeric(19,2)" [not null, note: '주문 시점의 가격. 0보다 크다']
   duration_seconds bigint [not null, note: '주문 시점의 대여 시간(초). 0보다 크다']
   status order_item_status [not null]
@@ -79,10 +79,10 @@ Table order_item {
 }
 
 Table rental_entitlement {
-  id uuid [pk, note: 'content-service가 rentalEntitlementId로 쓴다']
-  order_item_id uuid [not null]
-  member_id uuid [not null, note: '회원. user-service (FK 없음)']
-  unit_id uuid [not null, note: '회차. content-service (FK 없음)']
+  id bigint [pk, note: 'content-service가 rentalEntitlementId로 쓴다']
+  order_item_id bigint [not null]
+  member_id bigint [not null, note: '회원. user-service (FK 없음)']
+  unit_id bigint [not null, note: '회차. content-service (FK 없음)']
   starts_at timestamptz [not null, note: '결제 확정 시각']
   ends_at timestamptz [not null, note: '대여가 끝나는 시각. starts_at보다 뒤. order_item.ends_at과 같은 값']
   first_read_at timestamptz [note: '첫 열람 시각의 사본. 원본은 content-service. 화면 안내에만 쓴다']
@@ -100,7 +100,7 @@ Table rental_entitlement {
 Table outbox_event {
   id uuid [pk]
   aggregate_type varchar [note: 'PAYMENT, REFUND, RENTAL_ENTITLEMENT. NULL 미정']
-  aggregate_id uuid [note: '결제, 환불, 이용권의 식별자 (FK 없음). NULL 미정']
+  aggregate_id bigint [note: '결제, 환불, 이용권의 식별자 (FK 없음). NULL 미정']
   event_type varchar [note: '결제 확정, 환불 요청·거절·완료, 이용권 생성·복원·회수. NULL 미정']
   payload json [note: '이벤트 내용. NULL 미정']
   published_at timestamptz [note: '발행 시각. 비어 있으면 아직 보내지 않은 것이다']
