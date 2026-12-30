@@ -54,9 +54,11 @@ public class RefundHoldService {
     }
 
     // 환불 결과: 보류를 풀고 배분을 무효(환불 성공) 또는 다시 지급 대상(환불 실패)으로 바꾼다.
+    // 보류 요청 없이 온 환불 성공(예치금 환불)은 보류와 무효를 한 번에 처리한다. paymentId는 이때 남기는 보류에 쓴다.
     // occurredAt은 환불 결과가 나온 시각이다. 이미 반영한 것보다 늦지 않으면 반영하지 않는다
-    public RefundHoldInfo release(Long orderItemId, Long refundId, RefundResult result, Instant occurredAt) {
-        return retryOnceOnConflict(() -> transactionTemplate.execute(status -> releaseAllocation(orderItemId, refundId, result, occurredAt)));
+    public RefundHoldInfo release(Long orderItemId, Long paymentId, Long refundId, RefundResult result, Instant occurredAt) {
+        return retryOnceOnConflict(() -> transactionTemplate.execute(
+            status -> releaseAllocation(orderItemId, paymentId, refundId, result, occurredAt)));
     }
 
     private RefundHoldCreation holdAllocation(Long orderItemId, Long paymentId, Long refundId, Instant occurredAt) {
@@ -120,29 +122,46 @@ public class RefundHoldService {
         allocationRepository.save(allocation);
     }
 
-    private RefundHoldInfo releaseAllocation(Long orderItemId, Long refundId, RefundResult result, Instant occurredAt) {
+    private RefundHoldInfo releaseAllocation(Long orderItemId, Long paymentId, Long refundId, RefundResult result, Instant occurredAt) {
         // 1. 주문 항목의 배분과, 그 환불로 건 보류를 찾는다
         Allocation allocation = findAllocation(orderItemId);
-        PayoutHold hold = payoutHoldRepository.findByAllocationIdAndSourceKey(allocation.getId(), PayoutHold.refundSourceKey(refundId))
-            .orElseThrow(() -> new BusinessException(SettlementErrorCode.REFUND_HOLD_NOT_FOUND));
+        Optional<PayoutHold> found = payoutHoldRepository
+            .findByAllocationIdAndSourceKey(allocation.getId(), PayoutHold.refundSourceKey(refundId));
 
-        // 2. 이미 반영한 것보다 늦지 않은 결과면 그대로 돌려준다(같은 결과가 다시 왔거나, 지난 결과가 늦게 도착했다).
+        // 2. 보류 요청 없이 결과만 온 환불이다(예치금 환불). 성공이면 보류와 무효를 한 번에 처리한다.
+        //    실패면 되돌릴 보류가 없으므로 거절한다
+        if (found.isEmpty()) {
+            if (result != RefundResult.SUCCEEDED) {
+                throw new BusinessException(SettlementErrorCode.REFUND_HOLD_NOT_FOUND);
+            }
+            // 배분을 지급에서 멈춘다. 지급 중이거나 지급이 끝난 배분이면 여기서 거절된다
+            stopPayout(allocation);
+            allocation.markVoid();
+            allocationRepository.save(allocation);
+            // 어느 환불로 무효가 됐는지 풀린 보류로 남긴다. 같은 결과가 다시 오면 이 보류를 찾아 그대로 돌려준다
+            PayoutHold released = payoutHoldRepository.save(
+                PayoutHold.releasedForRefund(allocation, paymentId, refundId, clock.instant(), occurredAt));
+            return RefundHoldInfo.of(released, allocation);
+        }
+        PayoutHold hold = found.get();
+
+        // 3. 이미 반영한 것보다 늦지 않은 결과면 그대로 돌려준다(같은 결과가 다시 왔거나, 지난 결과가 늦게 도착했다).
         //    거절된 뒤 다시 요청한 환불의 보류를, 늦게 도착한 앞선 거절이 풀지 못하게 한다.
         //    이미 푼 보류도 그대로 돌려준다
         if (hold.isStale(occurredAt) || !hold.isActive()) {
             return RefundHoldInfo.of(hold, allocation);
         }
 
-        // 3. 환불 성공이면 배분을 무효로 바꾼다. 정산서에 든 항목은 지급에서 제외한 채로 남는다
+        // 4. 환불 성공이면 배분을 무효로 바꾼다. 정산서에 든 항목은 지급에서 제외한 채로 남는다
         if (result == RefundResult.SUCCEEDED) {
             allocation.markVoid();
         } else {
-            // 4. 환불 실패면 보류하기 전으로 되돌린다
+            // 5. 환불 실패면 보류하기 전으로 되돌린다
             resumePayout(allocation);
         }
         allocationRepository.save(allocation);
 
-        // 5. 보류를 푼다
+        // 6. 보류를 푼다
         hold.release(clock.instant(), occurredAt);
         payoutHoldRepository.save(hold);
         return RefundHoldInfo.of(hold, allocation);
