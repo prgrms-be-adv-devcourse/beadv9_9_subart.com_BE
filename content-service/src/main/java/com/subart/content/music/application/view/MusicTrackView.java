@@ -6,11 +6,10 @@ import com.subart.content.music.domain.MusicTrack;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 // 트랙 조회 결과.
 public record MusicTrackView(
-    UUID id,
+    Long id,
     Long primaryArtistId,
     String title,
     String isrc,

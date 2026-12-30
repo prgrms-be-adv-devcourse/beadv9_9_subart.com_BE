@@ -5,12 +5,11 @@ import com.subart.content.music.domain.MusicTrackPriceVersion;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 // 트랙 가격 버전을 추가한 결과. 가격은 고치지 않고 버전을 더한다.
 public record MusicTrackPriceInfo(
     Long id,
-    UUID trackId,
+    Long trackId,
     BigDecimal amount,
     Currency currency,
     Long policyVersionId,

@@ -1,12 +1,9 @@
 package com.subart.content.music.domain;
 
-import com.subart.common.id.UuidV7;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.util.UUID;
 
 @Entity
 @Getter
@@ -16,7 +13,8 @@ import java.util.UUID;
 public class MusicTrackCredit {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "track_id", nullable = false, updatable = false)
@@ -37,7 +35,6 @@ public class MusicTrackCredit {
 
     // 트랙만 만들고 고친다. 그래서 public을 붙이지 않는다.
     MusicTrackCredit(MusicTrack track, MusicTrackCreditLine line, int sortOrder) {
-        this.id = UuidV7.generate();
         this.track = track;
         this.role = line.role();
         this.displayName = line.displayName();

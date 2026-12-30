@@ -8,12 +8,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 // 트랙 응답(F-M04, F-M08).
 @Schema(description = "트랙")
 public record TrackResponse(
-    @Schema(description = "트랙 식별자", example = "0193f2a5-3b4c-7d5e-8f60-718293a4b5c6") UUID id,
+    @Schema(description = "트랙 식별자", example = "12") Long id,
     @Schema(description = "대표 아티스트의 식별자", example = "3") Long primaryArtistId,
     @Schema(description = "제목", example = "첫차") String title,
     @Schema(description = "국제 표준 녹음 코드. 하이픈 없이 준다. 없으면 null", example = "KRA402600001", nullable = true) String isrc,

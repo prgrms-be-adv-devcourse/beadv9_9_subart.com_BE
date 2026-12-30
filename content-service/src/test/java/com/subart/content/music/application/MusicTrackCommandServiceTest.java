@@ -55,6 +55,7 @@ class MusicTrackCommandServiceTest {
     private static final Long ARTIST = 11L;
     private static final Long GUEST_ARTIST = 12L;
     private static final Long OTHER_ARTIST = 13L;
+    private static final Long TRACK = 21L;
     private static final Long POLICY = 31L;
     private static final Long FOLK = 3L;                // 장르의 id
     private static final Long ROCK = 4L;
@@ -216,7 +217,7 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("수정: 없는 트랙이면 거절한다")
     void updateRejectsUnknownTrack() {
-        given(tracks.findById(track.getId())).willReturn(Optional.empty());
+        given(tracks.findById(TRACK)).willReturn(Optional.empty());
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.update(updateTitle(CREATOR, "막차")));
 
@@ -226,7 +227,7 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("수정: 남의 트랙이면 거절하고 바꾸지 않는다")
     void updateRejectsOtherCreator() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.update(updateTitle(OTHER_CREATOR, "막차")));
 
@@ -238,7 +239,7 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("수정: 제목만 보내면 나머지는 그대로다")
     void updateKeepsWhatIsNotSent() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
 
         MusicTrackInfo info = service.update(updateTitle(CREATOR, "막차"));
 
@@ -254,9 +255,9 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("수정: ISRC, 언어, 가사는 빈 문자열을 보내면 지워지고, 보내지 않은 제목과 장르는 그대로다")
     void updateClearsWithEmptyString() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
 
-        MusicTrackInfo info = service.update(new UpdateTrackCommand(track.getId(), CREATOR, null, "", "", null, "", null, null, null, null));
+        MusicTrackInfo info = service.update(new UpdateTrackCommand(TRACK, CREATOR, null, "", "", null, "", null, null, null, null));
 
         assertEquals("첫차", info.title());
         assertNull(info.isrc());
@@ -268,10 +269,10 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("수정: 가사가 있는 트랙을 연주곡으로만 바꾸면 거절한다")
     void updateRejectsInstWithLyrics() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.update(
-            new UpdateTrackCommand(track.getId(), CREATOR, null, null, null, null, null, true, null, null, null)));
+            new UpdateTrackCommand(TRACK, CREATOR, null, null, null, null, null, true, null, null, null)));
 
         assertEquals(MusicErrorCode.TRACK_INST_LYRICS_NOT_ALLOWED, e.getErrorCode());
         assertFalse(track.isInst());
@@ -281,10 +282,10 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("수정: 지금 쓰는 ISRC와 장르를 그대로 다시 보내면 겹치거나 꺼진 것으로 보지 않는다")
     void updateAcceptsCurrentIsrcAndGenre() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
 
         MusicTrackInfo info = service.update(
-            new UpdateTrackCommand(track.getId(), CREATOR, null, "KRA402600001", null, FOLK, null, null, null, null, null));
+            new UpdateTrackCommand(TRACK, CREATOR, null, "KRA402600001", null, FOLK, null, null, null, null, null));
 
         assertEquals("KRA402600001", info.isrc());
         assertEquals(FOLK, info.genreId());
@@ -293,9 +294,9 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("수정: 빈 크레딧 목록을 보내면 모두 지운다")
     void updateRemovesCredits() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
 
-        MusicTrackInfo info = service.update(new UpdateTrackCommand(track.getId(), CREATOR, null, null, null, null, null, null, null, null, List.of()));
+        MusicTrackInfo info = service.update(new UpdateTrackCommand(TRACK, CREATOR, null, null, null, null, null, null, null, null, List.of()));
 
         assertEquals(0, info.credits().size());
     }
@@ -305,10 +306,10 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("가격: 남의 트랙이면 거절하고 가격을 더하지 않는다")
     void addPriceRejectsOtherCreator() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.addPrice(
-            new AddTrackPriceCommand(track.getId(), OTHER_CREATOR, new BigDecimal("1000"))));
+            new AddTrackPriceCommand(TRACK, OTHER_CREATOR, new BigDecimal("1000"))));
 
         assertEquals(MusicErrorCode.TRACK_NOT_OWNED, e.getErrorCode());
         assertTrue(track.currentPrice().isEmpty());
@@ -318,10 +319,10 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("가격: 규칙에 어긋난 금액이면 거절한다")
     void addPriceRejectsInvalidAmount() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.addPrice(
-            new AddTrackPriceCommand(track.getId(), CREATOR, new BigDecimal("100.5"))));
+            new AddTrackPriceCommand(TRACK, CREATOR, new BigDecimal("100.5"))));
 
         assertEquals(MusicErrorCode.TRACK_PRICE_INVALID, e.getErrorCode());
         verify(tracks, never()).save(any());
@@ -330,10 +331,10 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("가격: 새 가격이면 지금의 정책 버전과 함께 더하고 added가 true다")
     void addPriceAddsVersion() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
         given(pricePolicies.currentVersionId()).willReturn(POLICY);
 
-        MusicTrackPriceInfo info = service.addPrice(new AddTrackPriceCommand(track.getId(), CREATOR, new BigDecimal("1000")));
+        MusicTrackPriceInfo info = service.addPrice(new AddTrackPriceCommand(TRACK, CREATOR, new BigDecimal("1000")));
 
         verify(tracks).save(track);
         assertTrue(info.added());
@@ -345,11 +346,11 @@ class MusicTrackCommandServiceTest {
     @Test
     @DisplayName("가격: 지금과 같은 금액이면 현재 버전을 돌려주고 added가 false다")
     void addPriceKeepsSameAmount() {
-        given(tracks.findById(track.getId())).willReturn(Optional.of(track));
+        given(tracks.findById(TRACK)).willReturn(Optional.of(track));
         given(pricePolicies.currentVersionId()).willReturn(POLICY);
-        service.addPrice(new AddTrackPriceCommand(track.getId(), CREATOR, new BigDecimal("1000")));
+        service.addPrice(new AddTrackPriceCommand(TRACK, CREATOR, new BigDecimal("1000")));
 
-        MusicTrackPriceInfo again = service.addPrice(new AddTrackPriceCommand(track.getId(), CREATOR, new BigDecimal("1000")));
+        MusicTrackPriceInfo again = service.addPrice(new AddTrackPriceCommand(TRACK, CREATOR, new BigDecimal("1000")));
 
         assertFalse(again.added());
         assertEquals(new BigDecimal("1000.00"), again.amount());
@@ -363,6 +364,6 @@ class MusicTrackCommandServiceTest {
     }
 
     private UpdateTrackCommand updateTitle(Long requester, String title) {
-        return new UpdateTrackCommand(track.getId(), requester, title, null, null, null, null, null, null, null, null);
+        return new UpdateTrackCommand(TRACK, requester, title, null, null, null, null, null, null, null, null);
     }
 }

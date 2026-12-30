@@ -9,11 +9,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -41,11 +39,11 @@ class MusicTrackTest {
     // ---- 만들기
 
     @Test
-    @DisplayName("만들면 식별자가 채워지고 DRAFT이며 가격은 아직 없다")
+    @DisplayName("만들면 DRAFT이고 가격은 아직 없다. 식별자는 저장할 때 생기므로 비어 있다")
     void createsDraft() {
         MusicTrack track = MusicTrack.create(OWNER, ARTIST, DETAILS, List.of(COMPOSER));
 
-        assertNotNull(track.getId());
+        assertNull(track.getId());
         assertEquals(OWNER, track.getOwnerCreatorId());
         assertEquals(ARTIST, track.getPrimaryArtistId());
         assertEquals("첫차", track.getTitle());
@@ -214,12 +212,12 @@ class MusicTrackTest {
     @DisplayName("크레딧을 바꿀 때 역할과 이름이 같은 것은 지우지 않고 남겨서 고친다")
     void keepsSameCredit() {
         MusicTrack track = MusicTrack.create(OWNER, ARTIST, DETAILS, List.of(COMPOSER, VOCALIST));
-        UUID vocalistId = track.getCredits().get(1).getId();
+        MusicTrackCredit vocalist = track.getCredits().get(1);
 
         track.replaceCredits(List.of(new MusicTrackCreditLine(MusicCreditRole.VOCALIST, "한새벽", GUEST_ARTIST)));
 
         assertEquals(1, track.getCredits().size());
-        assertEquals(vocalistId, track.getCredits().get(0).getId());
+        assertSame(vocalist, track.getCredits().get(0));
         assertEquals(GUEST_ARTIST, track.getCredits().get(0).getArtistId());
         assertEquals(0, track.getCredits().get(0).getSortOrder());
     }

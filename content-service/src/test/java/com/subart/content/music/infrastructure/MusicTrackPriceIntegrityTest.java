@@ -31,8 +31,8 @@ class MusicTrackPriceIntegrityTest {
 
     // 목 데이터: 트랙 둘과 가격 하나씩
     private static final long ARTIST = 101L;
-    private static final String TRACK_1 = "0193e7d2-0001-7000-8000-000000000001";
-    private static final String TRACK_2 = "0193e7d2-0002-7000-8000-000000000002";
+    private static final long TRACK_1 = 201L;
+    private static final long TRACK_2 = 202L;
     private static final long PRICE_1 = 301L;
     private static final long PRICE_2 = 302L;
     private static final long PRICE_3 = 303L;
@@ -60,7 +60,7 @@ class MusicTrackPriceIntegrityTest {
     @Test
     @DisplayName("트랙의 현재 가격으로 그 트랙의 가격을 가리킬 수 있다")
     void acceptsOwnPrice() {
-        int updated = jdbcTemplate.update("update music_track set current_price_version_id = " + PRICE_1 + " where id = '" + TRACK_1 + "'");
+        int updated = jdbcTemplate.update("update music_track set current_price_version_id = " + PRICE_1 + " where id = " + TRACK_1);
 
         assertEquals(1, updated);
     }
@@ -69,7 +69,7 @@ class MusicTrackPriceIntegrityTest {
     @DisplayName("트랙의 현재 가격으로 다른 트랙의 가격을 가리키면 거부한다")
     void rejectsPriceOfOtherTrack() {
         assertThrows(DataIntegrityViolationException.class, () ->
-            jdbcTemplate.update("update music_track set current_price_version_id = " + PRICE_2 + " where id = '" + TRACK_1 + "'"));
+            jdbcTemplate.update("update music_track set current_price_version_id = " + PRICE_2 + " where id = " + TRACK_1));
     }
 
     // ---- 금액
@@ -80,7 +80,7 @@ class MusicTrackPriceIntegrityTest {
         insertPrice(PRICE_3, TRACK_1, "100");
         insertPrice(PRICE_4, TRACK_1, "1000000");
 
-        assertEquals(3, jdbcTemplate.queryForObject("select count(*) from music_track_price_version where track_id = '" + TRACK_1 + "'", Integer.class));
+        assertEquals(3, jdbcTemplate.queryForObject("select count(*) from music_track_price_version where track_id = " + TRACK_1, Integer.class));
     }
 
     @Test
@@ -119,14 +119,14 @@ class MusicTrackPriceIntegrityTest {
 
     // ---- 목 데이터 넣기
 
-    private void insertTrack(String id, String title) {
+    private void insertTrack(long id, String title) {
         jdbcTemplate.update("insert into music_track (id, owner_creator_id, primary_artist_id, title, genre_id, ai_disclosure, status, created_at, updated_at)"
-            + " values ('" + id + "', 1, " + ARTIST + ", '" + title + "', 3, 'NOT_DECLARED', 'DRAFT', now(), now())");
+            + " values (" + id + ", 1, " + ARTIST + ", '" + title + "', 3, 'NOT_DECLARED', 'DRAFT', now(), now())");
     }
 
     // 시행 시각은 넣을 때마다 달라야 하므로 clock_timestamp()를 쓴다. now()는 한 트랜잭션 안에서 늘 같은 값이다.
-    private void insertPrice(long id, String trackId, String amount) {
+    private void insertPrice(long id, long trackId, String amount) {
         jdbcTemplate.update("insert into music_track_price_version (id, track_id, price_amount, currency, policy_version_id, effective_at, created_by_creator_id)"
-            + " values (" + id + ", '" + trackId + "', ?, 'KRW', 1, clock_timestamp(), 1)", new BigDecimal(amount));
+            + " values (" + id + ", " + trackId + ", ?, 'KRW', 1, clock_timestamp(), 1)", new BigDecimal(amount));
     }
 }

@@ -49,7 +49,7 @@ class MusicTrackApiTest {
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
     private static final Long NOT_A_CREATOR = 3L;
-    private static final Long NOT_EXIST = 999_999L;     // 없는 아티스트
+    private static final Long NOT_EXIST = 999_999L;     // 없는 식별자
 
     @Container
     @ServiceConnection
@@ -66,7 +66,7 @@ class MusicTrackApiTest {
 
     private MockMvc mockMvc;
     private Long artistId;    // CREATOR의 아티스트
-    private String trackId;     // CREATOR의 트랙. 제목 "첫차", 언어 ko, 장르 3(포크), 가사와 작곡 크레딧이 있다
+    private Long trackId;     // CREATOR의 트랙. 제목 "첫차", 언어 ko, 장르 3(포크), 가사와 작곡 크레딧이 있다
 
     @BeforeEach
     void createTrack() throws Exception {
@@ -79,7 +79,7 @@ class MusicTrackApiTest {
         trackId = json(send(post("/music/tracks"), CREATOR, """
             {"primaryArtistId": %s, "title": "첫차", "language": "ko", "genreId": 3, "lyrics": "새벽 네 시의 정류장",
              "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED",
-             "credits": [{"role": "COMPOSER", "displayName": "한새벽"}]}""".formatted(artistId))).get("id").asString();
+             "credits": [{"role": "COMPOSER", "displayName": "한새벽"}]}""".formatted(artistId))).get("id").asLong();
     }
 
     // ---- 등록
@@ -93,7 +93,7 @@ class MusicTrackApiTest {
         JsonNode track = json(response);
 
         assertEquals(201, response.getStatus());
-        assertEquals("/music/tracks/" + track.get("id").asString(), response.getHeader("Location"));
+        assertEquals("/music/tracks/" + track.get("id").asLong(), response.getHeader("Location"));
         assertEquals("막차", track.get("title").asString());
         assertEquals("KRA402600011", track.get("isrc").asString());
         assertFalse(track.get("inst").asBoolean());
@@ -206,7 +206,7 @@ class MusicTrackApiTest {
     }
 
     @Test
-    @DisplayName("조회: 식별자가 UUID가 아니면 400 BAD_REQUEST")
+    @DisplayName("조회: 식별자가 숫자가 아니면 400 BAD_REQUEST")
     void getRejectsMalformedId() throws Exception {
         assertProblem(400, "BAD_REQUEST", send(get("/music/tracks/abc"), CREATOR, null));
     }
@@ -264,7 +264,7 @@ class MusicTrackApiTest {
     @Test
     @DisplayName("수정: 없는 트랙이면 404 TRACK_NOT_FOUND")
     void updateRejectsUnknownTrack() throws Exception {
-        assertProblem(404, "TRACK_NOT_FOUND", send(patch("/music/tracks/" + UUID.randomUUID()), CREATOR, """
+        assertProblem(404, "TRACK_NOT_FOUND", send(patch("/music/tracks/" + NOT_EXIST), CREATOR, """
             {"title": "바뀐 제목"}"""));
     }
 
@@ -305,7 +305,7 @@ class MusicTrackApiTest {
         JsonNode price = json(response);
 
         assertEquals(201, response.getStatus());
-        assertEquals(trackId, price.get("trackId").asString());
+        assertEquals(trackId, price.get("trackId").asLong());
         assertEquals(1000, price.get("amount").asInt());
         assertEquals("KRW", price.get("currency").asString());
 

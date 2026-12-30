@@ -85,7 +85,7 @@ class MusicTrackPersistenceTest {
     private JdbcTemplate jdbcTemplate;
 
     private Long artistId;
-    private UUID trackId;
+    private Long trackId;
 
     @BeforeEach
     void createTrack() {
@@ -157,7 +157,7 @@ class MusicTrackPersistenceTest {
     }
 
     @Test
-    @DisplayName("한 번도 저장하지 않은 트랙에 가격을 정하고 저장하면 가격의 식별자가 채워지고 그 가격이 현재 가격이다")
+    @DisplayName("한 번도 저장하지 않은 트랙에 가격을 정하고 저장하면 식별자가 모두 채워지고 그 가격이 현재 가격이다")
     void savesNewTrackWithPrice() {
         MusicTrack track = MusicTrack.create(CREATOR, artistId,
             new MusicTrackDetails("막차", null, null, 3L, null, false, false, AiDisclosure.NOT_DECLARED), List.of());
@@ -165,6 +165,7 @@ class MusicTrackPersistenceTest {
 
         transaction.executeWithoutResult(status -> tracks.save(track));
 
+        assertNotNull(track.getId());
         assertNotNull(track.getCurrentPriceVersionId());
         MusicTrackView saved = queryService.getTrack(track.getId(), CREATOR);
         assertEquals(track.getCurrentPriceVersionId(), saved.price().id());

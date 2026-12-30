@@ -11,7 +11,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
-import java.util.UUID;
 
 // 트랙 수정 요청(F-M04). 보내지 않은 항목은 바꾸지 않는다.
 // 형식의 맨 앞에 붙인 "|"는 "빈 문자열이거나"라는 뜻이다. 빈 문자열을 보내면 그 항목을 지운다.
@@ -45,7 +44,7 @@ public record UpdateTrackRequest(
     @Size(max = 50) List<@NotNull @Valid TrackCreditRequest> credits
 ) {
 
-    public UpdateTrackCommand toCommand(UUID trackId, Long creatorId) {
+    public UpdateTrackCommand toCommand(Long trackId, Long creatorId) {
         return new UpdateTrackCommand(trackId, creatorId, title, isrc, language, genreId, lyrics, inst, explicit,
             aiDisclosure, credits == null ? null : credits.stream().map(TrackCreditRequest::toCommand).toList());
     }

@@ -55,13 +55,13 @@ final class TrackApiDocs {
     static final String OPTIONAL_CREATOR_ID_HEADER = """
         요청한 창작자의 식별자(숫자). 공개된 트랙을 볼 때는 넣지 않아도 된다. 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다.""";
 
-    static final String EXAMPLE_TRACK_ID = "0193f2a5-3b4c-7d5e-8f60-718293a4b5c6";
+    static final String EXAMPLE_TRACK_ID = "12";
 
     static final String EXAMPLE_BAD_ID = """
         {"detail": "Failed to convert 'trackId' with value: 'abc'", "instance": "/music/tracks/abc", "status": 400, "title": "Bad Request", "code": "BAD_REQUEST"}""";
 
     static final String EXAMPLE_NOT_FOUND = """
-        {"detail": "트랙을 찾을 수 없습니다.", "instance": "/music/tracks/0193f2a5-3b4c-7d5e-8f60-718293a4b5c6", "status": 404, "title": "Not Found", "code": "TRACK_NOT_FOUND"}""";
+        {"detail": "트랙을 찾을 수 없습니다.", "instance": "/music/tracks/12", "status": 404, "title": "Not Found", "code": "TRACK_NOT_FOUND"}""";
 
     static final String EXAMPLE_VALIDATION_FAILED = """
         {"detail": "요청 값이 올바르지 않습니다.", "instance": "/music/tracks", "status": 400, "title": "Bad Request", "code": "VALIDATION_FAILED", "errors": [{"field": "credits[0].displayName", "message": "보이는 글자가 하나 이상 있어야 합니다"}]}""";
@@ -82,13 +82,13 @@ final class TrackApiDocs {
         {"detail": "같은 ISRC를 쓰는 트랙이 이미 있습니다.", "instance": "/music/tracks", "status": 409, "title": "Conflict", "code": "ISRC_DUPLICATED"}""";
 
     static final String EXAMPLE_NOT_OWNED = """
-        {"detail": "이 트랙의 소유자만 할 수 있습니다.", "instance": "/music/tracks/0193f2a5-3b4c-7d5e-8f60-718293a4b5c6", "status": 403, "title": "Forbidden", "code": "TRACK_NOT_OWNED"}""";
+        {"detail": "이 트랙의 소유자만 할 수 있습니다.", "instance": "/music/tracks/12", "status": 403, "title": "Forbidden", "code": "TRACK_NOT_OWNED"}""";
 
     static final String EXAMPLE_EDIT_CONFLICT = """
-        {"detail": "다른 요청이 트랙을 먼저 바꿨습니다. 다시 불러온 뒤 시도해 주세요.", "instance": "/music/tracks/0193f2a5-3b4c-7d5e-8f60-718293a4b5c6", "status": 409, "title": "Conflict", "code": "TRACK_EDIT_CONFLICT"}""";
+        {"detail": "다른 요청이 트랙을 먼저 바꿨습니다. 다시 불러온 뒤 시도해 주세요.", "instance": "/music/tracks/12", "status": 409, "title": "Conflict", "code": "TRACK_EDIT_CONFLICT"}""";
 
     static final String EXAMPLE_PRICE_INVALID = """
-        {"detail": "트랙 가격은 100원 이상 1,000,000원 이하이고 1원 단위여야 합니다.", "instance": "/music/tracks/0193f2a5-3b4c-7d5e-8f60-718293a4b5c6/prices", "status": 400, "title": "Bad Request", "code": "TRACK_PRICE_INVALID"}""";
+        {"detail": "트랙 가격은 100원 이상 1,000,000원 이하이고 1원 단위여야 합니다.", "instance": "/music/tracks/12/prices", "status": 400, "title": "Bad Request", "code": "TRACK_PRICE_INVALID"}""";
 
     private TrackApiDocs() {
     }
