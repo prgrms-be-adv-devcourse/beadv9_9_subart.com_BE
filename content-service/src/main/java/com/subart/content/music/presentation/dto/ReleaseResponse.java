@@ -8,16 +8,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 // 릴리스 응답(F-M02, F-M08).
 @Schema(description = "릴리스")
 public record ReleaseResponse(
-    @Schema(description = "릴리스 식별자") UUID id,
-    @Schema(description = "대표 아티스트") UUID artistId,
+    @Schema(description = "릴리스 식별자") Long id,
+    @Schema(description = "대표 아티스트") Long artistId,
     @Schema(description = "제목") String title,
     @Schema(description = "릴리스 유형") MusicReleaseType releaseType,
-    @Schema(description = "대표 장르 코드") String genreCode,
+    @Schema(description = "대표 장르 id") Long genreId,
     @Schema(description = "소개글") String description,
     @Schema(description = "커버 아트 객체 키") String coverObjectKey,
     @Schema(description = "릴리스 자체의 청소년 유해 표시") boolean explicit,
@@ -34,7 +33,7 @@ public record ReleaseResponse(
             info.artistId(),
             info.title(),
             info.releaseType(),
-            info.genreCode(),
+            info.genreId(),
             info.description(),
             info.coverObjectKey(),
             info.explicit(),
@@ -52,7 +51,7 @@ public record ReleaseResponse(
             view.artistId(),
             view.title(),
             view.releaseType(),
-            view.genreCode(),
+            view.genreId(),
             view.description(),
             view.coverObjectKey(),
             view.explicit(),

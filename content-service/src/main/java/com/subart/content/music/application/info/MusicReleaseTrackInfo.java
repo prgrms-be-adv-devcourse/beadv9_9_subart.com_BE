@@ -2,13 +2,11 @@ package com.subart.content.music.application.info;
 
 import com.subart.content.music.domain.MusicReleaseTrack;
 
-import java.util.UUID;
-
 // 릴리스 수록곡 한 줄.
 public record MusicReleaseTrackInfo(
     short discNo,
     short trackNo,
-    UUID trackId
+    Long trackId
 ) {
 
     public static MusicReleaseTrackInfo from(MusicReleaseTrack entry) {

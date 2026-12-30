@@ -1,7 +1,5 @@
 package com.subart.content.music.domain;
 
-import com.subart.common.id.UuidV7;
-import com.subart.content.common.domain.AssignedIdEntity;
 import com.subart.content.common.domain.StoredObject;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -14,21 +12,21 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MusicRelease extends AssignedIdEntity<UUID> {
+public class MusicRelease {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @Column(nullable = false)
-    private UUID artistId;                  // 대표 아티스트. MusicArtist.id
+    private Long artistId;                  // 대표 아티스트. MusicArtist.id
 
     @Column(nullable = false, updatable = false)
-    private UUID ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
+    private Long ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
 
     @Column(nullable = false, length = 200)
     private String title;
@@ -37,8 +35,8 @@ public class MusicRelease extends AssignedIdEntity<UUID> {
     @Column(nullable = false)
     private MusicReleaseType releaseType;   // 릴리스 유형
 
-    @Embedded
-    private MusicGenreCode genre;           // 선택. 컬럼은 genre_code
+    @Column
+    private Long genreId;                   // 선택. 대표 장르 하나. MusicGenre.id
 
     @Column(columnDefinition = "text")
     private String description;             // 선택. 소개글

@@ -5,8 +5,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.util.UUID;
-
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -23,5 +21,5 @@ public class MusicReleaseTrack {
     private MusicRelease release;           // 소속 릴리스
 
     @Column(nullable = false)
-    private UUID trackId;                   // 수록한 트랙. MusicTrack.id
+    private Long trackId;                   // 수록한 트랙. MusicTrack.id
 }
