@@ -43,6 +43,8 @@ class OrderRepositoryAdapter implements OrderRepository {
     @Override
     public Page<Order> findPage(UUID memberId, int page, int size) {
         Page<Order> found = jpaRepository.findByMemberId(memberId, PageRequest.of(page, size, Sort.by("createdAt", "id").descending()));
+        if (found.isEmpty())
+            return found;
         Map<UUID, Order> withItems = jpaRepository.findWithItems(found.getContent()).stream()
                 .collect(Collectors.toMap(Order::getId, order -> order));
         return found.map(order -> withItems.get(order.getId()));
