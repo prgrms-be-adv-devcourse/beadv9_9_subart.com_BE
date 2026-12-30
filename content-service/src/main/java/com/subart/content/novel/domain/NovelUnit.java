@@ -1,6 +1,5 @@
 package com.subart.content.novel.domain;
 
-import com.subart.content.common.domain.AssignedIdEntity;
 import com.subart.content.common.domain.StoredObject;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -10,7 +9,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
-import java.util.UUID;
 
 // 회차. 공개, 대여, 환불의 단위다. 시리즈 안에 두지 않고 따로 읽고 고친다.
 // 시즌과 원고 버전은 객체가 아니라 id로만 가리킨다.
@@ -20,13 +18,14 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(uniqueConstraints = @UniqueConstraint(
     columnNames = {"season_id", "episode_no"}))
-public class NovelUnit extends AssignedIdEntity<UUID> {
+public class NovelUnit {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다. 주문과 감상 기록이 가리킨다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 주문과 감상 기록이 가리킨다
 
     @Column(nullable = false)
-    private UUID seasonId;                  // 소속 시즌. NovelSeason.id
+    private Long seasonId;                  // 소속 시즌. NovelSeason.id
 
     @Column(nullable = false)
     private int episodeNo;                  // 회차 번호. 시즌마다 1부터 시작한다
@@ -47,7 +46,7 @@ public class NovelUnit extends AssignedIdEntity<UUID> {
     private NovelPublicationStatus status;  // 게시 상태
 
     @Column
-    private UUID publishedVersionId;        // 독자가 읽는 버전. NovelUnitVersion.id. DRAFT일 때만 비어 있다
+    private Long publishedVersionId;        // 독자가 읽는 버전. NovelUnitVersion.id. DRAFT일 때만 비어 있다
 
     @Column
     private Instant publishAt;              // 예약한 공개 시각. SCHEDULED면 필수

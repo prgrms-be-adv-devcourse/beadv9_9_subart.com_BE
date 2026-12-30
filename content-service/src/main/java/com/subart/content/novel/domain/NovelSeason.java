@@ -8,7 +8,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
-import java.util.UUID;
 
 // 시즌. 회차를 묶는 중간 계층이다. 시리즈(NovelSeries) 안에서만 만들고 고친다.
 @Entity
@@ -19,7 +18,8 @@ import java.util.UUID;
 public class NovelSeason {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다. 회차가 이 값을 가리킨다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 회차가 이 값을 가리킨다
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "series_id", nullable = false, updatable = false)

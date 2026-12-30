@@ -1,7 +1,6 @@
 package com.subart.content.novel.domain;
 
 import com.subart.content.common.domain.AiDisclosure;
-import com.subart.content.common.domain.AssignedIdEntity;
 import com.subart.content.common.domain.StoredObject;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -11,7 +10,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.Immutable;
 
 import java.time.Instant;
-import java.util.UUID;
 
 // 회차 버전. EPUB 원고의 개정본이다. 검사를 통과한 파일만 버전이 된다.
 // 회차(NovelUnit) 안에 두지 않고 따로 저장한다. 계속 쌓이는 기록이고 회차와는 id로만 가리킨다.
@@ -21,13 +19,14 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(uniqueConstraints = @UniqueConstraint(
     columnNames = {"unit_id", "version_no"}))
-public class NovelUnitVersion extends AssignedIdEntity<UUID> {
+public class NovelUnitVersion {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다. 감상 세션과 이어보기 위치가 가리킨다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 감상 세션과 이어보기 위치가 가리킨다
 
     @Column(nullable = false)
-    private UUID unitId;                    // 소속 회차. NovelUnit.id
+    private Long unitId;                    // 소속 회차. NovelUnit.id
 
     @Column(nullable = false)
     private int versionNo;                  // 버전 번호. 회차 안에서 1부터 이어진다
@@ -35,7 +34,7 @@ public class NovelUnitVersion extends AssignedIdEntity<UUID> {
     @Embedded
     @AttributeOverride(name = "objectKey", column = @Column(name = "source_object_key", nullable = false))
     @AttributeOverride(name = "checksumSha256", column = @Column(name = "source_checksum_sha256", nullable = false, length = 64))
-    private StoredObject source;            // EPUB 원본 파일
+    private StoredObject source;            // EPUB 원본 파일. 파일 키는 이 행의 id가 아니라 랜덤 문자열로 만든다(id는 저장해야 생긴다)
 
     @Column(nullable = false)
     private long sourceSizeBytes;           // 파일 크기(바이트)
