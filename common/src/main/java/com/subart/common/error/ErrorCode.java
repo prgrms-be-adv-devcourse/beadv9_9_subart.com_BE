@@ -9,4 +9,9 @@ public interface ErrorCode {
     ErrorCategory category();   // 오류의 종류. 응답의 상태 코드가 여기서 정해진다
 
     String message();           // 기본 설명. 응답의 detail로 나간다
+
+    // 메시지 처리 중에 오류가 났을 때의 구분. 중복을 뜻하는 코드만 DUPLICATE로 서비스마다 재정의한다
+    default MessageFailureKind messageFailureKind() {
+        return MessageFailureKind.REJECTED;
+    }
 }
