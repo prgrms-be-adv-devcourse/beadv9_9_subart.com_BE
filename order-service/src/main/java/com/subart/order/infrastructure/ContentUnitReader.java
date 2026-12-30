@@ -14,7 +14,6 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -24,7 +23,7 @@ class ContentUnitReader implements UnitReader {
     private final ContentUnitClient client;
 
     @Override
-    public List<UnitSnapshot> findAll(Collection<UUID> unitIds) {
+    public List<UnitSnapshot> findAll(Collection<Long> unitIds) {
         List<UnitResponse> units;
         try {
             units = client.findUnits(unitIds);
@@ -40,12 +39,12 @@ class ContentUnitReader implements UnitReader {
     }
 
     // 묻지 않은 회차, 겹친 회차, 값이 빠진 판매 회차가 오면 주문을 만들지 않는다.
-    private static void checkContract(Collection<UUID> requested, List<UnitResponse> units) {
+    private static void checkContract(Collection<Long> requested, List<UnitResponse> units) {
         if (units == null || units.contains(null)) {
             log.error("회차 조회 응답이 비어 있음: {}", requested);
             throw new BusinessException(OrderErrorCode.UNIT_LOOKUP_FAILED);
         }
-        Set<UUID> remaining = new HashSet<>(requested);
+        Set<Long> remaining = new HashSet<>(requested);
         for (UnitResponse unit : units) {
             boolean expected = remaining.remove(unit.unitId());
             boolean complete = !unit.onSale()

@@ -16,6 +16,8 @@ interface AllocationJpaRepository extends JpaRepository<Allocation, UUID> {
 
     Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId);
 
+    List<Allocation> findByOrderItemIdOrderByIdAsc(UUID orderItemId);
+
     @Query("select distinct a.creatorId from Allocation a where a.status = :status and a.recognizedAt < :end")
     List<UUID> findCreatorIdsByStatusAndRecognizedAtBefore(@Param("status") AllocationStatus status, @Param("end") Instant end);
 

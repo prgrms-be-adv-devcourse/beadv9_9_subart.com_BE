@@ -184,6 +184,12 @@ class AllocationCommandServiceTest {
             throw new UnsupportedOperationException();
         }
 
+        // 환불 보류에서 쓰는 조회. 이 테스트에서는 부르지 않는다
+        @Override
+        public List<Allocation> findByOrderItemId(UUID orderItemId) {
+            throw new UnsupportedOperationException();
+        }
+
         // 지급에서 쓰는 조회. 이 테스트에서는 부르지 않는다
         @Override
         public List<Allocation> findAllByIds(List<UUID> ids) {

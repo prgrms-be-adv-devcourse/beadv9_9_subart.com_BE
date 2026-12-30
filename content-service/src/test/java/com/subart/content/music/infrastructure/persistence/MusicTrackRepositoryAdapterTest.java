@@ -15,7 +15,6 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -25,8 +24,8 @@ import static org.mockito.BDDMockito.willThrow;
 @ExtendWith(MockitoExtension.class)
 class MusicTrackRepositoryAdapterTest {
 
-    private final MusicTrack track = MusicTrack.create(UUID.randomUUID(), UUID.randomUUID(),
-        new MusicTrackDetails("첫차", null, null, null, null, false, false, AiDisclosure.NOT_DECLARED), List.of());
+    private final MusicTrack track = MusicTrack.create(1L, 11L,
+        new MusicTrackDetails("첫차", null, null, 3L, null, false, false, AiDisclosure.NOT_DECLARED), List.of());
 
     @Mock
     private MusicTrackJpaRepository jpaRepository;

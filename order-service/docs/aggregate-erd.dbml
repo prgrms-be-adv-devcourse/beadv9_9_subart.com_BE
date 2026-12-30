@@ -12,6 +12,9 @@
 // - 빨간 선: 주문과 결제 패키지를 넘는 참조. 식별자만 갖고 DB에도 FK가 없다. 이 파일로 DDL을 만들면 없어야 할 FK가 생기므로 만들지 않는다.
 // - 회원(member_id, creator_id)과 회차(unit_id)는 다른 서비스의 애그리거트라 선을 그리지 않는다.
 //
+// 식별자
+// - 주문 쪽은 bigint(Java Long)다. 결제 쪽은 결제 담당이 정하기 전이라 uuid로 남아 있다. aggregate-erd.png의 자료형은 바꾸기 전의 것이다.
+//
 // 상태
 // - 주문 쪽(Order, RentalEntitlement, CartItem): 구현한 경계다. 이용권은 생성만 있고 회수와 첫 열람 기록은 아직 없다.
 // - 결제 쪽(Payment, Refund, Wallet): 제안이다. 결제 담당 확인 전이고 테이블도 아직 없다.
@@ -67,9 +70,9 @@ Enum order_item_status {
 }
 
 Table cart_item [headercolor: #2F6DB5] {
-  id uuid [pk]
-  member_id uuid [not null]
-  unit_id uuid [not null]
+  id bigint [pk]
+  member_id bigint [not null]
+  unit_id bigint [not null]
   created_at timestamptz [not null]
 
   indexes {
@@ -80,8 +83,8 @@ Table cart_item [headercolor: #2F6DB5] {
 }
 
 Table orders [headercolor: #2F6DB5] {
-  id uuid [pk]
-  member_id uuid [not null]
+  id bigint [pk]
+  member_id bigint [not null]
   order_no varchar(255) [not null]
   total_amount "numeric(19,2)" [not null, note: '항목 price의 합']
   status order_status [not null]
@@ -96,11 +99,11 @@ Table orders [headercolor: #2F6DB5] {
 }
 
 Table order_item [headercolor: #8A8F98] {
-  id uuid [pk, note: '환불과 이용권이 이 식별자로 가리킨다']
-  order_id uuid [not null]
-  member_id uuid [not null]
-  unit_id uuid [not null]
-  creator_id uuid [not null]
+  id bigint [pk, note: '환불과 이용권이 이 식별자로 가리킨다']
+  order_id bigint [not null]
+  member_id bigint [not null]
+  unit_id bigint [not null]
+  creator_id bigint [not null]
   price "numeric(19,2)" [not null]
   duration_seconds bigint [not null]
   status order_item_status [not null]
@@ -115,10 +118,10 @@ Table order_item [headercolor: #8A8F98] {
 }
 
 Table rental_entitlement [headercolor: #2F6DB5] {
-  id uuid [pk]
-  order_item_id uuid [not null]
-  member_id uuid [not null]
-  unit_id uuid [not null]
+  id bigint [pk]
+  order_item_id bigint [not null]
+  member_id bigint [not null]
+  unit_id bigint [not null]
   starts_at timestamptz [not null]
   ends_at timestamptz [not null, note: 'order_item.ends_at과 같은 값']
   first_read_at timestamptz
@@ -136,7 +139,7 @@ Table rental_entitlement [headercolor: #2F6DB5] {
 Table outbox_event [headercolor: #C9CDD3] {
   id uuid [pk]
   aggregate_type varchar [note: 'PAYMENT, REFUND, RENTAL_ENTITLEMENT']
-  aggregate_id uuid [note: 'aggregate_type이 가리키는 루트의 식별자. 대상이 여럿이라 선을 그리지 않는다']
+  aggregate_id bigint [note: 'aggregate_type이 가리키는 루트의 식별자. 대상이 여럿이라 선을 그리지 않는다']
   event_type varchar
   payload json
   published_at timestamptz

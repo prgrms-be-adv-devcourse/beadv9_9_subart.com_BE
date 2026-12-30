@@ -11,6 +11,9 @@ public interface AllocationRepository {
     // 주문 항목 한 건은 창작자별로 배분이 하나다. 이미 배분했는지 볼 때 쓴다
     Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId);
 
+    // 주문 항목 한 건의 배분. 주문 항목 하나에 창작자가 한 명이라 보통 한 건이다. 환불 보류를 걸 배분을 찾을 때 쓴다
+    List<Allocation> findByOrderItemId(UUID orderItemId);
+
     // 월 정산에 넣을 배분이 있는 창작자. 인식 시각이 end보다 앞인 CALCULATED 배분을 가진 창작자다
     List<UUID> findCreatorIdsWithCalculatedBefore(Instant end);
 

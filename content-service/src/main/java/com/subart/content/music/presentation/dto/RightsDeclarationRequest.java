@@ -6,8 +6,6 @@ import com.subart.content.music.domain.MusicTrustSociety;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
-import java.util.UUID;
-
 // 권리 확인 내용(F-M04). 음원 버전을 만들 때와 다시 낼 때 같이 쓴다.
 @Schema(description = "권리 확인")
 public record RightsDeclarationRequest(
@@ -25,7 +23,7 @@ public record RightsDeclarationRequest(
             samplesCleared, releasedElsewhere, Boolean.TRUE.equals(priorReleaseAcknowledged));
     }
 
-    public DeclareRightsCommand toCommand(UUID trackId, UUID audioVersionId, UUID creatorId) {
+    public DeclareRightsCommand toCommand(Long trackId, Long audioVersionId, Long creatorId) {
         return new DeclareRightsCommand(trackId, audioVersionId, creatorId, toCommand());
     }
 }

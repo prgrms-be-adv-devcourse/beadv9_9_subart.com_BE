@@ -28,7 +28,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.UUID;
 
 // 아티스트 등록, 수정, 조회(F-M01, F-M08).
 // 요청을 Command로 바꿔 서비스에 넘기고, 결과(Info, View)를 응답으로 바꾼다. 규칙은 여기서 판단하지 않는다.
@@ -48,7 +47,7 @@ public class MusicArtistController {
     @Operation(operationId = "getArtist", summary = "아티스트 조회", description = ArtistApiDocs.GET_DESCRIPTION)
     @ApiResponse(responseCode = "200", description = "아티스트",
         content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ArtistResponse.class)))
-    @ApiResponse(responseCode = "400", description = "`artistId`가 UUID 형식이 아니다. `code`는 `BAD_REQUEST`",
+    @ApiResponse(responseCode = "400", description = "`artistId`가 숫자가 아니다. `code`는 `BAD_REQUEST`",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = @ExampleObject(name = "BAD_REQUEST", value = ArtistApiDocs.EXAMPLE_BAD_ID)))
     @ApiResponse(responseCode = "404", description = "그 식별자의 아티스트가 없다. `code`는 `ARTIST_NOT_FOUND`",
@@ -56,8 +55,8 @@ public class MusicArtistController {
             examples = @ExampleObject(name = "ARTIST_NOT_FOUND", value = ArtistApiDocs.EXAMPLE_NOT_FOUND)))
     @GetMapping("/{artistId}")
     public ArtistResponse get(
-            @Parameter(description = "아티스트 식별자(UUID)", example = ArtistApiDocs.EXAMPLE_ARTIST_ID)
-            @PathVariable UUID artistId) {
+            @Parameter(description = "아티스트 식별자(숫자)", example = ArtistApiDocs.EXAMPLE_ARTIST_ID)
+            @PathVariable Long artistId) {
         return ArtistResponse.from(artistQueryService.getArtist(artistId));
     }
 
@@ -69,10 +68,10 @@ public class MusicArtistController {
     @ApiResponse(responseCode = "400", description = """
         요청이 규칙에 맞지 않는다. `code`로 구분한다.
         - `VALIDATION_FAILED`: 항목의 형식이 틀렸다. 어떤 항목인지 `errors`에 있다. 활동명에 보이는 글자가 없거나 100자를 넘는다, \
-        소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, 줄바꿈과 탭이 아닌 제어 문자가 있다
-        - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르 코드가 두 번 들어 있다
-        - `GENRE_NOT_SELECTABLE`: 없는 장르 코드이거나 꺼 둔 장르다
-        - `BAD_REQUEST`: 본문이 JSON이 아니거나 `creatorId`가 UUID 형식이 아니다""",
+        소개가 1,000자를 넘는다, 장르가 3개를 넘는다, 줄바꿈과 탭이 아닌 제어 문자가 있다
+        - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르가 두 번 들어 있다
+        - `GENRE_NOT_SELECTABLE`: 없는 장르이거나 꺼 둔 장르다
+        - `BAD_REQUEST`: 본문이 JSON이 아니거나 `creatorId`, `genreIds`가 숫자가 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = ArtistApiDocs.EXAMPLE_VALIDATION_FAILED),
@@ -92,7 +91,7 @@ public class MusicArtistController {
     @PostMapping
     public ResponseEntity<ArtistResponse> create(
             @Parameter(description = ArtistApiDocs.CREATOR_ID_HEADER, example = ArtistApiDocs.EXAMPLE_CREATOR_ID)
-            @RequestHeader UUID creatorId,
+            @RequestHeader Long creatorId,
             @Valid @RequestBody CreateArtistRequest request) {
         MusicArtistInfo info = artistCommandService.create(request.toCommand(creatorId));
         return ResponseEntity
@@ -106,10 +105,10 @@ public class MusicArtistController {
     @ApiResponse(responseCode = "400", description = """
         요청이 규칙에 맞지 않는다. `code`로 구분한다.
         - `VALIDATION_FAILED`: 항목의 형식이 틀렸다. 어떤 항목인지 `errors`에 있다. 활동명에 보이는 글자가 없거나 100자를 넘는다, \
-        소개가 1,000자를 넘는다, 장르가 3개를 넘거나 코드의 형식이 아니다, 줄바꿈과 탭이 아닌 제어 문자가 있다
-        - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르 코드가 두 번 들어 있다
-        - `GENRE_NOT_SELECTABLE`: 새로 넣은 코드가 없는 장르이거나 꺼 둔 장르다
-        - `BAD_REQUEST`: 본문이 JSON이 아니거나 `artistId`, `creatorId`가 UUID 형식이 아니다""",
+        소개가 1,000자를 넘는다, 장르가 3개를 넘는다, 줄바꿈과 탭이 아닌 제어 문자가 있다
+        - `ARTIST_GENRE_LIMIT_EXCEEDED`: 같은 장르가 두 번 들어 있다
+        - `GENRE_NOT_SELECTABLE`: 새로 넣은 장르가 없거나 꺼 둔 장르다
+        - `BAD_REQUEST`: 본문이 JSON이 아니거나 `artistId`, `creatorId`, `genreIds`가 숫자가 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = ArtistApiDocs.EXAMPLE_VALIDATION_FAILED),
@@ -129,10 +128,10 @@ public class MusicArtistController {
             examples = @ExampleObject(name = "ARTIST_NAME_DUPLICATED", value = ArtistApiDocs.EXAMPLE_NAME_DUPLICATED)))
     @PatchMapping("/{artistId}")
     public ArtistResponse update(
-            @Parameter(description = "아티스트 식별자(UUID)", example = ArtistApiDocs.EXAMPLE_ARTIST_ID)
-            @PathVariable UUID artistId,
+            @Parameter(description = "아티스트 식별자(숫자)", example = ArtistApiDocs.EXAMPLE_ARTIST_ID)
+            @PathVariable Long artistId,
             @Parameter(description = ArtistApiDocs.CREATOR_ID_HEADER, example = ArtistApiDocs.EXAMPLE_CREATOR_ID)
-            @RequestHeader UUID creatorId,
+            @RequestHeader Long creatorId,
             @Valid @RequestBody UpdateArtistRequest request) {
         return ArtistResponse.from(artistCommandService.update(request.toCommand(artistId, creatorId)));
     }

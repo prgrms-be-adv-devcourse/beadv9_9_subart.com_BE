@@ -13,7 +13,6 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,34 +23,24 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MusicArtistTest {
 
     // 목 데이터
-    private static final UUID OWNER = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77");
-    private static final MusicGenreCode FOLK = new MusicGenreCode("folk");
-    private static final MusicGenreCode ROCK = new MusicGenreCode("rock");
-    private static final MusicGenreCode JAZZ = new MusicGenreCode("jazz");
-    private static final MusicGenreCode POP = new MusicGenreCode("pop");
+    private static final Long OWNER = 1L;
+    private static final Long FOLK = 3L;
+    private static final Long ROCK = 4L;
+    private static final Long JAZZ = 11L;
+    private static final Long POP = 5L;
 
     // ---- 만들기
 
     @Test
-    @DisplayName("만들면 식별자(UUID v7)가 채워지고 소유 창작자, 활동명, 소개, 장르가 들어간다")
+    @DisplayName("만들면 소유 창작자, 활동명, 소개, 장르가 들어간다. 식별자는 저장할 때 생기므로 비어 있다")
     void createsArtist() {
         MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", "늦은 밤의 포크", List.of(FOLK, ROCK));
 
-        assertThat(artist.getId()).isNotNull();
-        assertThat(artist.getId().version()).isEqualTo(7);
+        assertThat(artist.getId()).isNull();
         assertThat(artist.getOwnerCreatorId()).isEqualTo(OWNER);
         assertThat(artist.getName()).isEqualTo("새벽 라디오");
         assertThat(artist.getBio()).isEqualTo("늦은 밤의 포크");
-        assertThat(artist.getGenres()).containsExactlyInAnyOrder(FOLK, ROCK);
-    }
-
-    @Test
-    @DisplayName("만들 때마다 식별자가 다르다")
-    void createsDistinctIds() {
-        MusicArtist first = MusicArtist.create(OWNER, "새벽 라디오", null, List.of());
-        MusicArtist second = MusicArtist.create(OWNER, "한낮 라디오", null, List.of());
-
-        assertThat(first.getId()).isNotEqualTo(second.getId());
+        assertThat(artist.getGenreIds()).containsExactlyInAnyOrder(FOLK, ROCK);
     }
 
     @Test
@@ -60,7 +49,7 @@ class MusicArtistTest {
         MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", null, List.of());
 
         assertThat(artist.getBio()).isNull();
-        assertThat(artist.getGenres()).isEmpty();
+        assertThat(artist.getGenreIds()).isEmpty();
     }
 
     // ---- 소유 창작자
@@ -215,7 +204,7 @@ class MusicArtistTest {
     @Test
     @DisplayName("장르는 3개까지 받고 4개는 받지 않는다")
     void limitsGenreCount() {
-        assertThat(MusicArtist.create(OWNER, "새벽 라디오", null, List.of(FOLK, ROCK, JAZZ)).getGenres()).hasSize(3);
+        assertThat(MusicArtist.create(OWNER, "새벽 라디오", null, List.of(FOLK, ROCK, JAZZ)).getGenreIds()).hasSize(3);
         assertErrorCode(() -> MusicArtist.create(OWNER, "새벽 라디오", null, List.of(FOLK, ROCK, JAZZ, POP)),
             MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
     }
@@ -223,7 +212,7 @@ class MusicArtistTest {
     @Test
     @DisplayName("같은 장르를 두 번 넣으면 받지 않는다")
     void rejectsDuplicatedGenres() {
-        assertErrorCode(() -> MusicArtist.create(OWNER, "새벽 라디오", null, List.of(FOLK, new MusicGenreCode("folk"))),
+        assertErrorCode(() -> MusicArtist.create(OWNER, "새벽 라디오", null, List.of(FOLK, FOLK)),
             MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
     }
 
@@ -243,7 +232,7 @@ class MusicArtistTest {
 
         artist.changeGenres(List.of(ROCK, JAZZ));
 
-        assertThat(artist.getGenres()).containsExactlyInAnyOrder(ROCK, JAZZ);
+        assertThat(artist.getGenreIds()).containsExactlyInAnyOrder(ROCK, JAZZ);
     }
 
     @Test
@@ -253,7 +242,7 @@ class MusicArtistTest {
 
         artist.changeGenres(List.of());
 
-        assertThat(artist.getGenres()).isEmpty();
+        assertThat(artist.getGenreIds()).isEmpty();
     }
 
     @Test
@@ -265,7 +254,7 @@ class MusicArtistTest {
         assertErrorCode(() -> artist.changeGenres(List.of(ROCK, ROCK)), MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
         assertThatThrownBy(() -> artist.changeGenres(null)).isInstanceOf(IllegalArgumentException.class);
 
-        assertThat(artist.getGenres()).containsExactly(FOLK);
+        assertThat(artist.getGenreIds()).containsExactly(FOLK);
     }
 
     @Test
@@ -273,23 +262,23 @@ class MusicArtistTest {
     void exposesGenresReadOnly() {
         MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", null, List.of(FOLK, ROCK, JAZZ));
 
-        assertThatThrownBy(() -> artist.getGenres().add(POP)).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> artist.getGenres().remove(FOLK)).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> artist.getGenres().clear()).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> artist.getGenreIds().add(POP)).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> artist.getGenreIds().remove(FOLK)).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> artist.getGenreIds().clear()).isInstanceOf(UnsupportedOperationException.class);
 
-        assertThat(artist.getGenres()).containsExactlyInAnyOrder(FOLK, ROCK, JAZZ);
+        assertThat(artist.getGenreIds()).containsExactlyInAnyOrder(FOLK, ROCK, JAZZ);
     }
 
     @Test
     @DisplayName("넘긴 목록을 나중에 바꿔도 아티스트의 장르는 그대로다")
     void copiesGivenGenres() {
-        List<MusicGenreCode> given = new ArrayList<>(List.of(FOLK, ROCK));
+        List<Long> given = new ArrayList<>(List.of(FOLK, ROCK));
         MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", null, given);
 
         given.add(JAZZ);
         given.add(POP);
 
-        assertThat(artist.getGenres()).containsExactlyInAnyOrder(FOLK, ROCK);
+        assertThat(artist.getGenreIds()).containsExactlyInAnyOrder(FOLK, ROCK);
     }
 
     private static void assertErrorCode(ThrowingCallable action, ErrorCode expected) {

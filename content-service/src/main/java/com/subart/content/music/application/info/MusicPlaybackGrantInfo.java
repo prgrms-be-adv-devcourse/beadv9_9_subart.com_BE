@@ -4,14 +4,13 @@ import com.subart.content.music.domain.MusicPlaybackGrant;
 import com.subart.content.music.domain.MusicPlaybackScope;
 
 import java.time.Instant;
-import java.util.UUID;
 
 // 재생 허가를 발급한 결과.
 public record MusicPlaybackGrantInfo(
-    UUID id,
-    UUID userId,
-    UUID trackId,
-    UUID audioVersionId,
+    Long id,
+    Long userId,
+    Long trackId,
+    Long audioVersionId,
     MusicPlaybackScope scope,
     String resourcePath,
     Instant expiresAt,

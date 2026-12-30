@@ -3,14 +3,12 @@ package com.subart.content.music.application.info;
 import com.subart.content.music.domain.MusicCreditRole;
 import com.subart.content.music.domain.MusicTrackCredit;
 
-import java.util.UUID;
-
 // 트랙 크레딧 한 줄.
 public record MusicTrackCreditInfo(
-    UUID id,
+    Long id,
     MusicCreditRole role,
     String displayName,
-    UUID artistId,  // 플랫폼 아티스트일 때만 있다
+    Long artistId,  // 플랫폼 아티스트일 때만 있다
     short sortOrder
 ) {
 

@@ -208,7 +208,7 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 대여 중인지를 이용�
 
 | 필요한 값 | 지금 상태 | 임시 |
 |---|---|---|
-| 회원 식별자 | 로그인 헤더가 정해지지 않았다 (이슈 39, Q14) | `memberId` 헤더(UUID). 음악의 `creatorId`와 같은 방식이며 개발 단계에서만 쓴다 |
+| 회원 식별자 | 로그인 헤더가 정해지지 않았다 (이슈 39, Q14) | `memberId` 헤더(숫자). 음악의 `creatorId`와 같은 방식이며 개발 단계에서만 쓴다 |
 | 회차의 판매 여부, 창작자, 가격, 대여 시간 | 가격은 `content-service`가 회차 정보와 함께 갖는다 (Q29). 조회 API는 [이슈 117](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/117)에서 만든다. 대여 시간의 값은 미정이다 (Q10) | 없음. `ContentUnitReader`가 `GET /internal/contents/sellable`을 부른다 |
 
 `UnitReader`가 돌려주는 값: `unitId`, `creatorId`, `price`, `durationSeconds`, `onSale`. 무료 회차는 `onSale = false`로 본다. (제안)

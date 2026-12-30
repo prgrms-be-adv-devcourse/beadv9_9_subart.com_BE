@@ -14,8 +14,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
-
 // 결제가 알린 결과를 주문에 반영한다. 계약은 docs/order/spec.md 7장에 있다.
 // 결제의 트랜잭션에 참여해서, 여기서 예외가 나면 결제까지 함께 롤백된다. 비동기나 커밋 뒤 실행으로 바꾸면 돈만 빠지고 주문이 남을 수 있다.
 @Component
@@ -48,7 +46,7 @@ class PaymentResultListener {
         order.markFailed();
     }
 
-    private Order findOrder(UUID orderId) {
+    private Order findOrder(Long orderId) {
         return orders.findById(orderId)
                 .orElseThrow(() -> new IllegalStateException("결제 결과를 받았지만 주문이 없음: " + orderId));
     }

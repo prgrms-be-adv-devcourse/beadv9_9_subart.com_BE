@@ -9,13 +9,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 // 음원 버전 응답(F-M03). 처리 상태, 반려 사유, 측정값을 알려 준다.
 @Schema(description = "음원 버전")
 public record AudioVersionResponse(
-    @Schema(description = "음원 버전 식별자") UUID id,
-    @Schema(description = "트랙") UUID trackId,
+    @Schema(description = "음원 버전 식별자") Long id,
+    @Schema(description = "트랙") Long trackId,
     @Schema(description = "트랙 안의 버전 번호") int versionNo,
     @Schema(description = "처리 상태") MusicAudioVersionStatus status,
     @Schema(description = "반려 사유") MusicAudioRejectionReason rejectionReason,

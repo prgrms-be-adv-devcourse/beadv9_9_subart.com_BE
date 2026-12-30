@@ -1,8 +1,6 @@
 package com.subart.content.music.domain;
 
 import com.subart.common.error.BusinessException;
-import com.subart.common.id.UuidV7;
-import com.subart.content.common.domain.AssignedIdEntity;
 import com.subart.content.common.domain.ControlCharacters;
 import com.subart.content.common.domain.VisibleCharacters;
 import jakarta.persistence.*;
@@ -19,7 +17,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 
 @Entity
 @Getter
@@ -27,17 +24,18 @@ import java.util.UUID;
 @Table(uniqueConstraints = @UniqueConstraint(
     name = "uq_music_artist_owner_name",
     columnNames = {"owner_creator_id", "name"}))
-public class MusicArtist extends AssignedIdEntity<UUID> {
+public class MusicArtist {
 
     private static final int MAX_NAME_LENGTH = 100;
     private static final int MAX_BIO_LENGTH = 1000;    // 초기값
     private static final int MAX_GENRES = 3;     // BR-M22. 초기값
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @Column(name = "owner_creator_id", nullable = false, updatable = false)
-    private UUID ownerCreatorId;            // user-service creator.id
+    private Long ownerCreatorId;            // user-service creator.id
 
     @Column(nullable = false, length = 100) // 같은 크리에이터가 다른 활동명으로 활동 가능
     private String name;
@@ -50,8 +48,9 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
     @ElementCollection // 컬렉션 속성 (Set)
     @CollectionTable(name = "music_artist_genre", // music_artist_genre 테이블 생성
         joinColumns = @JoinColumn(name = "artist_id")) // 하나의 아티스트가 여러개의 장르를 소유할 수 있음.
+    @Column(name = "genre_id", nullable = false)
     @BatchSize(size = 100)
-    private Set<MusicGenreCode> genres = new LinkedHashSet<>();
+    private Set<Long> genreIds = new LinkedHashSet<>(); // MusicGenre.id의 목록. 순서가 없다
 
     @CreationTimestamp // 생성 시간 자동 설정
     @Column(nullable = false, updatable = false) // 업데이트 불가 (SQL에서 UPDATE 컬럼 제외)
@@ -66,16 +65,15 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
     // 부르는 코드의 잘못(null, 요청 검증이 이미 막은 소개)은 IllegalArgumentException으로 알린다. 요청으로는 생기지 않는다.
 
     // 아티스트를 만든다. 소유 창작자는 만든 뒤에 바뀌지 않는다(바꾸는 메서드를 두지 않는다).
-    public static MusicArtist create(UUID ownerCreatorId, String name, String bio, List<MusicGenreCode> genres) {
+    public static MusicArtist create(Long ownerCreatorId, String name, String bio, List<Long> genreIds) {
         if (ownerCreatorId == null)
             throw new IllegalArgumentException("소유 창작자가 없음");
 
         MusicArtist artist = new MusicArtist();
-        artist.id = UuidV7.generate();
         artist.ownerCreatorId = ownerCreatorId;
         artist.rename(name);
         artist.updateProfile(bio);
-        artist.changeGenres(genres);
+        artist.changeGenres(genreIds);
         return artist;
     }
 
@@ -98,18 +96,18 @@ public class MusicArtist extends AssignedIdEntity<UUID> {
     // 장르를 통째로 바꾼다. 비워 둘 수 있고, 최대 3개이며 같은 장르를 두 번 넣을 수 없다(BR-M22).
     // 고를 수 있는(활성) 장르인지는 application이 저장소로 확인한다.
     // 규칙에 맞지 않으면 아무것도 바꾸지 않는다.
-    public void changeGenres(List<MusicGenreCode> genres) {
-        if (genres == null || genres.stream().anyMatch(Objects::isNull))
+    public void changeGenres(List<Long> genreIds) {
+        if (genreIds == null || genreIds.stream().anyMatch(Objects::isNull))
             throw new IllegalArgumentException("장르 목록이 없거나 빈 값이 들어 있음");
-        if (genres.size() > MAX_GENRES || Set.copyOf(genres).size() != genres.size())
+        if (genreIds.size() > MAX_GENRES || Set.copyOf(genreIds).size() != genreIds.size())
             throw new BusinessException(MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
-        this.genres.clear();
-        this.genres.addAll(genres);
+        this.genreIds.clear();
+        this.genreIds.addAll(genreIds);
     }
 
     // 장르는 읽기 전용으로 내준다. 밖에서 넣고 빼면 개수와 중복 규칙을 지나치게 되므로 changeGenres로만 바꾼다.
-    // 클래스의 @Getter가 만드는 getGenres()를 대신한다.
-    public Set<MusicGenreCode> getGenres() {
-        return Collections.unmodifiableSet(genres);
+    // 클래스의 @Getter가 만드는 getGenreIds()를 대신한다.
+    public Set<Long> getGenreIds() {
+        return Collections.unmodifiableSet(genreIds);
     }
 }

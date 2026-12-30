@@ -4,12 +4,11 @@ import com.subart.content.music.domain.MusicAudioRendition;
 import com.subart.content.music.domain.MusicRenditionKind;
 
 import java.time.Instant;
-import java.util.UUID;
 
 // 변환된 재생본 한 개.
 public record MusicAudioRenditionInfo(
-    UUID id,
-    UUID audioVersionId,
+    Long id,
+    Long audioVersionId,
     MusicRenditionKind kind,
     String codec,
     int bitrateKbps,

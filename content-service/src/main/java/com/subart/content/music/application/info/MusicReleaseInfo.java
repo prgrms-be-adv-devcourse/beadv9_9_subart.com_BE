@@ -6,16 +6,15 @@ import com.subart.content.music.domain.MusicReleaseType;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 // 릴리스를 만들거나 고친 결과.
 public record MusicReleaseInfo(
-    UUID id,
-    UUID artistId,
-    UUID ownerCreatorId,
+    Long id,
+    Long artistId,
+    Long ownerCreatorId,
     String title,
     MusicReleaseType releaseType,
-    String genreCode,
+    Long genreId,
     String description,
     String coverObjectKey,
     String coverChecksumSha256,
@@ -36,7 +35,7 @@ public record MusicReleaseInfo(
             release.getOwnerCreatorId(),
             release.getTitle(),
             release.getReleaseType(),
-            release.getGenre() == null ? null : release.getGenre().getValue(),
+            release.getGenreId(),
             release.getDescription(),
             release.getCover() == null ? null : release.getCover().getObjectKey(),
             release.getCover() == null ? null : release.getCover().getChecksumSha256(),

@@ -1,6 +1,7 @@
 package com.subart.order.infrastructure;
 
 import com.subart.common.error.BusinessException;
+import com.subart.order.TestIds;
 import com.subart.order.application.order.UnitSnapshot;
 import com.subart.order.domain.OrderErrorCode;
 import com.sun.net.httpserver.HttpServer;
@@ -23,7 +24,6 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 
@@ -48,9 +48,9 @@ class ContentUnitReaderTest {
 
     static final HttpServer SERVER = start();
 
-    static final UUID UNIT_1 = UUID.randomUUID();
-    static final UUID UNIT_2 = UUID.randomUUID();
-    static final UUID CREATOR_ID = UUID.randomUUID();
+    static final Long UNIT_1 = TestIds.next();
+    static final Long UNIT_2 = TestIds.next();
+    static final Long CREATOR_ID = TestIds.next();
 
     volatile URI requested;
 
@@ -72,8 +72,8 @@ class ContentUnitReaderTest {
     @DisplayName("여러 회차를 한 번에 묻고, 받은 값을 그대로 옮긴다")
     void readsUnits() {
         answer(200, 0, """
-                [{"unitId":"%s","creatorId":"%s","price":700.00,"durationSeconds":259200,"onSale":true},
-                 {"unitId":"%s","creatorId":"%s","price":null,"durationSeconds":259200,"onSale":false}]
+                [{"unitId":%d,"creatorId":%d,"price":700.00,"durationSeconds":259200,"onSale":true},
+                 {"unitId":%d,"creatorId":%d,"price":null,"durationSeconds":259200,"onSale":false}]
                 """.formatted(UNIT_1, CREATOR_ID, UNIT_2, CREATOR_ID));
 
         List<UnitSnapshot> units = reader.findAll(List.of(UNIT_1, UNIT_2));
@@ -104,13 +104,13 @@ class ContentUnitReaderTest {
     static Stream<Arguments> brokenAnswers() {
         String good = unit(UNIT_1, CREATOR_ID, "700", 259_200);
         return Stream.of(
-                arguments("요청하지 않은 회차", "[" + good + "," + unit(UUID.randomUUID(), CREATOR_ID, "700", 259_200) + "]"),
+                arguments("요청하지 않은 회차", "[" + good + "," + unit(TestIds.next(), CREATOR_ID, "700", 259_200) + "]"),
                 arguments("같은 회차가 두 번", "[" + good + "," + good + "]"),
                 arguments("파는 회차에 가격이 없음", "[" + unit(UNIT_1, CREATOR_ID, "null", 259_200) + "]"),
                 arguments("파는 회차의 가격이 0", "[" + unit(UNIT_1, CREATOR_ID, "0", 259_200) + "]"),
                 arguments("파는 회차에 창작자가 없음", "[" + unit(UNIT_1, null, "700", 259_200) + "]"),
                 arguments("대여 시간이 0", "[" + unit(UNIT_1, CREATOR_ID, "700", 0) + "]"),
-                arguments("필드가 빠짐", "[{\"unitId\":\"" + UNIT_1 + "\"}]"),
+                arguments("필드가 빠짐", "[{\"unitId\":" + UNIT_1 + "}]"),
                 arguments("빈 본문", ""),
                 arguments("null", "null"),
                 arguments("null이 든 목록", "[null]"));
@@ -132,16 +132,15 @@ class ContentUnitReaderTest {
         assertLookupFailed(UNIT_1);
     }
 
-    private void assertLookupFailed(UUID... unitIds) {
+    private void assertLookupFailed(Long... unitIds) {
         assertThatThrownBy(() -> reader.findAll(List.of(unitIds)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.UNIT_LOOKUP_FAILED));
     }
 
-    private static String unit(UUID unitId, UUID creatorId, String price, long durationSeconds) {
-        String creator = creatorId == null ? "null" : "\"" + creatorId + "\"";
+    private static String unit(Long unitId, Long creatorId, String price, long durationSeconds) {
         return """
-                {"unitId":"%s","creatorId":%s,"price":%s,"durationSeconds":%d,"onSale":true}""".formatted(unitId, creator, price, durationSeconds);
+                {"unitId":%d,"creatorId":%d,"price":%s,"durationSeconds":%d,"onSale":true}""".formatted(unitId, creatorId, price, durationSeconds);
     }
 
     private void answer(int status, long delayMillis, String json) {

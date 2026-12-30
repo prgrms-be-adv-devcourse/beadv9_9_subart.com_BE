@@ -8,17 +8,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 // 트랙 응답(F-M04, F-M08).
 @Schema(description = "트랙")
 public record TrackResponse(
-    @Schema(description = "트랙 식별자", example = "0193f2a5-3b4c-7d5e-8f60-718293a4b5c6") UUID id,
-    @Schema(description = "대표 아티스트의 식별자", example = "0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d") UUID primaryArtistId,
+    @Schema(description = "트랙 식별자", example = "12") Long id,
+    @Schema(description = "대표 아티스트의 식별자", example = "3") Long primaryArtistId,
     @Schema(description = "제목", example = "첫차") String title,
     @Schema(description = "국제 표준 녹음 코드. 하이픈 없이 준다. 없으면 null", example = "KRA402600001", nullable = true) String isrc,
     @Schema(description = "가사 언어. 없으면 null", example = "ko", nullable = true) String language,
-    @Schema(description = "대표 장르 코드. 없으면 null", example = "folk", nullable = true) String genreCode,
+    @Schema(description = "대표 장르 id", example = "3") Long genreId,
     @Schema(description = "가사. 없으면 null", example = "새벽 네 시의 정류장", nullable = true) String lyrics,
     @Schema(description = "연주곡이면 true", example = "false") boolean inst,
     @Schema(description = "청소년 유해 표시", example = "false") boolean explicit,
@@ -36,7 +35,7 @@ public record TrackResponse(
             info.title(),
             info.isrc(),
             info.language(),
-            info.genreCode(),
+            info.genreId(),
             info.lyrics(),
             info.inst(),
             info.explicit(),
@@ -55,7 +54,7 @@ public record TrackResponse(
             view.title(),
             view.isrc(),
             view.language(),
-            view.genreCode(),
+            view.genreId(),
             view.lyrics(),
             view.inst(),
             view.explicit(),

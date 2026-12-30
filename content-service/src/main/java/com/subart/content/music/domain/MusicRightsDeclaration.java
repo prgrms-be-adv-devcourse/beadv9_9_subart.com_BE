@@ -1,6 +1,5 @@
 package com.subart.content.music.domain;
 
-import com.subart.common.id.UuidV7;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -8,7 +7,6 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Entity
 @Getter
@@ -19,17 +17,18 @@ import java.util.UUID;
 public class MusicRightsDeclaration {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "audio_version_id", nullable = false, updatable = false)
     private MusicAudioVersion audioVersion;     // 소속 음원 버전
 
     @Column(nullable = false)
-    private UUID trackId;                   // 음원 버전의 트랙. MusicTrack.id
+    private Long trackId;                   // 음원 버전의 트랙. MusicTrack.id
 
     @Column(nullable = false)
-    private UUID declaredByCreatorId;       // 확인한 창작자. user-service creator.id
+    private Long declaredByCreatorId;       // 확인한 창작자. user-service creator.id
 
     @Column(nullable = false)
     private boolean ownsCompositionRights;  // 작사·작곡 권리 보유(본인 또는 크레딧의 공동 저작자)
@@ -54,7 +53,7 @@ public class MusicRightsDeclaration {
     private Instant priorReleaseAckAt;      // 선택. 재등록 책임 고지를 확인한 시각(BR-M18)
 
     @Column(nullable = false)
-    private UUID policyVersionId;           // 동의한 업로드 약관 버전. policy-service policy_versions.id
+    private Long policyVersionId;           // 동의한 업로드 약관 버전. policy-service policy_versions.id
 
     @Column(nullable = false)
     private Instant declaredAt;             // 확인 시각. 같은 음원 버전에서 겹치지 않는다

@@ -1,6 +1,5 @@
 package com.subart.content.music.domain;
 
-import com.subart.content.common.domain.AssignedIdEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -13,17 +12,26 @@ import java.util.UUID;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MusicPlaybackEligibility extends AssignedIdEntity<MusicPlaybackEligibilityId> {
+@Table(uniqueConstraints = @UniqueConstraint(
+    columnNames = {"user_id", "track_id"}))
+public class MusicPlaybackEligibility {
 
-    @EmbeddedId
-    private MusicPlaybackEligibilityId id;  // 복합 키 (user_id, track_id)
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
+
+    @Column(nullable = false, updatable = false)
+    private Long userId;                    // 소장한 회원. user-service users.id. 회원과 트랙의 짝은 하나뿐이다
+
+    @Column(nullable = false, updatable = false)
+    private Long trackId;                   // 소장한 트랙. MusicTrack.id
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MusicEligibilitySource source;  // 자격의 원천
 
     @Column(nullable = false, unique = true)
-    private UUID sourceRefId;               // PURCHASE면 order-service permanent_entitlement.id
+    private Long sourceRefId;               // PURCHASE면 order-service permanent_entitlement.id
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

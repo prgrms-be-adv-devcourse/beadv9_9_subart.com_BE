@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.UUID;
 
 // 장바구니 API. 명세는 docs/order/api.md에 있다.
 @RestController
@@ -26,19 +25,19 @@ public class CartController {
     private final CartService cartService;
 
     @GetMapping
-    public List<CartItemResponse> getItems(@RequestHeader UUID memberId) {
+    public List<CartItemResponse> getItems(@RequestHeader Long memberId) {
         return cartService.getItems(memberId).stream().map(CartItemResponse::from).toList();
     }
 
     @PostMapping("/items")
     @ResponseStatus(HttpStatus.CREATED)
-    public CartItemResponse add(@RequestHeader UUID memberId, @Valid @RequestBody AddCartItemRequest request) {
+    public CartItemResponse add(@RequestHeader Long memberId, @Valid @RequestBody AddCartItemRequest request) {
         return CartItemResponse.from(cartService.add(memberId, request.unitId()));
     }
 
     @DeleteMapping("/items/{unitId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remove(@RequestHeader UUID memberId, @PathVariable UUID unitId) {
+    public void remove(@RequestHeader Long memberId, @PathVariable Long unitId) {
         cartService.remove(memberId, unitId);
     }
 }

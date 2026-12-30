@@ -1,6 +1,5 @@
 package com.subart.content.music.domain;
 
-import com.subart.content.common.domain.AssignedIdEntity;
 import com.subart.content.common.domain.StoredObject;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -12,20 +11,20 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(uniqueConstraints = @UniqueConstraint(
     columnNames = {"track_id", "version_no"}))
-public class MusicAudioVersion extends AssignedIdEntity<UUID> {
+public class MusicAudioVersion {
 
     @Id
-    private UUID id;                        // CDN 경로에 쓰인다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. CDN 경로에는 쓰지 않는다. 경로는 랜덤 문자열로 만든다
 
     @Column(nullable = false)
-    private UUID trackId;                   // 소속 트랙. MusicTrack.id
+    private Long trackId;                   // 소속 트랙. MusicTrack.id
 
     @Column(nullable = false)
     private int versionNo;                  // 트랙 안의 버전 번호. 1부터 증가
@@ -64,7 +63,7 @@ public class MusicAudioVersion extends AssignedIdEntity<UUID> {
     private Fingerprint fingerprint;        // 선택. 음향 지문. 컬럼은 fingerprint
 
     @Column
-    private UUID duplicateOfTrackId;        // 선택. 지문이 일치한 다른 소유자의 트랙
+    private Long duplicateOfTrackId;        // 선택. 지문이 일치한 다른 소유자의 트랙
 
     @Enumerated(EnumType.STRING)
     @Column
@@ -74,7 +73,7 @@ public class MusicAudioVersion extends AssignedIdEntity<UUID> {
     private Instant duplicateReviewedAt;    // 선택. 관리자가 검토를 마친 시각
 
     @Column
-    private UUID selfDuplicateOfTrackId;    // 선택. 지문이 일치한 같은 소유자의 다른 트랙
+    private Long selfDuplicateOfTrackId;    // 선택. 지문이 일치한 같은 소유자의 다른 트랙
 
     @Enumerated(EnumType.STRING)
     @Column

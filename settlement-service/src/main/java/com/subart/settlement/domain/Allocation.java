@@ -101,12 +101,20 @@ public class Allocation extends AssignedIdEntity<UUID> {
         status = AllocationStatus.HELD;
     }
 
-    // 보류 해제(환불 실패). 정산서에서 빠진 상태이므로 다시 월 정산 편입 대상이 된다
+    // 보류 해제(환불 실패). 정산서에 들어간 적 없는 배분에 쓴다. 다시 월 정산 편입 대상이 된다
     public void release() {
         if (status != AllocationStatus.HELD) {
             throw new IllegalStateException("보류를 해제할 수 없는 상태: " + status);
         }
         status = AllocationStatus.CALCULATED;
+    }
+
+    // 보류 해제(환불 실패). 정산서에 든 채로 보류했던 배분에 쓴다. 그 정산서의 편입 상태로 돌아간다
+    public void releaseToBatched() {
+        if (status != AllocationStatus.HELD) {
+            throw new IllegalStateException("보류를 해제할 수 없는 상태: " + status);
+        }
+        status = AllocationStatus.BATCHED;
     }
 
     // 월 정산서 편입
@@ -126,7 +134,8 @@ public class Allocation extends AssignedIdEntity<UUID> {
     }
 
     // 환불 성공으로 무효. 지급 전 보류(HELD) 상태에서만 가능하다.
-    // 지급이 끝난 배분(SETTLED)은 상태를 바꾸지 않고 음수 조정(Adjustment)으로 되돌린다
+    // 지급이 끝난 배분(SETTLED)은 무효로 바꾸지 않는다. 환불은 결제 후 72시간 안이고 지급은 다음 달 15일이라
+    // 정상 흐름에서는 지급된 배분에 환불이 오지 않는다. 그런 환불 요청은 유스케이스가 거절한다
     public void markVoid() {
         if (status != AllocationStatus.HELD) {
             throw new IllegalStateException("무효로 바꿀 수 없는 상태: " + status);

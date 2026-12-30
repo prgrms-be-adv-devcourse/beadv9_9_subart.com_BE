@@ -6,16 +6,15 @@ import com.subart.content.music.domain.MusicTrack;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 // 트랙 조회 결과.
 public record MusicTrackView(
-    UUID id,
-    UUID primaryArtistId,
+    Long id,
+    Long primaryArtistId,
     String title,
     String isrc,
     String language,
-    String genreCode,
+    Long genreId,
     String lyrics,
     boolean inst,
     boolean explicit,
@@ -33,7 +32,7 @@ public record MusicTrackView(
             track.getTitle(),
             track.getIsrc() == null ? null : track.getIsrc().getValue(),
             track.getLanguage(),
-            track.getGenre() == null ? null : track.getGenre().getValue(),
+            track.getGenreId(),
             track.getLyrics(),
             track.isInst(),
             track.isExplicit(),

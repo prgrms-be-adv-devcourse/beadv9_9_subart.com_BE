@@ -1,9 +1,7 @@
 package com.subart.content.music.domain;
 
 import com.subart.common.error.BusinessException;
-import com.subart.common.id.UuidV7;
 import com.subart.content.common.domain.AiDisclosure;
-import com.subart.content.common.domain.AssignedIdEntity;
 import com.subart.content.common.domain.ControlCharacters;
 import com.subart.content.common.domain.VisibleCharacters;
 import jakarta.persistence.*;
@@ -22,12 +20,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MusicTrack extends AssignedIdEntity<UUID> {
+public class MusicTrack {
 
     public static final String LANGUAGE_FORMAT = "[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}";    // ko, en-US. 요청 검증도 이 형식을 쓴다
 
@@ -38,13 +35,14 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     private static final int MAX_CREDIT_NAME_LENGTH = 100;
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @Column(nullable = false, updatable = false)
-    private UUID ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
+    private Long ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
 
     @Column(nullable = false)
-    private UUID primaryArtistId;           // 대표 아티스트. MusicArtist.id
+    private Long primaryArtistId;           // 대표 아티스트. MusicArtist.id
 
     @Column(nullable = false, length = 200)
     private String title;
@@ -55,8 +53,8 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     @Column(length = 8)
     private String language;                // 선택. BCP-47 언어 태그. 연주곡은 비워 둔다
 
-    @Embedded
-    private MusicGenreCode genre;           // 선택. 컬럼은 genre_code
+    @Column(nullable = false)
+    private Long genreId;                   // 대표 장르 하나. MusicGenre.id. 다른 장르로 바꿀 수는 있어도 비울 수는 없다
 
     @Column(columnDefinition = "text")
     private String lyrics;                  // 선택. 가사
@@ -76,10 +74,13 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     private MusicPublicationStatus status;  // 게시 상태
 
     @Column
-    private UUID currentAudioVersionId;     // 현재 재생에 쓰는 음원 버전. 공개 전에는 비어 있을 수 있음
+    private Long currentAudioVersionId;     // 현재 재생에 쓰는 음원 버전. 공개 전에는 비어 있을 수 있음
 
-    @Column
-    private UUID currentPriceVersionId;     // 현재 판매 가격 버전. 공개 전에는 비어 있을 수 있음
+    // 현재 판매 가격. 아래 priceVersions 가운데 하나다. 공개 전에는 비어 있을 수 있음.
+    // id가 아니라 객체로 가리킨다. 새 가격은 저장해야 id가 생기므로, 저장할 때 Hibernate가 id를 읽어 넣게 한다
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "current_price_version_id")
+    private MusicTrackPriceVersion currentPriceVersion;
 
     @Column
     private Instant publishedAt;            // 처음 공개된 시각
@@ -112,12 +113,11 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
 
     // 트랙을 만든다. 처음 상태는 DRAFT다. 소유 창작자는 만든 뒤에 바뀌지 않는다(바꾸는 메서드를 두지 않는다).
     // 대표 아티스트가 요청한 창작자의 것인지는 application이 저장소로 확인한다.
-    public static MusicTrack create(UUID ownerCreatorId, UUID primaryArtistId, MusicTrackDetails details, List<MusicTrackCreditLine> credits) {
+    public static MusicTrack create(Long ownerCreatorId, Long primaryArtistId, MusicTrackDetails details, List<MusicTrackCreditLine> credits) {
         if (ownerCreatorId == null || primaryArtistId == null)
             throw new IllegalArgumentException("소유 창작자나 대표 아티스트가 없음");
 
         MusicTrack track = new MusicTrack();
-        track.id = UuidV7.generate();
         track.ownerCreatorId = ownerCreatorId;
         track.primaryArtistId = primaryArtistId;
         track.status = MusicPublicationStatus.DRAFT;
@@ -129,8 +129,8 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     // 트랙 정보를 바꾼다. 모두 검사한 뒤에 바꾸므로, 하나라도 어긋나면 아무것도 바뀌지 않는다.
     // ISRC가 겹치는지와 고를 수 있는 장르인지는 application이 저장소로 확인한다.
     public void updateInfo(MusicTrackDetails details) {
-        if (details == null || details.aiDisclosure() == null)
-            throw new IllegalArgumentException("트랙 정보나 AI 창작물 표시가 없음");
+        if (details == null || details.genreId() == null || details.aiDisclosure() == null)
+            throw new IllegalArgumentException("트랙 정보나 장르, AI 창작물 표시가 없음");
         checkTitle(details.title());
         checkLanguage(details.language());
         checkLyrics(details.lyrics());
@@ -139,7 +139,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
         this.title = details.title();
         this.isrc = details.isrc();
         this.language = details.language();
-        this.genre = details.genre();
+        this.genreId = details.genreId();
         this.lyrics = details.lyrics();
         this.isInst = details.inst();
         this.isExplicit = details.explicit();
@@ -170,7 +170,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
 
     // 새 가격 버전을 더하고 현재 가격을 그것으로 옮긴다. 있던 버전은 고치지 않는다. 금액의 규칙은 Money가 지킨다.
     // 지금과 같은 금액과 정책이면 더하지 않고 현재 버전을 돌려준다. 같은 요청을 다시 보내도 버전이 늘지 않는다.
-    public MusicTrackPriceVersion addPrice(Money price, UUID policyVersionId, Instant now) {
+    public MusicTrackPriceVersion addPrice(Money price, Long policyVersionId, Instant now) {
         if (price == null || policyVersionId == null || now == null)
             throw new IllegalArgumentException("가격이나 가격 정책 버전, 시각이 없음");
 
@@ -180,19 +180,22 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
         }
         MusicTrackPriceVersion added = new MusicTrackPriceVersion(this, price, policyVersionId, nextEffectiveAt(now));
         priceVersions.add(added);
-        currentPriceVersionId = added.getId();
+        currentPriceVersion = added;
         return added;
     }
 
-    // 현재 가격. 아직 정하지 않았으면 비어 있다. 시행 시각이 아니라 currentPriceVersionId가 정한다.
+    // 현재 가격. 아직 정하지 않았으면 비어 있다. 시행 시각이 아니라 currentPriceVersion이 정한다.
     public Optional<MusicTrackPriceVersion> currentPrice() {
-        return priceVersions.stream()
-            .filter(version -> version.getId().equals(currentPriceVersionId))
-            .findFirst();
+        return Optional.ofNullable(currentPriceVersion);
+    }
+
+    // 현재 가격 버전의 id. 가격을 정하지 않았거나 아직 저장하지 않았으면 null이다.
+    public Long getCurrentPriceVersionId() {
+        return currentPriceVersion == null ? null : currentPriceVersion.getId();
     }
 
     // 공개된 트랙은 누구나 볼 수 있다. 그 밖의 상태는 소유 창작자만 본다. 비회원이면 null을 넘긴다.
-    public boolean isVisibleTo(UUID requesterCreatorId) {
+    public boolean isVisibleTo(Long requesterCreatorId) {
         return status == MusicPublicationStatus.PUBLISHED || ownerCreatorId.equals(requesterCreatorId);
     }
 

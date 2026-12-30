@@ -16,11 +16,12 @@ final class TrackApiDocs {
     static final String CREATE_DESCRIPTION = """
         요청한 창작자의 트랙을 만든다. 처음 상태는 `DRAFT`이고 소유자만 볼 수 있다.
 
-        **요청한 사람**: `creatorId` 헤더에 창작자의 식별자(UUID)를 넣는다. 로그인 헤더가 정해지기 전까지 쓰는 임시 방식이다.
+        **요청한 사람**: `creatorId` 헤더에 창작자의 식별자(숫자)를 넣는다. 로그인 헤더가 정해지기 전까지 쓰는 임시 방식이다.
 
         **규칙**
         - 대표 아티스트는 요청한 창작자의 아티스트여야 한다.
-        - `isrc`, `language`, `genreCode`, `lyrics`, `credits`는 선택이다. 빈 문자열은 보내지 않은 것과 같다.
+        - 대표 장르 `genreId`는 하나를 꼭 고른다. `GET /music/genres`에 맞는 장르가 없으면 기타(`etc`)를 고른다.
+        - `isrc`, `language`, `lyrics`, `credits`는 선택이다. 빈 문자열은 보내지 않은 것과 같다.
         - 연주곡(`inst`가 `true`)에는 `lyrics`와 `language`를 넣을 수 없다. 연주곡이 아닌데 가사가 없는 것은 괜찮다.
         - 크레딧의 `artistId`는 플랫폼에 있는 아티스트여야 한다. 다른 창작자의 아티스트여도 된다.
         - 가격은 여기서 받지 않는다. 만든 뒤에 `POST /music/tracks/{trackId}/prices`로 정한다.
@@ -32,8 +33,8 @@ final class TrackApiDocs {
         트랙의 정보와 크레딧을 고친다. 소유 창작자만 할 수 있다.
 
         **보낸 항목만 바꾼다.** 보내지 않았거나 `null`인 항목은 그대로 둔다.
-        - `isrc`, `language`, `genreCode`, `lyrics`: 빈 문자열을 보내면 지운다.
-        - `title`: 지울 수 없다.
+        - `isrc`, `language`, `lyrics`: 빈 문자열을 보내면 지운다.
+        - `title`, `genreId`: 바꿀 수는 있지만 지울 수 없다.
         - `credits`: 보내면 전체를 그 목록으로 바꾼다. 빈 배열이면 모두 지운다.
         - `inst`: 가사가 있는 트랙을 연주곡으로 바꾸려면 `{"inst": true, "lyrics": "", "language": ""}`처럼 가사와 언어를 함께 지운다.
         - 대표 아티스트와 소유 창작자는 바꿀 수 없다. 가격은 `POST /music/tracks/{trackId}/prices`로 바꾼다.
@@ -52,15 +53,15 @@ final class TrackApiDocs {
         """;
 
     static final String OPTIONAL_CREATOR_ID_HEADER = """
-        요청한 창작자의 식별자(UUID). 공개된 트랙을 볼 때는 넣지 않아도 된다. 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다.""";
+        요청한 창작자의 식별자(숫자). 공개된 트랙을 볼 때는 넣지 않아도 된다. 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다.""";
 
-    static final String EXAMPLE_TRACK_ID = "0193f2a5-3b4c-7d5e-8f60-718293a4b5c6";
+    static final String EXAMPLE_TRACK_ID = "12";
 
     static final String EXAMPLE_BAD_ID = """
         {"detail": "Failed to convert 'trackId' with value: 'abc'", "instance": "/music/tracks/abc", "status": 400, "title": "Bad Request", "code": "BAD_REQUEST"}""";
 
     static final String EXAMPLE_NOT_FOUND = """
-        {"detail": "트랙을 찾을 수 없습니다.", "instance": "/music/tracks/0193f2a5-3b4c-7d5e-8f60-718293a4b5c6", "status": 404, "title": "Not Found", "code": "TRACK_NOT_FOUND"}""";
+        {"detail": "트랙을 찾을 수 없습니다.", "instance": "/music/tracks/12", "status": 404, "title": "Not Found", "code": "TRACK_NOT_FOUND"}""";
 
     static final String EXAMPLE_VALIDATION_FAILED = """
         {"detail": "요청 값이 올바르지 않습니다.", "instance": "/music/tracks", "status": 400, "title": "Bad Request", "code": "VALIDATION_FAILED", "errors": [{"field": "credits[0].displayName", "message": "보이는 글자가 하나 이상 있어야 합니다"}]}""";
@@ -81,13 +82,13 @@ final class TrackApiDocs {
         {"detail": "같은 ISRC를 쓰는 트랙이 이미 있습니다.", "instance": "/music/tracks", "status": 409, "title": "Conflict", "code": "ISRC_DUPLICATED"}""";
 
     static final String EXAMPLE_NOT_OWNED = """
-        {"detail": "이 트랙의 소유자만 할 수 있습니다.", "instance": "/music/tracks/0193f2a5-3b4c-7d5e-8f60-718293a4b5c6", "status": 403, "title": "Forbidden", "code": "TRACK_NOT_OWNED"}""";
+        {"detail": "이 트랙의 소유자만 할 수 있습니다.", "instance": "/music/tracks/12", "status": 403, "title": "Forbidden", "code": "TRACK_NOT_OWNED"}""";
 
     static final String EXAMPLE_EDIT_CONFLICT = """
-        {"detail": "다른 요청이 트랙을 먼저 바꿨습니다. 다시 불러온 뒤 시도해 주세요.", "instance": "/music/tracks/0193f2a5-3b4c-7d5e-8f60-718293a4b5c6", "status": 409, "title": "Conflict", "code": "TRACK_EDIT_CONFLICT"}""";
+        {"detail": "다른 요청이 트랙을 먼저 바꿨습니다. 다시 불러온 뒤 시도해 주세요.", "instance": "/music/tracks/12", "status": 409, "title": "Conflict", "code": "TRACK_EDIT_CONFLICT"}""";
 
     static final String EXAMPLE_PRICE_INVALID = """
-        {"detail": "트랙 가격은 100원 이상 1,000,000원 이하이고 1원 단위여야 합니다.", "instance": "/music/tracks/0193f2a5-3b4c-7d5e-8f60-718293a4b5c6/prices", "status": 400, "title": "Bad Request", "code": "TRACK_PRICE_INVALID"}""";
+        {"detail": "트랙 가격은 100원 이상 1,000,000원 이하이고 1원 단위여야 합니다.", "instance": "/music/tracks/12/prices", "status": 400, "title": "Bad Request", "code": "TRACK_PRICE_INVALID"}""";
 
     private TrackApiDocs() {
     }

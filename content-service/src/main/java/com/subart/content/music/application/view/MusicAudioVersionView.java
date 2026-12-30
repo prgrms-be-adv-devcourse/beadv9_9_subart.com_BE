@@ -7,12 +7,11 @@ import com.subart.content.music.domain.MusicDuplicateReviewStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 // 음원 버전 조회 결과. 창작자가 처리 상태와 측정값을 본다. 저장 위치와 내부 오류는 담지 않는다.
 public record MusicAudioVersionView(
-    UUID id,
-    UUID trackId,
+    Long id,
+    Long trackId,
     int versionNo,
     MusicAudioVersionStatus status,
     MusicAudioRejectionReason rejectionReason,

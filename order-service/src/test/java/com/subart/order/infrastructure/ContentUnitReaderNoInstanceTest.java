@@ -1,6 +1,7 @@
 package com.subart.order.infrastructure;
 
 import com.subart.common.error.BusinessException;
+import com.subart.order.TestIds;
 import com.subart.order.domain.OrderErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,7 +10,6 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,7 +33,7 @@ class ContentUnitReaderNoInstanceTest {
     @Test
     @DisplayName("켜진 content-service가 없으면 회차를 확인하지 못한 것으로 본다")
     void failsWithoutInstance() {
-        assertThatThrownBy(() -> reader.findAll(List.of(UUID.randomUUID())))
+        assertThatThrownBy(() -> reader.findAll(List.of(TestIds.next())))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.UNIT_LOOKUP_FAILED));
     }

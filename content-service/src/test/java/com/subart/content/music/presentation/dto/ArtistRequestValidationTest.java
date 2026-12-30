@@ -21,7 +21,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 올바른 요청은 통과한다")
     void createAcceptsValidRequest() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크", List.of("folk", "jazz"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크", List.of(3L, 11L));
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -29,7 +29,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 활동명이 없으면 거절한다")
     void createRejectsMissingName() {
-        CreateArtistRequest request = new CreateArtistRequest(null, "늦은 밤의 포크", List.of("folk"));
+        CreateArtistRequest request = new CreateArtistRequest(null, "늦은 밤의 포크", List.of(3L));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -37,7 +37,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 활동명에 보이는 글자가 없으면 거절한다")
     void createRejectsInvisibleName() {
-        CreateArtistRequest request = new CreateArtistRequest("\u200B", "늦은 밤의 포크", List.of("folk"));     // 폭 없는 공백
+        CreateArtistRequest request = new CreateArtistRequest("\u200B", "늦은 밤의 포크", List.of(3L));     // 폭 없는 공백
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -45,7 +45,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 활동명이 101자면 거절한다")
     void createRejectsTooLongName() {
-        CreateArtistRequest request = new CreateArtistRequest("가".repeat(101), "늦은 밤의 포크", List.of("folk"));
+        CreateArtistRequest request = new CreateArtistRequest("가".repeat(101), "늦은 밤의 포크", List.of(3L));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -53,7 +53,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 활동명에 NUL 문자가 있으면 거절한다")
     void createRejectsNulInName() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽\0라디오", "늦은 밤의 포크", List.of("folk"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽\0라디오", "늦은 밤의 포크", List.of(3L));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -61,7 +61,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 소개가 1,001자면 거절한다")
     void createRejectsTooLongBio() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "가".repeat(1001), List.of("folk"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "가".repeat(1001), List.of(3L));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -69,7 +69,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 소개에 NUL 문자가 있으면 거절한다")
     void createRejectsNulInBio() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤\0", List.of("folk"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤\0", List.of(3L));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -77,7 +77,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 소개에 백스페이스 문자가 있으면 거절한다")
     void createRejectsControlCharacterInBio() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤\b", List.of("folk"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤\b", List.of(3L));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -85,7 +85,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 소개의 줄바꿈과 탭은 받는다")
     void createAcceptsLineBreakInBio() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크\r\n\t서울", List.of("folk"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크\r\n\t서울", List.of(3L));
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -93,15 +93,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 장르가 4개면 거절한다")
     void createRejectsTooManyGenres() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크", List.of("folk", "jazz", "rock", "pop"));
-
-        assertFalse(validator.validate(request).isEmpty());
-    }
-
-    @Test
-    @DisplayName("등록: 장르 코드의 형식이 틀리면 거절한다")
-    void createRejectsMalformedGenre() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크", List.of("Rock!"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크", List.of(3L, 11L, 4L, 5L));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -109,7 +101,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("등록: 장르 목록에 null이 들어 있으면 거절한다")
     void createRejectsNullGenre() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크", Arrays.asList("folk", null));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 라디오", "늦은 밤의 포크", Arrays.asList(3L, null));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -151,7 +143,7 @@ class ArtistRequestValidationTest {
     @Test
     @DisplayName("수정: 장르가 4개면 거절한다")
     void updateRejectsTooManyGenres() {
-        UpdateArtistRequest request = new UpdateArtistRequest(null, null, List.of("folk", "jazz", "rock", "pop"));
+        UpdateArtistRequest request = new UpdateArtistRequest(null, null, List.of(3L, 11L, 4L, 5L));
 
         assertFalse(validator.validate(request).isEmpty());
     }

@@ -12,7 +12,7 @@ public record UpdateGenreRequest(
     @Schema(description = "새로 고를 수 있는지") Boolean active
 ) {
 
-    public UpdateGenreCommand toCommand(String code) {
-        return new UpdateGenreCommand(code, name, sortOrder, active);
+    public UpdateGenreCommand toCommand(Long genreId) {
+        return new UpdateGenreCommand(genreId, name, sortOrder, active);
     }
 }

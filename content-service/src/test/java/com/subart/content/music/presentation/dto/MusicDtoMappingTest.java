@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,28 +30,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 // 엔터티 → Info·View는 엔터티에 팩토리가 생기면 그 기능의 테스트에서 본다.
 class MusicDtoMappingTest {
 
-    private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-7000-8000-000000000001");
-    private static final UUID ARTIST_ID = UUID.fromString("00000000-0000-7000-8000-000000000002");
-    private static final UUID TRACK_ID = UUID.fromString("00000000-0000-7000-8000-000000000003");
-    private static final UUID RELEASE_ID = UUID.fromString("00000000-0000-7000-8000-000000000004");
-    private static final UUID AUDIO_VERSION_ID = UUID.fromString("00000000-0000-7000-8000-000000000005");
+    private static final Long CREATOR_ID = 1L;
+    private static final Long ARTIST_ID = 11L;
+    private static final Long TRACK_ID = 21L;
+    private static final Long RELEASE_ID = 41L;
+    private static final Long AUDIO_VERSION_ID = 51L;
     private static final Instant NOW = Instant.parse("2026-12-26T00:00:00Z");
 
     @Test
     @DisplayName("등록 요청의 값과 요청한 창작자가 Command로 옮겨진다")
     void createRequestBecomesCommand() {
-        CreateArtistRequest request = new CreateArtistRequest("새벽 밴드", "소개", List.of("indie_rock", "folk"));
+        CreateArtistRequest request = new CreateArtistRequest("새벽 밴드", "소개", List.of(1L, 3L));
 
         assertThat(request.toCommand(CREATOR_ID))
-            .isEqualTo(new CreateArtistCommand(CREATOR_ID, "새벽 밴드", "소개", List.of("indie_rock", "folk")));
+            .isEqualTo(new CreateArtistCommand(CREATOR_ID, "새벽 밴드", "소개", List.of(1L, 3L)));
     }
 
     @Test
     @DisplayName("등록 요청에 목록이 없으면 Command에는 빈 목록이 들어간다")
     void createRequestWithoutListsUsesEmptyLists() {
-        assertThat(new CreateArtistRequest("새벽 밴드", null, null).toCommand(CREATOR_ID).genreCodes()).isEqualTo(List.of());
+        assertThat(new CreateArtistRequest("새벽 밴드", null, null).toCommand(CREATOR_ID).genreIds()).isEqualTo(List.of());
 
-        CreateTrackRequest track = new CreateTrackRequest(ARTIST_ID, "첫 곡", null, null, null, null, false, false,
+        CreateTrackRequest track = new CreateTrackRequest(ARTIST_ID, "첫 곡", null, null, 1L, null, false, false,
             AiDisclosure.NOT_DECLARED, null);
         assertThat(track.toCommand(CREATOR_ID).credits()).isEqualTo(List.of());
     }
@@ -69,13 +68,13 @@ class MusicDtoMappingTest {
     @Test
     @DisplayName("트랙 등록 요청의 크레딧은 보낸 순서대로 옮겨진다")
     void trackCreditsKeepOrder() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST_ID, "첫 곡", "KRA402600001", "ko", "indie_rock", "가사", false, true,
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST_ID, "첫 곡", "KRA402600001", "ko", 1L, "가사", false, true,
             AiDisclosure.DECLARED_AI,
             List.of(new TrackCreditRequest(MusicCreditRole.COMPOSER, "작곡가", null),
                 new TrackCreditRequest(MusicCreditRole.LYRICIST, "작사가", ARTIST_ID)));
 
         assertThat(request.toCommand(CREATOR_ID)).isEqualTo(new CreateTrackCommand(CREATOR_ID, ARTIST_ID, "첫 곡", "KRA402600001",
-            "ko", "indie_rock", "가사", false, true, AiDisclosure.DECLARED_AI,
+            "ko", 1L, "가사", false, true, AiDisclosure.DECLARED_AI,
             List.of(new TrackCreditCommand(MusicCreditRole.COMPOSER, "작곡가", null),
                 new TrackCreditCommand(MusicCreditRole.LYRICIST, "작사가", ARTIST_ID))));
     }
@@ -106,26 +105,26 @@ class MusicDtoMappingTest {
     @Test
     @DisplayName("장르 응답은 표시 이름을 name으로 내보낸다")
     void genreResponseRenamesDisplayName() {
-        assertThat(GenreResponse.from(new MusicGenreView("indie_rock", "인디 록", (short) 10)))
-            .isEqualTo(new GenreResponse("indie_rock", "인디 록", (short) 10));
+        assertThat(GenreResponse.from(new MusicGenreView(1L, "indie_rock", "인디 록", (short) 10)))
+            .isEqualTo(new GenreResponse(1L, "indie_rock", "인디 록", (short) 10));
     }
 
     @Test
     @DisplayName("Info로 만든 응답과 View로 만든 응답이 같다")
     void responseIsSameFromInfoAndView() {
-        MusicArtistInfo info = new MusicArtistInfo(ARTIST_ID, CREATOR_ID, "새벽 밴드", "소개", "artists/a.webp", List.of("folk"),
+        MusicArtistInfo info = new MusicArtistInfo(ARTIST_ID, CREATOR_ID, "새벽 밴드", "소개", "artists/a.webp", List.of(3L),
             NOW, NOW);
-        MusicArtistView view = new MusicArtistView(ARTIST_ID, "새벽 밴드", "소개", "artists/a.webp", List.of("folk"));
+        MusicArtistView view = new MusicArtistView(ARTIST_ID, "새벽 밴드", "소개", "artists/a.webp", List.of(3L));
 
         assertThat(ArtistResponse.from(info)).isEqualTo(ArtistResponse.from(view));
         assertThat(ArtistResponse.from(info))
-            .isEqualTo(new ArtistResponse(ARTIST_ID, "새벽 밴드", "소개", "artists/a.webp", List.of("folk")));
+            .isEqualTo(new ArtistResponse(ARTIST_ID, "새벽 밴드", "소개", "artists/a.webp", List.of(3L)));
     }
 
     @Test
     @DisplayName("릴리스 응답은 트랙리스트를 순서대로 담고 revision을 돌려준다")
     void releaseResponseKeepsTracklist() {
-        MusicReleaseInfo info = new MusicReleaseInfo(RELEASE_ID, ARTIST_ID, CREATOR_ID, "첫 앨범", MusicReleaseType.SINGLE, "folk",
+        MusicReleaseInfo info = new MusicReleaseInfo(RELEASE_ID, ARTIST_ID, CREATOR_ID, "첫 앨범", MusicReleaseType.SINGLE, 3L,
             null, null, null, false, MusicPublicationStatus.DRAFT, null, null, 3L, NOW, NOW, List.of(
                 new MusicReleaseTrackInfo((short) 1, (short) 1, TRACK_ID),
                 new MusicReleaseTrackInfo((short) 1, (short) 2, ARTIST_ID)));

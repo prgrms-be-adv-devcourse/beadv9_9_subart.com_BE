@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
-import java.util.UUID;
 
 // 트랙 가격 추가 요청(F-M06). 1원 단위인지는 Money가 본다.
 @Schema(description = "트랙 가격 추가 요청")
@@ -17,7 +16,7 @@ public record AddTrackPriceRequest(
     @NotNull @Min(Money.MIN_TRACK_PRICE) @Max(Money.MAX_TRACK_PRICE) BigDecimal amount
 ) {
 
-    public AddTrackPriceCommand toCommand(UUID trackId, UUID creatorId) {
+    public AddTrackPriceCommand toCommand(Long trackId, Long creatorId) {
         return new AddTrackPriceCommand(trackId, creatorId, amount);
     }
 }

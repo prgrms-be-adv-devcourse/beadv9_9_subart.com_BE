@@ -9,6 +9,6 @@ public interface MusicGenreRepository {
     // 새로 고를 수 있는(활성) 장르를 표시 순서대로 돌려준다.
     List<MusicGenre> findActiveInDisplayOrder();
 
-    // 주어진 코드 가운데 새로 고를 수 있는(활성) 장르만 돌려준다. 없는 코드와 꺼 둔 장르는 빠진다.
-    List<MusicGenre> findActiveByCodes(Collection<String> codes);
+    // 주어진 id 가운데 새로 고를 수 있는(활성) 장르만 돌려준다. 없는 id와 꺼 둔 장르는 빠진다.
+    List<MusicGenre> findActiveByIds(Collection<Long> ids);
 }
