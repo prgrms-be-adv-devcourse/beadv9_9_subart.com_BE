@@ -200,6 +200,7 @@ docker compose up -d
 | `NOT_FOUND` | 404 | 대상이 없다 |
 | `CONFLICT` | 409 | 지금 상태에서는 할 수 없다 |
 | `RATE_LIMITED` | 429 | 한도를 넘었다 |
+| `UNAVAILABLE` | 503 | 필요한 다른 서비스가 답하지 못한다 |
 
 오류 코드는 그 뜻을 함께 쓰는 범위 가운데 가장 좁은 곳에 둔다.
 
