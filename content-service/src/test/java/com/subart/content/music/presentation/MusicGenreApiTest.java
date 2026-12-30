@@ -69,11 +69,12 @@ class MusicGenreApiTest {
     }
 
     @Test
-    @DisplayName("항목은 code, name, sortOrder만 갖는다")
-    void exposesCodeNameAndSortOrder() throws Exception {
+    @DisplayName("항목은 id, code, name, sortOrder만 갖는다")
+    void exposesIdCodeNameAndSortOrder() throws Exception {
         JsonNode first = getGenres().get(0);
 
-        assertThat(first.propertyNames()).containsExactlyInAnyOrder("code", "name", "sortOrder");
+        assertThat(first.propertyNames()).containsExactlyInAnyOrder("id", "code", "name", "sortOrder");
+        assertThat(first.get("id").asLong()).isEqualTo(1L);
         assertThat(first.get("code").asString()).isEqualTo("indie_rock");
         assertThat(first.get("name").asString()).isEqualTo("인디 록");
         assertThat(first.get("sortOrder").asInt()).isEqualTo(10);

@@ -134,6 +134,7 @@ class MusicSchemaMigrationTest {
                 "indie_rock", "indie_pop", "folk", "rock", "pop", "ballad", "rnb_soul", "hiphop",
                 "electronic", "ambient", "jazz", "classical", "gugak", "ost", "etc"));
         assertThat(queryStrings("select code from music_genre")).hasSize(15);
+        assertThat(queryStrings("select code from music_genre order by id")).isEqualTo(codes);     // id는 넣은 순서대로 1부터 붙는다
     }
 
     private static Map<String, Class<? extends Enum<?>>> enumColumns() {

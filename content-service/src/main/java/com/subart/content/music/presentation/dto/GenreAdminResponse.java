@@ -8,6 +8,7 @@ import java.time.Instant;
 // 장르 등록·수정 응답(F-M19, 관리자).
 @Schema(description = "장르(관리자)")
 public record GenreAdminResponse(
+    @Schema(description = "장르 식별자", example = "3") Long id,
     @Schema(description = "장르 코드") String code,
     @Schema(description = "화면에 보이는 이름") String name,
     @Schema(description = "표시 순서. 작은 값이 먼저") short sortOrder,
@@ -18,6 +19,7 @@ public record GenreAdminResponse(
 
     public static GenreAdminResponse from(MusicGenreInfo info) {
         return new GenreAdminResponse(
+            info.id(),
             info.code(),
             info.displayName(),
             info.sortOrder(),

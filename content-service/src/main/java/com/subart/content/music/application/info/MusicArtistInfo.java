@@ -1,7 +1,6 @@
 package com.subart.content.music.application.info;
 
 import com.subart.content.music.domain.MusicArtist;
-import com.subart.content.music.domain.MusicGenreCode;
 
 import java.time.Instant;
 import java.util.List;
@@ -14,7 +13,7 @@ public record MusicArtistInfo(
     String name,
     String bio,
     String profileImageKey,
-    List<String> genreCodes,
+    List<Long> genreIds,
     Instant createdAt,
     Instant updatedAt
 ) {
@@ -26,7 +25,7 @@ public record MusicArtistInfo(
             artist.getName(),
             artist.getBio(),
             artist.getProfileImageKey(),
-            artist.getGenres().stream().map(MusicGenreCode::getValue).sorted().toList(),  // 저장할 때 순서를 두지 않으므로 코드 순서로 맞춘다
+            artist.getGenreIds().stream().sorted().toList(),  // 저장할 때 순서를 두지 않으므로 id 순서로 맞춘다
             artist.getCreatedAt(),
             artist.getUpdatedAt()
         );

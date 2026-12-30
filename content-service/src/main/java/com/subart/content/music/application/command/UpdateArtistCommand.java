@@ -9,6 +9,6 @@ public record UpdateArtistCommand(
     Long requesterCreatorId,  // 요청한 창작자. 소유자인지 확인한다
     String name,
     String bio,
-    List<String> genreCodes  // null이 아니면 장르 전체를 이 목록으로 바꾼다
+    List<Long> genreIds  // null이 아니면 장르 전체를 이 목록으로 바꾼다
 ) {
 }

@@ -14,7 +14,7 @@ public record ArtistResponse(
     @Schema(description = "활동명", example = "새벽 라디오") String name,
     @Schema(description = "소개. 없으면 null", example = "늦은 밤에 듣기 좋은 포크를 만듭니다.", nullable = true) String bio,
     @Schema(description = "프로필 이미지의 객체 키. 이미지를 아직 받지 않아서 지금은 늘 null이다", nullable = true) String profileImageKey,
-    @Schema(description = "장르 코드 목록. 없으면 빈 배열", example = "[\"folk\", \"indie_pop\"]") List<String> genreCodes
+    @Schema(description = "장르 id 목록. 없으면 빈 배열", example = "[2, 3]") List<Long> genreIds
 ) {
 
     public static ArtistResponse from(MusicArtistInfo info) {
@@ -23,7 +23,7 @@ public record ArtistResponse(
             info.name(),
             info.bio(),
             info.profileImageKey(),
-            info.genreCodes()
+            info.genreIds()
         );
     }
 
@@ -33,7 +33,7 @@ public record ArtistResponse(
             view.name(),
             view.bio(),
             view.profileImageKey(),
-            view.genreCodes()
+            view.genreIds()
         );
     }
 }

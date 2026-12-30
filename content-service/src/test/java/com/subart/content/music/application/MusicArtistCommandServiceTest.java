@@ -11,7 +11,6 @@ import com.subart.content.music.domain.MusicArtist;
 import com.subart.content.music.domain.MusicArtistRepository;
 import com.subart.content.music.domain.MusicErrorCode;
 import com.subart.content.music.domain.MusicGenre;
-import com.subart.content.music.domain.MusicGenreCode;
 import com.subart.content.music.domain.MusicGenreRepository;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +44,12 @@ class MusicArtistCommandServiceTest {
     // 목 데이터
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
+    private static final UUID ARTIST = UUID.fromString("0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d");
+    private static final Long FOLK = 3L;        // 장르의 id
+    private static final Long ROCK = 4L;
+    private static final Long POP = 5L;
+    private static final Long JAZZ = 6L;
+    private static final Long OFF = 7L;         // 고를 수 없는 장르
 
     @Mock
     private MusicArtistRepository artists;
@@ -69,23 +74,23 @@ class MusicArtistCommandServiceTest {
     void createRejectsNonCreator() {
         given(creators.isCreator(CREATOR)).willReturn(false);
 
-        assertErrorCode(() -> service.create(new CreateArtistCommand(CREATOR, "새벽 라디오", null, List.of("folk"))),
+        assertErrorCode(() -> service.create(new CreateArtistCommand(CREATOR, "새벽 라디오", null, List.of(FOLK))),
             ContentErrorCode.CREATOR_REQUIRED);
 
         verifyNoInteractions(artists, genres);
     }
 
     @Test
-    @DisplayName("등록: 없는 장르나 꺼 둔 장르가 있으면 거절하고, 어느 코드인지 알린다")
+    @DisplayName("등록: 없는 장르나 꺼 둔 장르가 있으면 거절하고, 어느 장르인지 알린다")
     void createRejectsUnselectableGenre() {
         given(creators.isCreator(CREATOR)).willReturn(true);
-        List<MusicGenre> active = activeGenres("rock");
-        given(genres.findActiveByCodes(List.of("rock", "synthwave"))).willReturn(active);
+        List<MusicGenre> active = activeGenres(ROCK);
+        given(genres.findActiveByIds(List.of(ROCK, OFF))).willReturn(active);
 
-        assertThatThrownBy(() -> service.create(new CreateArtistCommand(CREATOR, "새벽 라디오", null, List.of("rock", "synthwave"))))
+        assertThatThrownBy(() -> service.create(new CreateArtistCommand(CREATOR, "새벽 라디오", null, List.of(ROCK, OFF))))
             .isInstanceOfSatisfying(BusinessException.class, e -> {
                 assertThat(e.getErrorCode()).isEqualTo(MusicErrorCode.GENRE_NOT_SELECTABLE);
-                assertThat(e.getMessage()).contains("synthwave");
+                assertThat(e.getMessage()).contains("7");
             });
 
         verify(artists, never()).save(any());
@@ -107,21 +112,21 @@ class MusicArtistCommandServiceTest {
     @DisplayName("등록: 요청한 창작자를 소유자로 저장하고 결과를 돌려준다")
     void createSavesArtistOwnedByRequester() {
         given(creators.isCreator(CREATOR)).willReturn(true);
-        List<MusicGenre> active = activeGenres("rock", "folk");
-        given(genres.findActiveByCodes(List.of("rock", "folk"))).willReturn(active);
+        List<MusicGenre> active = activeGenres(ROCK, FOLK);
+        given(genres.findActiveByIds(List.of(ROCK, FOLK))).willReturn(active);
         given(artists.existsByOwnerAndName(CREATOR, "새벽 라디오")).willReturn(false);
         given(artists.save(any())).willAnswer(invocation -> invocation.getArgument(0));
 
-        MusicArtistInfo info = service.create(new CreateArtistCommand(CREATOR, "새벽 라디오", "늦은 밤의 포크", List.of("rock", "folk")));
+        MusicArtistInfo info = service.create(new CreateArtistCommand(CREATOR, "새벽 라디오", "늦은 밤의 포크", List.of(ROCK, FOLK)));
 
         ArgumentCaptor<MusicArtist> saved = ArgumentCaptor.forClass(MusicArtist.class);
         verify(artists).save(saved.capture());
         assertThat(saved.getValue().getOwnerCreatorId()).isEqualTo(CREATOR);
-        assertThat(info.id()).isEqualTo(saved.getValue().getId());
         assertThat(info.ownerCreatorId()).isEqualTo(CREATOR);
         assertThat(info.name()).isEqualTo("새벽 라디오");
         assertThat(info.bio()).isEqualTo("늦은 밤의 포크");
-        assertThat(info.genreCodes()).containsExactly("folk", "rock");     // 코드 순서
+        assertThat(info.id()).isEqualTo(saved.getValue().getId());
+        assertThat(info.genreIds()).containsExactly(FOLK, ROCK);     // id 순서
     }
 
     @Test
@@ -132,7 +137,7 @@ class MusicArtistCommandServiceTest {
 
         MusicArtistInfo info = service.create(new CreateArtistCommand(CREATOR, "새벽 라디오", null, List.of()));
 
-        assertThat(info.genreCodes()).isEmpty();
+        assertThat(info.genreIds()).isEmpty();
         verifyNoInteractions(genres);
     }
 
@@ -141,19 +146,18 @@ class MusicArtistCommandServiceTest {
     @Test
     @DisplayName("수정: 없는 아티스트면 거절한다")
     void updateRejectsUnknownArtist() {
-        UUID unknown = UUID.fromString("0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d");
-        given(artists.findById(unknown)).willReturn(Optional.empty());
+        given(artists.findById(ARTIST)).willReturn(Optional.empty());
 
-        assertErrorCode(() -> service.update(new UpdateArtistCommand(unknown, CREATOR, "한낮 라디오", null, null)),
+        assertErrorCode(() -> service.update(new UpdateArtistCommand(ARTIST, CREATOR, "한낮 라디오", null, null)),
             MusicErrorCode.ARTIST_NOT_FOUND);
     }
 
     @Test
     @DisplayName("수정: 소유 창작자가 아니면 거절하고 아무것도 바꾸지 않는다")
     void updateRejectsNonOwner() {
-        MusicArtist artist = existingArtist("새벽 라디오", "늦은 밤의 포크", "folk");
+        MusicArtist artist = existingArtist("새벽 라디오", "늦은 밤의 포크", FOLK);
 
-        assertErrorCode(() -> service.update(new UpdateArtistCommand(artist.getId(), OTHER_CREATOR, "한낮 라디오", null, null)),
+        assertErrorCode(() -> service.update(new UpdateArtistCommand(ARTIST, OTHER_CREATOR, "한낮 라디오", null, null)),
             MusicErrorCode.ARTIST_NOT_OWNED);
 
         assertThat(artist.getName()).isEqualTo("새벽 라디오");
@@ -163,14 +167,14 @@ class MusicArtistCommandServiceTest {
     @Test
     @DisplayName("수정: 보낸 항목만 바꾼다")
     void updateChangesOnlyGivenFields() {
-        MusicArtist artist = existingArtist("새벽 라디오", "늦은 밤의 포크", "folk");
+        MusicArtist artist = existingArtist("새벽 라디오", "늦은 밤의 포크", FOLK);
         given(artists.save(artist)).willReturn(artist);
 
-        MusicArtistInfo info = service.update(new UpdateArtistCommand(artist.getId(), CREATOR, null, "새 소개", null));
+        MusicArtistInfo info = service.update(new UpdateArtistCommand(ARTIST, CREATOR, null, "새 소개", null));
 
         assertThat(info.name()).isEqualTo("새벽 라디오");
         assertThat(info.bio()).isEqualTo("새 소개");
-        assertThat(info.genreCodes()).containsExactly("folk");
+        assertThat(info.genreIds()).containsExactly(FOLK);
         verify(artists, never()).existsByOwnerAndName(any(), anyString());
         verifyNoInteractions(genres);
     }
@@ -181,7 +185,7 @@ class MusicArtistCommandServiceTest {
         MusicArtist artist = existingArtist("새벽 라디오", null);
         given(artists.save(artist)).willReturn(artist);
 
-        service.update(new UpdateArtistCommand(artist.getId(), CREATOR, "새벽 라디오", null, null));
+        service.update(new UpdateArtistCommand(ARTIST, CREATOR, "새벽 라디오", null, null));
 
         verify(artists, never()).existsByOwnerAndName(any(), anyString());
     }
@@ -192,7 +196,7 @@ class MusicArtistCommandServiceTest {
         MusicArtist artist = existingArtist("새벽 라디오", null);
         given(artists.existsByOwnerAndName(CREATOR, "한낮 라디오")).willReturn(true);
 
-        assertErrorCode(() -> service.update(new UpdateArtistCommand(artist.getId(), CREATOR, "한낮 라디오", null, null)),
+        assertErrorCode(() -> service.update(new UpdateArtistCommand(ARTIST, CREATOR, "한낮 라디오", null, null)),
             MusicErrorCode.ARTIST_NAME_DUPLICATED);
 
         assertThat(artist.getName()).isEqualTo("새벽 라디오");
@@ -200,74 +204,74 @@ class MusicArtistCommandServiceTest {
     }
 
     @Test
-    @DisplayName("수정: 이미 붙은 장르는 꺼졌어도 둘 수 있고, 새로 넣는 코드만 확인한다")
+    @DisplayName("수정: 이미 붙은 장르는 꺼졌어도 둘 수 있고, 새로 넣는 장르만 확인한다")
     void updateKeepsAttachedGenreAndChecksNewOnes() {
-        MusicArtist artist = existingArtist("새벽 라디오", null, "jazz");       // jazz는 그 뒤에 꺼졌다고 본다
-        List<MusicGenre> active = activeGenres("rock");
-        given(genres.findActiveByCodes(List.of("rock"))).willReturn(active);
+        MusicArtist artist = existingArtist("새벽 라디오", null, JAZZ);       // JAZZ는 그 뒤에 꺼졌다고 본다
+        List<MusicGenre> active = activeGenres(ROCK);
+        given(genres.findActiveByIds(List.of(ROCK))).willReturn(active);
         given(artists.save(artist)).willReturn(artist);
 
-        MusicArtistInfo info = service.update(new UpdateArtistCommand(artist.getId(), CREATOR, null, null, List.of("jazz", "rock")));
+        MusicArtistInfo info = service.update(new UpdateArtistCommand(ARTIST, CREATOR, null, null, List.of(JAZZ, ROCK)));
 
-        assertThat(info.genreCodes()).containsExactly("jazz", "rock");
+        assertThat(info.genreIds()).containsExactly(ROCK, JAZZ);
     }
 
     @Test
     @DisplayName("수정: 새로 넣는 장르를 고를 수 없으면 거절하고 장르를 그대로 둔다")
     void updateRejectsUnselectableNewGenre() {
-        MusicArtist artist = existingArtist("새벽 라디오", null, "jazz");
-        given(genres.findActiveByCodes(List.of("etc"))).willReturn(List.of());
+        MusicArtist artist = existingArtist("새벽 라디오", null, JAZZ);
+        given(genres.findActiveByIds(List.of(OFF))).willReturn(List.of());
 
-        assertErrorCode(() -> service.update(new UpdateArtistCommand(artist.getId(), CREATOR, null, null, List.of("jazz", "etc"))),
+        assertErrorCode(() -> service.update(new UpdateArtistCommand(ARTIST, CREATOR, null, null, List.of(JAZZ, OFF))),
             MusicErrorCode.GENRE_NOT_SELECTABLE);
 
-        assertThat(artist.getGenres()).containsExactly(new MusicGenreCode("jazz"));
+        assertThat(artist.getGenreIds()).containsExactly(JAZZ);
         verify(artists, never()).save(any());
     }
 
     @Test
     @DisplayName("수정: 장르가 4개라 거절되면 함께 보낸 활동명과 소개도 바꾸지 않는다")
     void updateChangesNothingWhenGenresAreRejected() {
-        MusicArtist artist = existingArtist("새벽 라디오", "늦은 밤의 포크", "folk");
-        List<MusicGenre> active = activeGenres("rock", "pop", "jazz");
+        MusicArtist artist = existingArtist("새벽 라디오", "늦은 밤의 포크", FOLK);
+        List<MusicGenre> active = activeGenres(ROCK, POP, JAZZ);
         given(artists.existsByOwnerAndName(CREATOR, "한낮 라디오")).willReturn(false);
-        given(genres.findActiveByCodes(List.of("rock", "pop", "jazz"))).willReturn(active);
+        given(genres.findActiveByIds(List.of(ROCK, POP, JAZZ))).willReturn(active);
 
-        assertErrorCode(() -> service.update(new UpdateArtistCommand(artist.getId(), CREATOR, "한낮 라디오", "새 소개",
-            List.of("folk", "rock", "pop", "jazz"))), MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
+        assertErrorCode(() -> service.update(new UpdateArtistCommand(ARTIST, CREATOR, "한낮 라디오", "새 소개",
+            List.of(FOLK, ROCK, POP, JAZZ))), MusicErrorCode.ARTIST_GENRE_LIMIT_EXCEEDED);
 
         assertThat(artist.getName()).isEqualTo("새벽 라디오");
         assertThat(artist.getBio()).isEqualTo("늦은 밤의 포크");
-        assertThat(artist.getGenres()).containsExactly(new MusicGenreCode("folk"));
+        assertThat(artist.getGenreIds()).containsExactly(FOLK);
         verify(artists, never()).save(any());
     }
 
     @Test
     @DisplayName("수정: 빈 목록을 보내면 장르를 모두 지운다")
     void updateClearsGenresWithEmptyList() {
-        MusicArtist artist = existingArtist("새벽 라디오", null, "folk", "rock");
+        MusicArtist artist = existingArtist("새벽 라디오", null, FOLK, ROCK);
         given(artists.save(artist)).willReturn(artist);
 
-        MusicArtistInfo info = service.update(new UpdateArtistCommand(artist.getId(), CREATOR, null, null, List.of()));
+        MusicArtistInfo info = service.update(new UpdateArtistCommand(ARTIST, CREATOR, null, null, List.of()));
 
-        assertThat(info.genreCodes()).isEmpty();
+        assertThat(info.genreIds()).isEmpty();
         verifyNoInteractions(genres);
     }
 
     // CREATOR가 소유한 아티스트가 저장소에 있다고 답하게 한다.
-    private MusicArtist existingArtist(String name, String bio, String... genreCodes) {
-        MusicArtist artist = MusicArtist.create(CREATOR, name, bio, List.of(genreCodes).stream().map(MusicGenreCode::new).toList());
-        given(artists.findById(artist.getId())).willReturn(Optional.of(artist));
+    private MusicArtist existingArtist(String name, String bio, Long... genreIds) {
+        MusicArtist artist = MusicArtist.create(CREATOR, name, bio, List.of(genreIds));
+        given(artists.findById(ARTIST)).willReturn(Optional.of(artist));
         return artist;
     }
 
-    // 고를 수 있는 장르들. 서비스는 코드만 읽는다.
+    // 고를 수 있는 장르들. 서비스는 id만 읽는다.
     // 다른 목의 답을 정하는 도중에 만들면 Mockito가 거절하므로, given(...) 앞줄에서 먼저 만든다.
-    private static List<MusicGenre> activeGenres(String... codes) {
+    private static List<MusicGenre> activeGenres(Long... ids) {
         List<MusicGenre> result = new ArrayList<>();
-        for (String code : codes) {
+        for (Long id : ids) {
             MusicGenre genre = mock(MusicGenre.class);
-            given(genre.getCode()).willReturn(code);
+            given(genre.getId()).willReturn(id);
             result.add(genre);
         }
         return result;
