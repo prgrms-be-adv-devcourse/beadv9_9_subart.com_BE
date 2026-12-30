@@ -1,6 +1,6 @@
 # 정산 도메인 설계 계획
 
-기준일 2026-12-28. 지금까지 확정한 것만 적는다. 다른 서비스와 합의하지 않았거나 아직 정하지 않은 것은 이 문서에 없다. 테이블 구조는 [settlement-erd.dbml](settlement-erd.dbml)에 있다.
+기준일 2026-12-30. 지금까지 확정한 것만 적는다. 다른 서비스와 합의하지 않았거나 아직 정하지 않은 것은 이 문서에 없다. 테이블 구조는 [settlement-erd.dbml](settlement-erd.dbml)에 있다.
 
 ## 한 줄 설명
 
@@ -147,7 +147,16 @@
 | 엔터티 구조 | 완료 (#11, PR #19) |
 | 생성 규칙과 상태 전이, 도메인 단위 테스트 | 완료 (#27, PR #28) |
 | 금액 자료형을 `BigDecimal`로 전환 | 완료 (#45, PR #50) |
-| Flyway로 테이블 생성, 매핑·저장 테스트 | 다음 (#31) |
-| 저장소, 유스케이스, API | #31 뒤 |
+| Flyway로 테이블 생성, 매핑·저장 테스트 | 완료 (#31, PR #71) |
+| 매출 확정을 받아 배분 생성 API | 완료 (#76, PR #81) |
+| 월 정산서 생성과 확정 API | 완료 (#85, PR #86) |
+| 정산서 지급과 재처리 API | 완료 (#87, PR #89) |
+| 환불 요청에 따른 지급 보류 API | 완료 (#93, PR #113) |
+| 식별자를 `Long`으로 전환 | 완료 (#141, PR #160과 #142, PR #164) |
+| 보류 없이 온 환불 성공 처리 | 리뷰 중 (#175, PR #185) |
+| 결제 확정 이벤트(`PaymentConfirmed`) 읽기 | 진행 중 (#187) |
+| Kafka로 이벤트 받기, 중복 거르기(inbox) | 아직 |
+| 정산서 생성·확정·지급을 정해진 날에 실행하는 스케줄러 | 아직. 지금은 API를 직접 불러 실행한다 |
+| 창작자용 정산 조회 API | 아직 |
 
-#31은 content-service(#20)와 같은 방식으로 한다. Flyway SQL 파일로 테이블을 만들고 JPA는 `ddl-auto: validate`로 둔다. enum 컬럼은 `varchar(255)`와 CHECK로 만들고, 금액 불변식도 CHECK로 건다. 테스트 DB는 Testcontainers의 PostgreSQL 17이다.
+테이블은 Flyway SQL 파일로 만들고 JPA는 `ddl-auto: validate`로 둔다. enum 컬럼은 `varchar(255)`와 CHECK로 만들고, 금액 불변식도 CHECK로 건다. 테스트 DB는 Testcontainers의 PostgreSQL 17이다.
