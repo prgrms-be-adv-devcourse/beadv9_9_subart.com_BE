@@ -16,7 +16,7 @@ import java.time.Instant;
 public class PlaybackResource {
 
     @Column(name = "resource_path", nullable = false)
-    private String path;                    // 서명 쿠키 정책의 리소스 경로. /full/{audioVersionId}/*
+    private String path;                    // 서명 쿠키 정책의 리소스 경로. /full/{랜덤 문자열}/*
 
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;              // 만료 시각. 발급보다 뒤이고 발급 + 3시간 이하

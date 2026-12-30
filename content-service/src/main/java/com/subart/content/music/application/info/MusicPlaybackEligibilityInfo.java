@@ -9,10 +9,10 @@ import java.util.UUID;
 
 // 재생 자격을 반영한 결과. 원본은 order-service의 소장 이용권이다.
 public record MusicPlaybackEligibilityInfo(
-    UUID userId,
-    UUID trackId,
+    Long userId,
+    Long trackId,
     MusicEligibilitySource source,
-    UUID sourceRefId,
+    Long sourceRefId,
     MusicEligibilityStatus status,
     Instant grantedAt,
     Instant suspendedAt,
@@ -25,8 +25,8 @@ public record MusicPlaybackEligibilityInfo(
 
     public static MusicPlaybackEligibilityInfo from(MusicPlaybackEligibility eligibility) {
         return new MusicPlaybackEligibilityInfo(
-            eligibility.getId().getUserId(),
-            eligibility.getId().getTrackId(),
+            eligibility.getUserId(),
+            eligibility.getTrackId(),
             eligibility.getSource(),
             eligibility.getSourceRefId(),
             eligibility.getStatus(),
