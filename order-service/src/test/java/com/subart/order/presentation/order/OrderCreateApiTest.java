@@ -196,6 +196,18 @@ class OrderCreateApiTest {
     }
 
     @Test
+    @DisplayName("기존 주문을 바꾸다가 새 주문이 거절되면 기존 주문은 결제 대기로 남는다")
+    void keepsOldOrderWhenReplacementIsRejected() throws Exception {
+        pay(orderId(order(unit3)), "1 hour");
+        UUID first = orderId(order(unit2));
+
+        order(unit2, unit3).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("UNIT_ALREADY_RENTED"));
+
+        assertThat(statusOf(first)).isEqualTo("PENDING");
+        assertThat(itemStatusesOf(first)).containsExactly("PENDING");
+    }
+
+    @Test
     @DisplayName("A8. 없거나 팔지 않는 회차가 하나라도 있으면 409이고 주문이 남지 않는다")
     void rejectsUnitNotForSale() throws Exception {
         notForSale.add(unit3);

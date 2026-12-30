@@ -54,6 +54,8 @@ public class OrderService {
         return transaction.execute(status -> place(memberId, lines));
     }
 
+    // 기존 주문의 취소와 새 주문의 저장은 한 트랜잭션에서 한다.
+    // 나누면 새 주문이 거절됐을 때 기존 주문만 취소돼, 독자가 결제하려던 주문을 잃는다.
     private OrderResult place(UUID memberId, List<OrderLine> lines) {
         List<UUID> unitIds = lines.stream().map(OrderLine::unitId).toList();
         List<Order> pendingOrders = orders.findPendingOrders(memberId, unitIds);
