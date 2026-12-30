@@ -1,5 +1,6 @@
 package com.subart.settlement.domain;
 
+import com.subart.settlement.TestIds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -10,14 +11,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PayoutRequestTest {
 
-    private static final UUID SETTLEMENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
+    private static final Long SETTLEMENT_ID = 10L;
     private static final Instant NOW = Instant.parse("2026-12-15T01:00:00Z");
     private static final Instant LATER = Instant.parse("2026-12-16T02:00:00Z");
     private static final String TRANSFER_ID = "TR-0001";
@@ -31,8 +31,7 @@ class PayoutRequestTest {
         void createsRequested() {
             PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW);
 
-            assertThat(request.getId()).isNotNull();
-            assertThat(request.isNew()).isTrue();
+            assertThat(request.getId()).isNull();      // 저장할 때 DB가 매긴다
             assertThat(request.getMonthlySettlementId()).isEqualTo(SETTLEMENT_ID);
             assertThat(request.getAdjustmentId()).isNull();
             assertThat(request.getObligationKey()).isEqualTo("SETTLEMENT:" + SETTLEMENT_ID);
@@ -213,7 +212,7 @@ class PayoutRequestTest {
         @DisplayName("실패한 지급 요청은 지급사 멱등 키를 새로 만들고 REQUESTED로 돌아간다")
         void retriesFailedRequestWithNewProviderRequestKey() {
             PayoutRequest request = requestIn(PayoutRequestStatus.FAILED);
-            UUID id = request.getId();
+            Long id = request.getId();
             String obligationKey = request.getObligationKey();
             String previousKey = request.getProviderRequestKey();
 
@@ -267,7 +266,7 @@ class PayoutRequestTest {
 
     // 공개된 전이 메서드만 써서 원하는 상태의 지급 요청을 만든다
     private static PayoutRequest requestIn(PayoutRequestStatus status) {
-        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW);
+        PayoutRequest request = TestIds.withId(PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), NOW));
         switch (status) {
             case REQUESTED -> { }
             case PROCESSING -> request.startProcessing();

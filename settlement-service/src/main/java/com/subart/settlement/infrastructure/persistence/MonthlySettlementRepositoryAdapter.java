@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 // domain의 MonthlySettlementRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다
 @Repository
@@ -21,7 +20,7 @@ class MonthlySettlementRepositoryAdapter implements MonthlySettlementRepository 
     }
 
     @Override
-    public Optional<MonthlySettlement> findById(UUID id) {
+    public Optional<MonthlySettlement> findById(Long id) {
         return jpaRepository.findById(id);
     }
 
@@ -31,17 +30,17 @@ class MonthlySettlementRepositoryAdapter implements MonthlySettlementRepository 
     }
 
     @Override
-    public Optional<MonthlySettlement> findByAllocationId(UUID allocationId) {
+    public Optional<MonthlySettlement> findByAllocationId(Long allocationId) {
         return jpaRepository.findByItemAllocationId(allocationId);
     }
 
     @Override
-    public List<UUID> findIdsByPeriodStartDateAndStatus(LocalDate periodStartDate, MonthlySettlementStatus status) {
+    public List<Long> findIdsByPeriodStartDateAndStatus(LocalDate periodStartDate, MonthlySettlementStatus status) {
         return jpaRepository.findIdsByPeriodStartDateAndStatus(periodStartDate, status);
     }
 
     @Override
-    public List<UUID> findReadyIdsScheduledOnOrBefore(LocalDate date) {
+    public List<Long> findReadyIdsScheduledOnOrBefore(LocalDate date) {
         return jpaRepository.findIdsByStatusAndScheduledPayoutDateOnOrBefore(MonthlySettlementStatus.READY, date);
     }
 

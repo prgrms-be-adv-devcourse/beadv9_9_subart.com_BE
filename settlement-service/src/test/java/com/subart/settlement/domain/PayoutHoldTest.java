@@ -1,5 +1,6 @@
 package com.subart.settlement.domain;
 
+import com.subart.settlement.TestIds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -21,17 +22,16 @@ class PayoutHoldTest {
     private static final Instant RELEASED_AT = Instant.parse("2026-12-03T05:00:00Z");
     private static final Instant LATER = Instant.parse("2026-12-04T05:00:00Z");
 
-    private final Allocation allocation = Allocation.calculate(
+    private final Allocation allocation = TestIds.withId(Allocation.calculate(
             ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"),
-            Instant.parse("2026-11-15T03:00:00Z"), Instant.parse("2026-11-15T03:00:01Z"));
+            Instant.parse("2026-11-15T03:00:00Z"), Instant.parse("2026-11-15T03:00:01Z")));
 
     @Test
     @DisplayName("환불 요청으로 배분 한 건에 활성 상태의 보류를 만든다. 창작자는 배분에서 복사한다")
     void createsActiveHoldForRefund() {
         PayoutHold hold = PayoutHold.forRefund(allocation, PAYMENT_ID, REFUND_ID, REQUESTED_AT);
 
-        assertThat(hold.getId()).isNotNull();
-        assertThat(hold.isNew()).isTrue();
+        assertThat(hold.getId()).isNull();      // 저장할 때 DB가 매긴다
         assertThat(hold.getPaymentId()).isEqualTo(PAYMENT_ID);
         assertThat(hold.getCreatorId()).isEqualTo(CREATOR_ID);
         assertThat(hold.getAllocationId()).isEqualTo(allocation.getId());

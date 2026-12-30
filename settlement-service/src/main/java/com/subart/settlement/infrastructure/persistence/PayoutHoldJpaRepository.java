@@ -4,9 +4,8 @@ import com.subart.settlement.domain.PayoutHold;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
-import java.util.UUID;
 
-interface PayoutHoldJpaRepository extends JpaRepository<PayoutHold, UUID> {
+interface PayoutHoldJpaRepository extends JpaRepository<PayoutHold, Long> {
 
-    Optional<PayoutHold> findByAllocationIdAndSourceKey(UUID allocationId, String sourceKey);
+    Optional<PayoutHold> findByAllocationIdAndSourceKey(Long allocationId, String sourceKey);
 }

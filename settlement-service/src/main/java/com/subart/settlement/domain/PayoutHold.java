@@ -1,6 +1,5 @@
 package com.subart.settlement.domain;
 
-import com.subart.common.id.UuidV7;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -9,7 +8,6 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 import java.util.Objects;
-import java.util.UUID;
 
 // 지급 보류. 환불·신고·권리 분쟁으로 지급을 멈춘 기록
 @Entity
@@ -20,10 +18,11 @@ import java.util.UUID;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PayoutHold extends AssignedIdEntity<UUID> {
+public class PayoutHold {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 저장 전에는 null이다
 
     @Column(nullable = false, updatable = false)
     private Long paymentId;                 // 보류 원천. 결제 도메인 payments.id
@@ -32,7 +31,7 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
     private Long creatorId;                 // 보류 대상. 비어 있으면 결제 전체 보류
 
     @Column(updatable = false)
-    private UUID allocationId;              // 멈춘 배분. Allocation.id. 환불 보류는 항상 채운다
+    private Long allocationId;              // 멈춘 배분. Allocation.id. 환불 보류는 항상 채운다
 
     @Column(nullable = false, updatable = false)
     private String sourceKey;               // REFUND:{id}, REPORT:{id}, RIGHTS:{id}
@@ -65,7 +64,6 @@ public class PayoutHold extends AssignedIdEntity<UUID> {
         Objects.requireNonNull(occurredAt, "occurredAt");
 
         PayoutHold hold = new PayoutHold();
-        hold.id = UuidV7.generate();
         hold.paymentId = paymentId;
         hold.creatorId = allocation.getCreatorId();
         hold.allocationId = allocation.getId();

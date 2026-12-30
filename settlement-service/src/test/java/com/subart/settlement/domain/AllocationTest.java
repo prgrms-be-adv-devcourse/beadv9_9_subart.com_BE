@@ -32,8 +32,7 @@ class AllocationTest {
             Allocation allocation = Allocation.calculate(
                     ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"), RECOGNIZED_AT, NOW);
 
-            assertThat(allocation.getId()).isNotNull();
-            assertThat(allocation.isNew()).isTrue();
+            assertThat(allocation.getId()).isNull();      // 저장할 때 DB가 매긴다
             assertThat(allocation.getOrderItemId()).isEqualTo(ORDER_ITEM_ID);
             assertThat(allocation.getCreatorId()).isEqualTo(CREATOR_ID);
             assertThat(allocation.getRevenueSourceType()).isEqualTo(RevenueSourceType.RENTAL_SALE);

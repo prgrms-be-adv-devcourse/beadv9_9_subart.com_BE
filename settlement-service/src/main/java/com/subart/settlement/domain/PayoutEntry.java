@@ -1,6 +1,5 @@
 package com.subart.settlement.domain;
 
-import com.subart.common.id.UuidV7;
 import com.subart.common.money.Amounts;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -10,7 +9,6 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
-import java.util.UUID;
 
 // 지급 원장. 성공한 이체와 상계를 한 줄씩 남긴다. 추가만 하고 고치지 않는다
 @Entity
@@ -23,19 +21,20 @@ import java.util.UUID;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PayoutEntry extends AssignedIdEntity<UUID> {
+public class PayoutEntry {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 저장 전에는 null이다
 
     @Column(nullable = false, updatable = false)
-    private UUID monthlySettlementId;       // MonthlySettlement.id
+    private Long monthlySettlementId;       // MonthlySettlement.id
 
     @Column(updatable = false)
-    private UUID payoutRequestId;           // TRANSFER일 때. PayoutRequest.id
+    private Long payoutRequestId;           // TRANSFER일 때. PayoutRequest.id
 
     @Column(updatable = false)
-    private UUID adjustmentId;              // OFFSET일 때. Adjustment.id
+    private Long adjustmentId;              // OFFSET일 때. Adjustment.id
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false)
@@ -57,7 +56,6 @@ public class PayoutEntry extends AssignedIdEntity<UUID> {
         }
 
         PayoutEntry entry = new PayoutEntry();
-        entry.id = UuidV7.generate();
         entry.monthlySettlementId = payoutRequest.getMonthlySettlementId();
         entry.payoutRequestId = payoutRequest.getId();
         entry.entryType = PayoutEntryType.TRANSFER;

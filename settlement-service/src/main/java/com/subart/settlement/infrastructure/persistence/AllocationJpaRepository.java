@@ -9,10 +9,9 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 // Spring Data가 구현을 만들어 준다. 메서드 이름으로 조회 조건을 정한다
-interface AllocationJpaRepository extends JpaRepository<Allocation, UUID> {
+interface AllocationJpaRepository extends JpaRepository<Allocation, Long> {
 
     Optional<Allocation> findByOrderItemIdAndCreatorId(Long orderItemId, Long creatorId);
 

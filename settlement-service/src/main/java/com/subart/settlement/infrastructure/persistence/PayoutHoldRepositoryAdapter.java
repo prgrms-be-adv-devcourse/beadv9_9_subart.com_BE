@@ -5,7 +5,6 @@ import com.subart.settlement.domain.PayoutHoldRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
-import java.util.UUID;
 
 // domain의 PayoutHoldRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다
 @Repository
@@ -18,7 +17,7 @@ class PayoutHoldRepositoryAdapter implements PayoutHoldRepository {
     }
 
     @Override
-    public Optional<PayoutHold> findByAllocationIdAndSourceKey(UUID allocationId, String sourceKey) {
+    public Optional<PayoutHold> findByAllocationIdAndSourceKey(Long allocationId, String sourceKey) {
         return jpaRepository.findByAllocationIdAndSourceKey(allocationId, sourceKey);
     }
 

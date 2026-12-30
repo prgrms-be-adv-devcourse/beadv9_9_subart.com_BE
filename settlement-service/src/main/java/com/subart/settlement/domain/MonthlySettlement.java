@@ -1,6 +1,5 @@
 package com.subart.settlement.domain;
 
-import com.subart.common.id.UuidV7;
 import com.subart.common.money.Amounts;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -13,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 
 // 월 정산서. 창작자 한 명의 한 달 치 배분을 모은 것
 @Entity
@@ -23,10 +21,11 @@ import java.util.UUID;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class MonthlySettlement extends AssignedIdEntity<UUID> {
+public class MonthlySettlement {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 저장 전에는 null이다
 
     @Column(nullable = false, updatable = false)
     private Long creatorId;                 // 정산 대상. user-service creators.id
@@ -68,7 +67,6 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         }
 
         MonthlySettlement settlement = new MonthlySettlement();
-        settlement.id = UuidV7.generate();
         settlement.creatorId = creatorId;
         settlement.periodStartDate = periodStartDate;
         settlement.periodEndDateExclusive = periodEndDateExclusive;
@@ -104,7 +102,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
     // 항목 하나를 지급에서 제외하고 합계를 다시 계산한다. 항목은 정산서에 그대로 남는다.
     // 환불 요청이 들어온 배분에 쓴다. 지급을 시작하기 전(DRAFT, READY, HELD)에만 할 수 있다.
     // 배분의 상태는 바꾸지 않는다. 호출하는 쪽이 이어서 allocation.hold()를 부른다
-    public void excludeItem(UUID allocationId) {
+    public void excludeItem(Long allocationId) {
         requireBeforePayout("항목을 지급에서 제외할 수 없는 상태");
         MonthlySettlementItem item = findItem(allocationId);
         if (item.isExcluded()) {
@@ -116,7 +114,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
 
     // 제외했던 항목을 다시 지급 대상으로 넣고 합계를 다시 계산한다. 환불이 실패했을 때 쓴다.
     // 지급을 시작하기 전(DRAFT, READY, HELD)에만 할 수 있다
-    public void includeItem(UUID allocationId) {
+    public void includeItem(Long allocationId) {
         requireBeforePayout("항목을 다시 지급 대상으로 넣을 수 없는 상태");
         MonthlySettlementItem item = findItem(allocationId);
         if (!item.isExcluded()) {
@@ -202,7 +200,7 @@ public class MonthlySettlement extends AssignedIdEntity<UUID> {
         }
     }
 
-    private MonthlySettlementItem findItem(UUID allocationId) {
+    private MonthlySettlementItem findItem(Long allocationId) {
         Objects.requireNonNull(allocationId, "allocationId");
         return items.stream()
                 .filter(item -> item.getAllocationId().equals(allocationId))

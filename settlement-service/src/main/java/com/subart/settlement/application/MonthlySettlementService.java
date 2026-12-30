@@ -19,7 +19,6 @@ import java.time.Clock;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 // 월 정산서를 만들고 확정한다.
 // 창작자 한 명을 한 트랜잭션으로 처리한다. 한 창작자가 실패해도 다른 창작자의 정산서는 만들어진다.
@@ -106,11 +105,11 @@ public class MonthlySettlementService {
     // 그 달의 DRAFT 정산서를 모두 확정한다. 이번에 확정한 정산서를 돌려준다
     public List<MonthlySettlementInfo> confirmAll(YearMonth month) {
         SettlementPeriod period = SettlementPeriod.of(month);
-        List<UUID> draftIds = settlementRepository.findIdsByPeriodStartDateAndStatus(
+        List<Long> draftIds = settlementRepository.findIdsByPeriodStartDateAndStatus(
             period.startDate(), MonthlySettlementStatus.DRAFT);
 
         List<MonthlySettlementInfo> result = new ArrayList<>();
-        for (UUID id : draftIds) {
+        for (Long id : draftIds) {
             try {
                 result.add(confirm(id));
             } catch (OptimisticLockingFailureException e) {
@@ -122,7 +121,7 @@ public class MonthlySettlementService {
     }
 
     // 정산서 한 건을 확정한다(DRAFT → READY). 이미 READY면 그대로 돌려준다
-    public MonthlySettlementInfo confirm(UUID settlementId) {
+    public MonthlySettlementInfo confirm(Long settlementId) {
         return transactionTemplate.execute(status -> {
             MonthlySettlement settlement = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new BusinessException(SettlementErrorCode.MONTHLY_SETTLEMENT_NOT_FOUND));

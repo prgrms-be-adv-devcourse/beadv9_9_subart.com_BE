@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
-import java.util.UUID;
 
 // 지급 요청. 지급사에 보내는 이체 요청 한 건
 @Entity
@@ -26,16 +25,17 @@ import java.util.UUID;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PayoutRequest extends AssignedIdEntity<UUID> {
+public class PayoutRequest {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 저장 전에는 null이다
 
     @Column(nullable = false, updatable = false)
-    private UUID monthlySettlementId;       // MonthlySettlement.id
+    private Long monthlySettlementId;       // MonthlySettlement.id
 
     @Column(updatable = false)
-    private UUID adjustmentId;              // 양수 조정 지급일 때만. Adjustment.id
+    private Long adjustmentId;              // 양수 조정 지급일 때만. Adjustment.id
 
     @Column(nullable = false, updatable = false)
     private String obligationKey;           // 지급 의무 키. 예: SETTLEMENT:{정산서 id}
@@ -61,7 +61,7 @@ public class PayoutRequest extends AssignedIdEntity<UUID> {
     private long version;                   // 낙관적 잠금
 
     // 정산서 한 건의 지급 요청을 만든다. 지급 의무 키가 유니크라 한 정산서에 지급 요청은 하나만 생긴다
-    public static PayoutRequest forSettlement(UUID monthlySettlementId, BigDecimal requestedAmount, Instant now) {
+    public static PayoutRequest forSettlement(Long monthlySettlementId, BigDecimal requestedAmount, Instant now) {
         Objects.requireNonNull(monthlySettlementId, "monthlySettlementId");
         Objects.requireNonNull(requestedAmount, "requestedAmount");
         Objects.requireNonNull(now, "now");
@@ -70,7 +70,6 @@ public class PayoutRequest extends AssignedIdEntity<UUID> {
         }
 
         PayoutRequest request = new PayoutRequest();
-        request.id = UuidV7.generate();
         request.monthlySettlementId = monthlySettlementId;
         request.obligationKey = "SETTLEMENT:" + monthlySettlementId;
         request.providerRequestKey = newProviderRequestKey();
