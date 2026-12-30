@@ -1,5 +1,7 @@
 package com.subart.settlement.domain;
 
+import com.subart.common.time.TimeZones;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -10,7 +12,7 @@ import java.util.Objects;
 // 창작자와 운영자가 보는 달력과 맞추려고 한국 시각으로 자른다
 public record SettlementPeriod(YearMonth month) {
 
-    public static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
+    public static final ZoneId ZONE = TimeZones.KOREA;
     private static final int PAYOUT_DAY = 15;       // 전월 수입을 당월 15일에 지급한다 (POL-17)
 
     public SettlementPeriod {

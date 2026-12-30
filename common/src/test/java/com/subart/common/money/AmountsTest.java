@@ -18,6 +18,7 @@ class AmountsTest {
     void usesNumeric19_2() {
         assertThat(Amounts.PRECISION).isEqualTo(19);
         assertThat(Amounts.SCALE).isEqualTo(2);
+        assertThat(Amounts.INTEGER_DIGITS).isEqualTo(17);
         assertThat(Amounts.ZERO).isEqualTo(new BigDecimal("0.00"));
     }
 
