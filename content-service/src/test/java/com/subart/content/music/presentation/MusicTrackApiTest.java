@@ -309,7 +309,7 @@ class MusicTrackApiTest {
         assertEquals("KRW", price.get("currency").asString());
 
         JsonNode current = json(send(get("/music/tracks/" + trackId), CREATOR, null)).get("price");
-        assertEquals(price.get("id").asString(), current.get("id").asString());
+        assertEquals(price.get("id").asLong(), current.get("id").asLong());
         assertEquals(1000, current.get("amount").asInt());
         assertEquals(price.get("effectiveAt").asString(), current.get("effectiveAt").asString());
     }
@@ -324,7 +324,7 @@ class MusicTrackApiTest {
 
         assertEquals(201, first.getStatus());
         assertEquals(200, again.getStatus());
-        assertEquals(json(first).get("id").asString(), json(again).get("id").asString());
+        assertEquals(json(first).get("id").asLong(), json(again).get("id").asLong());
     }
 
     @Test

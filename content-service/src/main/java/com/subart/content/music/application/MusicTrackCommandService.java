@@ -103,12 +103,12 @@ public class MusicTrackCommandService {
     @Transactional
     public MusicTrackPriceInfo addPrice(AddTrackPriceCommand command) {
         MusicTrack track = trackToEdit(command.trackId(), command.requesterCreatorId());
-        UUID before = track.getCurrentPriceVersionId();
+        MusicTrackPriceVersion before = track.currentPrice().orElse(null);
 
         Money price = Money.trackPrice(command.amount());
         MusicTrackPriceVersion current = track.addPrice(price, pricePolicies.currentVersionId(), Instant.now());
         tracks.save(track);
-        return MusicTrackPriceInfo.from(current, !current.getId().equals(before));
+        return MusicTrackPriceInfo.from(current, current != before);
     }
 
     // 고칠 트랙을 읽는다. 트랙을 바꾸는 요청은 모두 여기를 먼저 지난다.
