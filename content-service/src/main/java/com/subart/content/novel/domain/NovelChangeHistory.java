@@ -1,6 +1,5 @@
 package com.subart.content.novel.domain;
 
-import com.subart.content.common.domain.AssignedIdEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -26,17 +25,18 @@ import java.util.UUID;
 @Getter
 @Immutable // 이력은 고치거나 지우지 않는다
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class NovelChangeHistory extends AssignedIdEntity<UUID> {
+public class NovelChangeHistory {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private NovelHistoryTarget targetType;  // 바뀐 대상의 종류
 
     @Column
-    private UUID targetId;                  // 대상의 id. 장르와 태그가 아니면 이 값을 채운다
+    private Long targetId;                  // 대상의 id. 장르와 태그가 아니면 이 값을 채운다
 
     @Column(length = 40)
     private String targetCode;              // 대상의 코드. 장르와 태그는 이 값을 채운다. targetId와 둘 가운데 하나만 채운다
@@ -58,7 +58,7 @@ public class NovelChangeHistory extends AssignedIdEntity<UUID> {
     private NovelHistoryActor actorType;    // 일을 한 쪽의 종류
 
     @Column
-    private UUID actorUserId;               // 일을 한 사람. user-service users.id. SYSTEM이면 비어 있다
+    private Long actorUserId;               // 일을 한 사람. user-service users.id. SYSTEM이면 비어 있다
 
     @Column(columnDefinition = "text")
     private String reason;                  // 이유. 관리자가 했으면 필수
