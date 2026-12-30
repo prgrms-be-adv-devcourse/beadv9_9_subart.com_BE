@@ -2,6 +2,7 @@ package com.subart.order.domain.order;
 
 import com.subart.common.id.UuidV7;
 import com.subart.common.money.Amounts;
+import com.subart.order.domain.AssignedIdEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -24,7 +25,7 @@ import java.util.UUID;
 @Table(name = "orders")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Order {
+public class Order extends AssignedIdEntity<UUID> {
 
     public static final int MAX_ITEMS = 50;     // 한 주문에 담을 수 있는 회차 수 (Q13)
 

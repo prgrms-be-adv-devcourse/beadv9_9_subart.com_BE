@@ -1,6 +1,7 @@
 package com.subart.order.domain.cart;
 
 import com.subart.common.id.UuidV7;
+import com.subart.order.domain.AssignedIdEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -15,7 +16,7 @@ import java.util.UUID;
 @Table(name = "cart_item")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class CartItem {
+public class CartItem extends AssignedIdEntity<UUID> {
 
     @Id
     private UUID id = UuidV7.generate();    // DB에서 읽을 때는 JPA가 저장된 값으로 덮어쓴다
