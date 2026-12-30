@@ -52,7 +52,7 @@ public class MusicTrackController {
     @Operation(operationId = "getTrack", summary = "트랙 조회", description = TrackApiDocs.GET_DESCRIPTION)
     @ApiResponse(responseCode = "200", description = "트랙과 현재 가격",
         content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = TrackResponse.class)))
-    @ApiResponse(responseCode = "400", description = "`trackId`나 `creatorId`가 UUID 형식이 아니다. `code`는 `BAD_REQUEST`",
+    @ApiResponse(responseCode = "400", description = "`trackId`가 UUID 형식이 아니거나 `creatorId`가 숫자가 아니다. `code`는 `BAD_REQUEST`",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = @ExampleObject(name = "BAD_REQUEST", value = TrackApiDocs.EXAMPLE_BAD_ID)))
     @ApiResponse(responseCode = "404", description = "그 식별자의 트랙이 없거나, 공개되지 않은 남의 트랙이다. `code`는 `TRACK_NOT_FOUND`",
@@ -63,7 +63,7 @@ public class MusicTrackController {
             @Parameter(description = "트랙 식별자(UUID)", example = TrackApiDocs.EXAMPLE_TRACK_ID)
             @PathVariable UUID trackId,
             @Parameter(description = TrackApiDocs.OPTIONAL_CREATOR_ID_HEADER, example = ArtistApiDocs.EXAMPLE_CREATOR_ID)
-            @RequestHeader(required = false) UUID creatorId) {
+            @RequestHeader(required = false) Long creatorId) {
         return TrackResponse.from(trackQueryService.getTrack(trackId, creatorId));
     }
 
@@ -79,7 +79,7 @@ public class MusicTrackController {
         - `TRACK_CREDIT_INVALID`: 같은 역할에 같은 이름이 두 번 들어 있다
         - `TRACK_CREDIT_ARTIST_NOT_FOUND`: 크레딧의 `artistId`가 가리키는 아티스트가 없다
         - `GENRE_NOT_SELECTABLE`: 없는 장르 코드이거나 꺼 둔 장르다
-        - `BAD_REQUEST`: 본문이 JSON이 아니거나, `creatorId`가 UUID 형식이 아니거나, `role`과 `aiDisclosure`에 없는 값이 있다""",
+        - `BAD_REQUEST`: 본문이 JSON이 아니거나, `creatorId`가 숫자가 아니거나, `role`과 `aiDisclosure`에 없는 값이 있다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = TrackApiDocs.EXAMPLE_VALIDATION_FAILED),
@@ -102,7 +102,7 @@ public class MusicTrackController {
     @PostMapping
     public ResponseEntity<TrackResponse> create(
             @Parameter(description = ArtistApiDocs.CREATOR_ID_HEADER, example = ArtistApiDocs.EXAMPLE_CREATOR_ID)
-            @RequestHeader UUID creatorId,
+            @RequestHeader Long creatorId,
             @Valid @RequestBody CreateTrackRequest request) {
         MusicTrackInfo info = trackCommandService.create(request.toCommand(creatorId));
         return ResponseEntity
@@ -143,7 +143,7 @@ public class MusicTrackController {
             @Parameter(description = "트랙 식별자(UUID)", example = TrackApiDocs.EXAMPLE_TRACK_ID)
             @PathVariable UUID trackId,
             @Parameter(description = ArtistApiDocs.CREATOR_ID_HEADER, example = ArtistApiDocs.EXAMPLE_CREATOR_ID)
-            @RequestHeader UUID creatorId,
+            @RequestHeader Long creatorId,
             @Valid @RequestBody UpdateTrackRequest request) {
         return TrackResponse.from(trackCommandService.update(request.toCommand(trackId, creatorId)));
     }
@@ -157,7 +157,7 @@ public class MusicTrackController {
         금액이 규칙에 맞지 않는다. `code`로 구분한다.
         - `VALIDATION_FAILED`: 금액이 없거나 100원보다 작거나 1,000,000원보다 크다
         - `TRACK_PRICE_INVALID`: 1원 단위가 아니다
-        - `BAD_REQUEST`: 본문이 JSON이 아니거나, 금액이 숫자가 아니거나, `trackId`와 `creatorId`가 UUID 형식이 아니다""",
+        - `BAD_REQUEST`: 본문이 JSON이 아니거나, `trackId`가 UUID 형식이 아니거나, 금액과 `creatorId`가 숫자가 아니다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = @ExampleObject(name = "TRACK_PRICE_INVALID", value = TrackApiDocs.EXAMPLE_PRICE_INVALID)))
     @ApiResponse(responseCode = "401", description = "`creatorId` 헤더가 없다. `code`는 `LOGIN_REQUIRED`",
@@ -177,7 +177,7 @@ public class MusicTrackController {
             @Parameter(description = "트랙 식별자(UUID)", example = TrackApiDocs.EXAMPLE_TRACK_ID)
             @PathVariable UUID trackId,
             @Parameter(description = ArtistApiDocs.CREATOR_ID_HEADER, example = ArtistApiDocs.EXAMPLE_CREATOR_ID)
-            @RequestHeader UUID creatorId,
+            @RequestHeader Long creatorId,
             @Valid @RequestBody AddTrackPriceRequest request) {
         MusicTrackPriceInfo info = trackCommandService.addPrice(request.toCommand(trackId, creatorId));
         return ResponseEntity

@@ -60,9 +60,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class MusicArtistApiTest {
 
     // 목 데이터: 창작자
-    private static final UUID CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77");
-    private static final UUID OTHER_CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e88");
-    private static final UUID NOT_A_CREATOR = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e99");
+    private static final Long CREATOR = 1L;
+    private static final Long OTHER_CREATOR = 2L;
+    private static final Long NOT_A_CREATOR = 3L;
 
     // 목 데이터: 요청 본문
     private static final String DAWN_RADIO = """
@@ -565,7 +565,7 @@ class MusicArtistApiTest {
     }
 
     // 요청을 보낸다. creatorId가 null이면 헤더를 넣지 않고, json이 null이면 본문을 넣지 않는다.
-    private MockHttpServletResponse perform(MockHttpServletRequestBuilder request, UUID creatorId, String json) throws Exception {
+    private MockHttpServletResponse perform(MockHttpServletRequestBuilder request, Long creatorId, String json) throws Exception {
         if (creatorId != null) {
             request.header("creatorId", creatorId.toString());
         }
@@ -576,7 +576,7 @@ class MusicArtistApiTest {
     }
 
     // 아티스트를 등록하고 식별자를 돌려준다.
-    private UUID register(UUID creatorId, String json) throws Exception {
+    private UUID register(Long creatorId, String json) throws Exception {
         MockHttpServletResponse response = perform(post("/music/artists"), creatorId, json);
         assertThat(response.getStatus()).isEqualTo(201);
         return UUID.fromString(json(response).get("id").asString());
@@ -604,8 +604,8 @@ class MusicArtistApiTest {
         assertEquals(List.of(field), fields(json(response).get("errors")));
     }
 
-    private UUID ownerOf(UUID artistId) {
-        return jdbcTemplate.queryForObject("select owner_creator_id from music_artist where id = ?", UUID.class, artistId);
+    private Long ownerOf(UUID artistId) {
+        return jdbcTemplate.queryForObject("select owner_creator_id from music_artist where id = ?", Long.class, artistId);
     }
 
     private int countArtists() {

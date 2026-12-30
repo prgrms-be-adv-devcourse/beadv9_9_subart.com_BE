@@ -10,7 +10,7 @@ public interface MusicArtistRepository {
     Optional<MusicArtist> findById(UUID id);
 
     // 그 창작자에게 같은 활동명의 아티스트가 이미 있는지.
-    boolean existsByOwnerAndName(UUID ownerCreatorId, String name);
+    boolean existsByOwnerAndName(Long ownerCreatorId, String name);
 
     // 주어진 식별자의 아티스트가 모두 있는지.
     boolean existAll(Set<UUID> ids);

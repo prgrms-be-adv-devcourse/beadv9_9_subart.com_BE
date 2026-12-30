@@ -25,7 +25,7 @@ import static org.mockito.BDDMockito.willThrow;
 @ExtendWith(MockitoExtension.class)
 class MusicTrackRepositoryAdapterTest {
 
-    private final MusicTrack track = MusicTrack.create(UUID.randomUUID(), UUID.randomUUID(),
+    private final MusicTrack track = MusicTrack.create(1L, UUID.randomUUID(),
         new MusicTrackDetails("첫차", null, null, null, null, false, false, AiDisclosure.NOT_DECLARED), List.of());
 
     @Mock

@@ -41,7 +41,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
 
     @Column(nullable = false, updatable = false)
-    private UUID ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
+    private Long ownerCreatorId;            // 수익 귀속 창작자. user-service creator.id
 
     @Column(nullable = false)
     private UUID primaryArtistId;           // 대표 아티스트. MusicArtist.id
@@ -112,7 +112,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
 
     // 트랙을 만든다. 처음 상태는 DRAFT다. 소유 창작자는 만든 뒤에 바뀌지 않는다(바꾸는 메서드를 두지 않는다).
     // 대표 아티스트가 요청한 창작자의 것인지는 application이 저장소로 확인한다.
-    public static MusicTrack create(UUID ownerCreatorId, UUID primaryArtistId, MusicTrackDetails details, List<MusicTrackCreditLine> credits) {
+    public static MusicTrack create(Long ownerCreatorId, UUID primaryArtistId, MusicTrackDetails details, List<MusicTrackCreditLine> credits) {
         if (ownerCreatorId == null || primaryArtistId == null)
             throw new IllegalArgumentException("소유 창작자나 대표 아티스트가 없음");
 
@@ -192,7 +192,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     }
 
     // 공개된 트랙은 누구나 볼 수 있다. 그 밖의 상태는 소유 창작자만 본다. 비회원이면 null을 넘긴다.
-    public boolean isVisibleTo(UUID requesterCreatorId) {
+    public boolean isVisibleTo(Long requesterCreatorId) {
         return status == MusicPublicationStatus.PUBLISHED || ownerCreatorId.equals(requesterCreatorId);
     }
 

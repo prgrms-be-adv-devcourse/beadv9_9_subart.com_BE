@@ -46,7 +46,7 @@ public record UpdateTrackRequest(
     @Size(max = 50) List<@NotNull @Valid TrackCreditRequest> credits
 ) {
 
-    public UpdateTrackCommand toCommand(UUID trackId, UUID creatorId) {
+    public UpdateTrackCommand toCommand(UUID trackId, Long creatorId) {
         return new UpdateTrackCommand(trackId, creatorId, title, isrc, language, genreCode, lyrics, inst, explicit,
             aiDisclosure, credits == null ? null : credits.stream().map(TrackCreditRequest::toCommand).toList());
     }

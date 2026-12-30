@@ -8,7 +8,7 @@ import java.util.UUID;
 
 // 트랙 등록(F-M04).
 public record CreateTrackCommand(
-    UUID ownerCreatorId,  // 요청한 창작자. 트랙의 소유자가 된다
+    Long ownerCreatorId,  // 요청한 창작자. 트랙의 소유자가 된다
     UUID primaryArtistId,
     String title,
     String isrc,

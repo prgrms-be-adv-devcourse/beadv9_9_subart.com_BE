@@ -17,7 +17,7 @@ public record AddTrackPriceRequest(
     @NotNull @Min(Money.MIN_TRACK_PRICE) @Max(Money.MAX_TRACK_PRICE) BigDecimal amount
 ) {
 
-    public AddTrackPriceCommand toCommand(UUID trackId, UUID creatorId) {
+    public AddTrackPriceCommand toCommand(UUID trackId, Long creatorId) {
         return new AddTrackPriceCommand(trackId, creatorId, amount);
     }
 }

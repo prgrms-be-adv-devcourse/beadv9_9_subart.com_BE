@@ -19,7 +19,7 @@ final class ArtistApiDocs {
 
         **누가 부르나**: 창작자. 요청한 창작자가 새 아티스트의 소유자가 되고, 소유자는 나중에 바뀌지 않는다.
 
-        **요청한 사람**: `creatorId` 헤더에 창작자의 식별자(UUID)를 넣는다. 로그인 헤더가 정해지기 전까지 쓰는 임시 방식이다.
+        **요청한 사람**: `creatorId` 헤더에 창작자의 식별자(숫자)를 넣는다. 로그인 헤더가 정해지기 전까지 쓰는 임시 방식이다.
         값을 확인하는 곳이 없으므로 개발 단계에서만 쓴다.
 
         **규칙**
@@ -34,7 +34,7 @@ final class ArtistApiDocs {
     static final String UPDATE_DESCRIPTION = """
         아티스트를 고친다. 소유 창작자만 할 수 있다.
 
-        **요청한 사람**: 등록과 같이 `creatorId` 헤더에 창작자의 식별자(UUID)를 넣는다. 아티스트의 소유자와 다르면 403이다.
+        **요청한 사람**: 등록과 같이 `creatorId` 헤더에 창작자의 식별자(숫자)를 넣는다. 아티스트의 소유자와 다르면 403이다.
 
         **보낸 항목만 바꾼다.** 보내지 않았거나 `null`인 항목은 그대로 둔다. 빈 본문(`{}`)이면 아무것도 바꾸지 않고 지금 상태를 돌려준다.
         - `name`: 1~100자다. 같은 창작자의 다른 아티스트와 겹칠 수 없다. 지금 이름을 그대로 보내도 된다.
@@ -47,11 +47,11 @@ final class ArtistApiDocs {
         """;
 
     static final String CREATOR_ID_HEADER = """
-        요청한 창작자의 식별자(UUID). 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다. \
+        요청한 창작자의 식별자(숫자). 로그인 헤더가 정해지기 전까지 쓰는 임시 헤더다. \
         이름은 대소문자를 가리지 않는다. 없으면 401(`LOGIN_REQUIRED`)이다.""";
 
     static final String EXAMPLE_ARTIST_ID = "0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d";
-    static final String EXAMPLE_CREATOR_ID = "0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77";
+    static final String EXAMPLE_CREATOR_ID = "7";
 
     static final String EXAMPLE_BAD_ID = """
         {"detail": "Failed to convert 'artistId' with value: 'abc'", "instance": "/music/artists/abc", "status": 400, "title": "Bad Request", "code": "BAD_REQUEST"}""";

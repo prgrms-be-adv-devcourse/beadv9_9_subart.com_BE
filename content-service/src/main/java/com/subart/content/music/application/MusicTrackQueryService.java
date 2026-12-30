@@ -23,7 +23,7 @@ public class MusicTrackQueryService {
     // 볼 수 없다고 따로 알리지 않는다. 알리면 아직 공개하지 않은 트랙이 있다는 것이 드러난다.
     // requesterCreatorId는 비회원이면 null이다.
     @Transactional(readOnly = true)
-    public MusicTrackView getTrack(UUID trackId, UUID requesterCreatorId) {
+    public MusicTrackView getTrack(UUID trackId, Long requesterCreatorId) {
         return tracks.findById(trackId)
             .filter(track -> track.isVisibleTo(requesterCreatorId))
             .map(MusicTrackView::from)

@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MusicArtistTest {
 
     // 목 데이터
-    private static final UUID OWNER = UUID.fromString("0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77");
+    private static final Long OWNER = 1L;
     private static final MusicGenreCode FOLK = new MusicGenreCode("folk");
     private static final MusicGenreCode ROCK = new MusicGenreCode("rock");
     private static final MusicGenreCode JAZZ = new MusicGenreCode("jazz");

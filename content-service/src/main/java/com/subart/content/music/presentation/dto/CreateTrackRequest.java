@@ -49,7 +49,7 @@ public record CreateTrackRequest(
     @Size(max = 50) List<@NotNull @Valid TrackCreditRequest> credits
 ) {
 
-    public CreateTrackCommand toCommand(UUID creatorId) {
+    public CreateTrackCommand toCommand(Long creatorId) {
         return new CreateTrackCommand(creatorId, primaryArtistId, title, isrc, language, genreCode, lyrics, inst, explicit,
             aiDisclosure, credits == null ? List.of() : credits.stream().map(TrackCreditRequest::toCommand).toList());
     }

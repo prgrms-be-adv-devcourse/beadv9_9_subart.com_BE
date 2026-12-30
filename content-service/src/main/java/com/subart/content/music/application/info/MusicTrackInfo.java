@@ -11,7 +11,7 @@ import java.util.UUID;
 // 트랙을 만들거나 고친 결과.
 public record MusicTrackInfo(
     UUID id,
-    UUID ownerCreatorId,
+    Long ownerCreatorId,
     UUID primaryArtistId,
     String title,
     String isrc,

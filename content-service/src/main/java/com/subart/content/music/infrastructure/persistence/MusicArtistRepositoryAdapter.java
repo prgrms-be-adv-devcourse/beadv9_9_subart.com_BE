@@ -30,7 +30,7 @@ class MusicArtistRepositoryAdapter implements MusicArtistRepository {
     }
 
     @Override
-    public boolean existsByOwnerAndName(UUID ownerCreatorId, String name) {
+    public boolean existsByOwnerAndName(Long ownerCreatorId, String name) {
         return jpaRepository.existsByOwnerCreatorIdAndName(ownerCreatorId, name);
     }
 
