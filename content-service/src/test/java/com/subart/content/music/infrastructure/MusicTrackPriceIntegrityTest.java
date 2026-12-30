@@ -118,8 +118,8 @@ class MusicTrackPriceIntegrityTest {
     // ---- 목 데이터 넣기
 
     private void insertTrack(String id, String title) {
-        jdbcTemplate.update("insert into music_track (id, owner_creator_id, primary_artist_id, title, ai_disclosure, status, created_at, updated_at)"
-            + " values ('" + id + "', 1, '" + ARTIST + "', '" + title + "', 'NOT_DECLARED', 'DRAFT', now(), now())");
+        jdbcTemplate.update("insert into music_track (id, owner_creator_id, primary_artist_id, title, genre_id, ai_disclosure, status, created_at, updated_at)"
+            + " values ('" + id + "', 1, '" + ARTIST + "', '" + title + "', 3, 'NOT_DECLARED', 'DRAFT', now(), now())");
     }
 
     // 시행 시각은 넣을 때마다 달라야 하므로 clock_timestamp()를 쓴다. now()는 한 트랜잭션 안에서 늘 같은 값이다.

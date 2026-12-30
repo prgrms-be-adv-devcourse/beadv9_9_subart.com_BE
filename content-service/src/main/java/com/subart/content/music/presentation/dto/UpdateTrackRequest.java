@@ -3,7 +3,6 @@ package com.subart.content.music.presentation.dto;
 import com.subart.content.common.domain.AiDisclosure;
 import com.subart.content.music.application.command.UpdateTrackCommand;
 import com.subart.content.music.domain.Isrc;
-import com.subart.content.music.domain.MusicGenreCode;
 import com.subart.content.music.domain.MusicTrack;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -27,8 +26,8 @@ public record UpdateTrackRequest(
     @Schema(description = "가사 언어. BCP-47 태그. 8자 이하. 빈 문자열이면 지운다", example = "ko", nullable = true)
     @Size(max = 8) @Pattern(regexp = "|" + MusicTrack.LANGUAGE_FORMAT, message = "언어 태그의 형식이 아닙니다") String language,
 
-    @Schema(description = "대표 장르 코드. 새로 고르는 코드는 GET /music/genres가 돌려주는 code여야 한다. 빈 문자열이면 지운다", example = "folk", nullable = true)
-    @Pattern(regexp = "|" + MusicGenreCode.FORMAT, message = "장르 코드의 형식이 아닙니다") String genreCode,
+    @Schema(description = "대표 장르 id. 새로 고르는 장르는 GET /music/genres가 돌려주는 id여야 한다. 지울 수 없다", example = "3", nullable = true)
+    Long genreId,
 
     @Schema(description = "가사. 20,000자 이하. 빈 문자열이면 지운다", example = "새벽 네 시의 정류장", nullable = true)
     @Size(max = 20_000) @StorableText String lyrics,
@@ -47,7 +46,7 @@ public record UpdateTrackRequest(
 ) {
 
     public UpdateTrackCommand toCommand(UUID trackId, Long creatorId) {
-        return new UpdateTrackCommand(trackId, creatorId, title, isrc, language, genreCode, lyrics, inst, explicit,
+        return new UpdateTrackCommand(trackId, creatorId, title, isrc, language, genreId, lyrics, inst, explicit,
             aiDisclosure, credits == null ? null : credits.stream().map(TrackCreditRequest::toCommand).toList());
     }
 }

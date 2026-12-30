@@ -78,8 +78,8 @@ public class MusicTrackController {
         - `TRACK_INST_LYRICS_NOT_ALLOWED`: 연주곡인데 가사나 가사 언어가 있다
         - `TRACK_CREDIT_INVALID`: 같은 역할에 같은 이름이 두 번 들어 있다
         - `TRACK_CREDIT_ARTIST_NOT_FOUND`: 크레딧의 `artistId`가 가리키는 아티스트가 없다
-        - `GENRE_NOT_SELECTABLE`: 없는 장르 코드이거나 꺼 둔 장르다
-        - `BAD_REQUEST`: 본문이 JSON이 아니거나, `creatorId`가 숫자가 아니거나, `role`과 `aiDisclosure`에 없는 값이 있다""",
+        - `GENRE_NOT_SELECTABLE`: 없는 장르이거나 꺼 둔 장르다
+        - `BAD_REQUEST`: 본문이 JSON이 아니거나, `creatorId`, `genreId`가 숫자가 아니거나, `role`과 `aiDisclosure`에 없는 값이 있다""",
         content = @Content(mediaType = ArtistApiDocs.PROBLEM_JSON, schema = @Schema(implementation = ProblemResponse.class),
             examples = {
                 @ExampleObject(name = "VALIDATION_FAILED", value = TrackApiDocs.EXAMPLE_VALIDATION_FAILED),

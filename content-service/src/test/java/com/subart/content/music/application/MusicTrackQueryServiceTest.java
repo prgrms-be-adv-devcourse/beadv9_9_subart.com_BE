@@ -47,7 +47,7 @@ class MusicTrackQueryServiceTest {
     void setUp() {
         service = new MusicTrackQueryService(tracks);
         draft = MusicTrack.create(CREATOR, ARTIST,
-            new MusicTrackDetails("첫차", null, null, null, null, false, false, AiDisclosure.NOT_DECLARED), List.of());
+            new MusicTrackDetails("첫차", null, null, 3L, null, false, false, AiDisclosure.NOT_DECLARED), List.of());
     }
 
     @Test

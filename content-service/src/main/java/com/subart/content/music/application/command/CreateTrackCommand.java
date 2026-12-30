@@ -13,7 +13,7 @@ public record CreateTrackCommand(
     String title,
     String isrc,
     String language,
-    String genreCode,
+    Long genreId,
     String lyrics,
     boolean inst,  // 연주곡이면 true
     boolean explicit,

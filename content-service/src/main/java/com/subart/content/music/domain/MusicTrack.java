@@ -55,8 +55,8 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     @Column(length = 8)
     private String language;                // 선택. BCP-47 언어 태그. 연주곡은 비워 둔다
 
-    @Embedded
-    private MusicGenreCode genre;           // 선택. 컬럼은 genre_code
+    @Column(nullable = false)
+    private Long genreId;                   // 대표 장르 하나. MusicGenre.id. 다른 장르로 바꿀 수는 있어도 비울 수는 없다
 
     @Column(columnDefinition = "text")
     private String lyrics;                  // 선택. 가사
@@ -129,8 +129,8 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
     // 트랙 정보를 바꾼다. 모두 검사한 뒤에 바꾸므로, 하나라도 어긋나면 아무것도 바뀌지 않는다.
     // ISRC가 겹치는지와 고를 수 있는 장르인지는 application이 저장소로 확인한다.
     public void updateInfo(MusicTrackDetails details) {
-        if (details == null || details.aiDisclosure() == null)
-            throw new IllegalArgumentException("트랙 정보나 AI 창작물 표시가 없음");
+        if (details == null || details.genreId() == null || details.aiDisclosure() == null)
+            throw new IllegalArgumentException("트랙 정보나 장르, AI 창작물 표시가 없음");
         checkTitle(details.title());
         checkLanguage(details.language());
         checkLyrics(details.lyrics());
@@ -139,7 +139,7 @@ public class MusicTrack extends AssignedIdEntity<UUID> {
         this.title = details.title();
         this.isrc = details.isrc();
         this.language = details.language();
-        this.genre = details.genre();
+        this.genreId = details.genreId();
         this.lyrics = details.lyrics();
         this.isInst = details.inst();
         this.isExplicit = details.explicit();
