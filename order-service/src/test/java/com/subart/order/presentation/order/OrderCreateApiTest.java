@@ -1,6 +1,7 @@
 package com.subart.order.presentation.order;
 
 import com.jayway.jsonpath.JsonPath;
+import com.subart.order.TestIds;
 import com.subart.order.application.order.UnitReader;
 import com.subart.order.application.order.UnitSnapshot;
 import com.subart.payment.application.PaymentFacade;
@@ -28,7 +29,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -69,11 +69,11 @@ class OrderCreateApiTest {
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17");
 
-    private final UUID memberId = UUID.randomUUID();
-    private final UUID unit2 = UUID.randomUUID();
-    private final UUID unit3 = UUID.randomUUID();
-    private final Map<UUID, BigDecimal> prices = new ConcurrentHashMap<>();     // 기본은 700원
-    private final Set<UUID> notForSale = ConcurrentHashMap.newKeySet();
+    private final Long memberId = TestIds.next();
+    private final Long unit2 = TestIds.next();
+    private final Long unit3 = TestIds.next();
+    private final Map<Long, BigDecimal> prices = new ConcurrentHashMap<>();     // 기본은 700원
+    private final Set<Long> notForSale = ConcurrentHashMap.newKeySet();
 
     @Autowired
     WebApplicationContext context;
@@ -93,8 +93,8 @@ class OrderCreateApiTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
         given(payments.failIfReady(any())).willReturn(true);
-        given(unitReader.findAll(any())).willAnswer(call -> call.<Collection<UUID>>getArgument(0).stream()
-                .map(id -> new UnitSnapshot(id, UUID.randomUUID(), prices.getOrDefault(id, new BigDecimal("700")), 259_200, !notForSale.contains(id)))
+        given(unitReader.findAll(any())).willAnswer(call -> call.<Collection<Long>>getArgument(0).stream()
+                .map(id -> new UnitSnapshot(id, TestIds.next(), prices.getOrDefault(id, new BigDecimal("700")), 259_200, !notForSale.contains(id)))
                 .toList());
     }
 
@@ -105,11 +105,11 @@ class OrderCreateApiTest {
                 .andExpect(jsonPath("$.orderNo").value(matchesPattern("\\d{8}-[0-9A-HJKMNP-TV-Z]{8}")))
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.totalAmount").value(1400.0))
-                .andExpect(jsonPath("$.items[*].unitId", containsInAnyOrder(unit2.toString(), unit3.toString())))
+                .andExpect(jsonPath("$.items[*].unitId", containsInAnyOrder(unit2, unit3)))
                 .andExpect(jsonPath("$.items[*].status", contains("PENDING", "PENDING")))
                 .andExpect(jsonPath("$.items[*].rentalEndsAt", everyItem(nullValue())));
 
-        UUID orderId = orderId(result);
+        Long orderId = orderId(result);
         result.andExpect(header().string("Location", "/orders/" + orderId));
         verify(payments).prepare(orderId, memberId, new BigDecimal("1400.00"));
     }
@@ -117,7 +117,7 @@ class OrderCreateApiTest {
     @Test
     @DisplayName("같은 요청을 다시 보내면 200으로 같은 주문을 받고 결제를 또 만들지 않는다")
     void returnsExistingOrder() throws Exception {
-        UUID first = orderId(order(unit2, unit3));
+        Long first = orderId(order(unit2, unit3));
 
         ResultActions again = order(unit3, unit2).andExpect(status().isOk());
 
@@ -129,7 +129,7 @@ class OrderCreateApiTest {
     @Test
     @DisplayName("A2. 주문 뒤 회차 가격이 바뀌어도 항목의 가격은 그대로다. 다시 주문하면 새 가격의 주문으로 바뀐다")
     void keepsPriceAtOrderTime() throws Exception {
-        UUID first = orderId(order(unit2));
+        Long first = orderId(order(unit2));
         prices.put(unit2, new BigDecimal("1000"));
 
         assertThat(jdbcTemplate.queryForObject("SELECT price FROM order_item WHERE order_id = ?", BigDecimal.class, first))
@@ -141,7 +141,7 @@ class OrderCreateApiTest {
     @Test
     @DisplayName("A3. 같은 회차를 동시에 20번 주문하면 결제 대기 항목은 하나이고, 다시 주문하면 그 주문을 받는다")
     void createsOneOrderForConcurrentRequests() throws Exception {
-        List<UUID[]> requests = IntStream.range(0, 20).mapToObj(i -> new UUID[]{unit2}).toList();
+        List<Long[]> requests = IntStream.range(0, 20).mapToObj(i -> new Long[]{unit2}).toList();
 
         assertThat(orderConcurrently(requests)).containsExactly(orderId(order(unit2).andExpect(status().isOk())));
         assertThat(pendingItems()).isEqualTo(1);
@@ -150,8 +150,8 @@ class OrderCreateApiTest {
     @Test
     @DisplayName("A4. 회차를 반대 순서로 동시에 주문해도 교착이 없고, 다시 주문하면 그 주문을 받는다")
     void avoidsDeadlock() throws Exception {
-        List<UUID[]> requests = IntStream.range(0, 20)
-                .mapToObj(i -> i % 2 == 0 ? new UUID[]{unit2, unit3} : new UUID[]{unit3, unit2}).toList();
+        List<Long[]> requests = IntStream.range(0, 20)
+                .mapToObj(i -> i % 2 == 0 ? new Long[]{unit2, unit3} : new Long[]{unit3, unit2}).toList();
 
         assertThat(orderConcurrently(requests)).containsExactly(orderId(order(unit2, unit3).andExpect(status().isOk())));
         assertThat(pendingItems()).isEqualTo(2);
@@ -160,9 +160,9 @@ class OrderCreateApiTest {
     @Test
     @DisplayName("A5. 결제가 시작되지 않은 주문과 회차가 겹치면 기존 주문을 실패로 바꾸고 새로 만든다")
     void replacesReadyOrder() throws Exception {
-        UUID first = orderId(order(unit2));
+        Long first = orderId(order(unit2));
 
-        UUID second = orderId(order(unit2, unit3).andExpect(status().isCreated()));
+        Long second = orderId(order(unit2, unit3).andExpect(status().isCreated()));
 
         assertThat(second).isNotEqualTo(first);
         assertThat(statusOf(first)).isEqualTo("FAILED");
@@ -173,7 +173,7 @@ class OrderCreateApiTest {
     @Test
     @DisplayName("A6. 겹치는 주문의 결제가 이미 시작됐으면 409이고 기존 주문은 그대로다")
     void rejectsWhenPaymentStarted() throws Exception {
-        UUID first = orderId(order(unit2));
+        Long first = orderId(order(unit2));
         given(payments.failIfReady(first)).willReturn(false);
 
         order(unit2, unit3).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_PAYMENT_IN_PROGRESS"));
@@ -196,6 +196,18 @@ class OrderCreateApiTest {
     }
 
     @Test
+    @DisplayName("기존 주문을 바꾸다가 새 주문이 거절되면 기존 주문은 결제 대기로 남는다")
+    void keepsOldOrderWhenReplacementIsRejected() throws Exception {
+        pay(orderId(order(unit3)), "1 hour");
+        Long first = orderId(order(unit2));
+
+        order(unit2, unit3).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("UNIT_ALREADY_RENTED"));
+
+        assertThat(statusOf(first)).isEqualTo("PENDING");
+        assertThat(itemStatusesOf(first)).containsExactly("PENDING");
+    }
+
+    @Test
     @DisplayName("A8. 없거나 팔지 않는 회차가 하나라도 있으면 409이고 주문이 남지 않는다")
     void rejectsUnitNotForSale() throws Exception {
         notForSale.add(unit3);
@@ -210,7 +222,7 @@ class OrderCreateApiTest {
     @Test
     @DisplayName("회차가 없거나, 겹치거나, 50개를 넘으면 VALIDATION_FAILED다")
     void validatesUnitIds() throws Exception {
-        for (UUID[] unitIds : List.of(new UUID[0], new UUID[]{unit2, unit2}, randomUnits(51)))
+        for (Long[] unitIds : List.of(new Long[0], new Long[]{unit2, unit2}, randomUnits(51)))
             order(unitIds).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                     .andExpect(jsonPath("$.errors[0].field").value("unitIds"));
@@ -218,25 +230,25 @@ class OrderCreateApiTest {
         order(randomUnits(50)).andExpect(status().isCreated());
     }
 
-    private static UUID[] randomUnits(int count) {
-        return Stream.generate(UUID::randomUUID).limit(count).toArray(UUID[]::new);
+    private static Long[] randomUnits(int count) {
+        return Stream.generate(TestIds::next).limit(count).toArray(Long[]::new);
     }
 
-    private ResultActions order(UUID... unitIds) throws Exception {
-        String body = Arrays.stream(unitIds).map(id -> "\"" + id + "\"").collect(Collectors.joining(",", "{\"unitIds\": [", "]}"));
+    private ResultActions order(Long... unitIds) throws Exception {
+        String body = Arrays.stream(unitIds).map(String::valueOf).collect(Collectors.joining(",", "{\"unitIds\": [", "]}"));
         return mockMvc.perform(post("/orders").header("memberId", memberId).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    private static UUID orderId(ResultActions result) throws Exception {
-        return UUID.fromString(JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.orderId"));
+    private static Long orderId(ResultActions result) throws Exception {
+        return JsonPath.<Number>read(result.andReturn().getResponse().getContentAsString(), "$.orderId").longValue();
     }
 
     // 요청을 한꺼번에 보내고 성공한 응답의 주문 식별자를 모은다. 겹쳐서 거절된 409가 아닌 오류가 있으면 실패한다.
-    private Set<UUID> orderConcurrently(List<UUID[]> requests) throws Exception {
+    private Set<Long> orderConcurrently(List<Long[]> requests) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         try (ExecutorService executor = Executors.newFixedThreadPool(requests.size())) {
-            List<Future<UUID>> futures = new ArrayList<>();
-            for (UUID[] unitIds : requests)
+            List<Future<Long>> futures = new ArrayList<>();
+            for (Long[] unitIds : requests)
                 futures.add(executor.submit(() -> {
                     start.await();
                     ResultActions result = order(unitIds);
@@ -247,9 +259,9 @@ class OrderCreateApiTest {
                     return orderId(result.andExpect(status().is2xxSuccessful()));
                 }));
             start.countDown();
-            Set<UUID> orderIds = ConcurrentHashMap.newKeySet();
-            for (Future<UUID> future : futures) {
-                UUID orderId = future.get();
+            Set<Long> orderIds = ConcurrentHashMap.newKeySet();
+            for (Future<Long> future : futures) {
+                Long orderId = future.get();
                 if (orderId != null)
                     orderIds.add(orderId);
             }
@@ -257,7 +269,7 @@ class OrderCreateApiTest {
         }
     }
 
-    private void pay(UUID orderId, String remaining) {
+    private void pay(Long orderId, String remaining) {
         jdbcTemplate.update("UPDATE orders SET status = 'PAID' WHERE id = ?", orderId);
         jdbcTemplate.update("UPDATE order_item SET status = 'PAID', ends_at = now() + ?::interval WHERE order_id = ?", remaining, orderId);
     }
@@ -266,11 +278,11 @@ class OrderCreateApiTest {
         return jdbcTemplate.queryForObject("SELECT count(*) FROM order_item WHERE member_id = ? AND status = 'PENDING'", Long.class, memberId);
     }
 
-    private String statusOf(UUID orderId) {
+    private String statusOf(Long orderId) {
         return jdbcTemplate.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId);
     }
 
-    private List<String> itemStatusesOf(UUID orderId) {
+    private List<String> itemStatusesOf(Long orderId) {
         return jdbcTemplate.queryForList("SELECT status FROM order_item WHERE order_id = ?", String.class, orderId);
     }
 }

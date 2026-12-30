@@ -48,7 +48,7 @@ public class AllocationController {
     @ApiResponse(responseCode = "400", description = """
         요청이 규칙에 맞지 않는다. `code`로 구분한다.
         - `VALIDATION_FAILED`: 필수 값이 없다, 기준액이 0 이하다, 기준액이 소수 셋째 자리 이상이거나 정수부가 17자리를 넘는다. 어떤 항목인지 `errors`에 있다
-        - `BAD_REQUEST`: 본문이 JSON이 아니다, 식별자가 UUID 형식이 아니다, 없는 매출 유형이다, 시각 형식이 틀렸다""",
+        - `BAD_REQUEST`: 본문이 JSON이 아니다, 식별자가 숫자가 아니다, 없는 매출 유형이다, 시각 형식이 틀렸다""",
         content = @Content(mediaType = PROBLEM_JSON))
     @ApiResponse(responseCode = "409", description = """
         같은 주문 항목·창작자의 배분이 이미 있는데 기준액, 매출 유형, 결제 승인 시각 중 하나가 다르다. `code`는 `ALLOCATION_CONFLICT`. \

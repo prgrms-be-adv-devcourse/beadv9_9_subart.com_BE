@@ -9,17 +9,16 @@ import jakarta.validation.constraints.Positive;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 // 배분 생성 요청. 주문·결제 쪽이 매출이 확정됐을 때 보낸다
 // 형식이 틀리면 컨트롤러의 @Valid가 400(VALIDATION_FAILED)으로 거절한다
 @Schema(description = "배분 생성 요청")
 public record CreateAllocationRequest(
-    @Schema(description = "주문 항목 식별자. order-service의 주문 항목 id", example = "0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e01")
-    @NotNull UUID orderItemId,
+    @Schema(description = "주문 항목 식별자. order-service의 주문 항목 id", example = "101")
+    @NotNull Long orderItemId,
 
-    @Schema(description = "배분받을 창작자 식별자. user-service의 창작자 id", example = "0193e7d2-4b6a-7c11-8f05-2a9b6c3d1e77")
-    @NotNull UUID creatorId,
+    @Schema(description = "배분받을 창작자 식별자. user-service의 창작자 id", example = "7")
+    @NotNull Long creatorId,
 
     @Schema(description = "매출 유형. 유형이 창작자 배분 비율을 정한다", example = "RENTAL_SALE")
     @NotNull RevenueSourceType revenueSourceType,

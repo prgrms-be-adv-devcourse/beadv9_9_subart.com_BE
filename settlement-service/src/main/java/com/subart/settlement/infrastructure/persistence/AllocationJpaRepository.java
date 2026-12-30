@@ -9,18 +9,17 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 // Spring Data가 구현을 만들어 준다. 메서드 이름으로 조회 조건을 정한다
-interface AllocationJpaRepository extends JpaRepository<Allocation, UUID> {
+interface AllocationJpaRepository extends JpaRepository<Allocation, Long> {
 
-    Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId);
+    Optional<Allocation> findByOrderItemIdAndCreatorId(Long orderItemId, Long creatorId);
 
-    List<Allocation> findByOrderItemIdOrderByIdAsc(UUID orderItemId);
+    List<Allocation> findByOrderItemIdOrderByIdAsc(Long orderItemId);
 
     @Query("select distinct a.creatorId from Allocation a where a.status = :status and a.recognizedAt < :end")
-    List<UUID> findCreatorIdsByStatusAndRecognizedAtBefore(@Param("status") AllocationStatus status, @Param("end") Instant end);
+    List<Long> findCreatorIdsByStatusAndRecognizedAtBefore(@Param("status") AllocationStatus status, @Param("end") Instant end);
 
     List<Allocation> findByCreatorIdAndStatusAndRecognizedAtBeforeOrderByRecognizedAtAscIdAsc(
-        UUID creatorId, AllocationStatus status, Instant end);
+        Long creatorId, AllocationStatus status, Instant end);
 }

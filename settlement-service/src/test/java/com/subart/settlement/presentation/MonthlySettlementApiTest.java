@@ -1,5 +1,6 @@
 package com.subart.settlement.presentation;
 
+import com.subart.settlement.TestIds;
 import com.subart.settlement.application.AllocationCommandService;
 import com.subart.settlement.application.CreateAllocationCommand;
 import com.subart.settlement.domain.RevenueSourceType;
@@ -24,7 +25,6 @@ import tools.jackson.databind.json.JsonMapper;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -71,7 +71,7 @@ class MonthlySettlementApiTest {
     AllocationCommandService allocationCommandService;
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
-    private final UUID creatorId = UUID.randomUUID();
+    private final Long creatorId = TestIds.random();
 
     MockMvc mockMvc;
 
@@ -83,12 +83,12 @@ class MonthlySettlementApiTest {
     @Test
     @DisplayName("그 달의 배분을 창작자별로 모아 DRAFT 정산서를 만들고 배분을 BATCHED로 바꾼다")
     void createsDraftSettlement() throws Exception {
-        UUID first = allocate(creatorId, "1000", NOVEMBER);     // 창작자 몫 800
-        UUID second = allocate(creatorId, "1500", NOVEMBER);    // 창작자 몫 1200
+        Long first = allocate(creatorId, "1000", NOVEMBER);     // 창작자 몫 800
+        Long second = allocate(creatorId, "1500", NOVEMBER);    // 창작자 몫 1200
 
         JsonNode settlement = mine(create("2026-11"));
 
-        assertThat(settlement.path("creatorId").asString()).isEqualTo(creatorId.toString());
+        assertThat(settlement.path("creatorId").asLong()).isEqualTo(creatorId);
         assertThat(settlement.path("periodStartDate").asString()).isEqualTo("2026-11-01");
         assertThat(settlement.path("periodEndDateExclusive").asString()).isEqualTo("2026-12-01");
         assertThat(settlement.path("scheduledPayoutDate").asString()).isEqualTo("2026-12-15");
@@ -103,7 +103,7 @@ class MonthlySettlementApiTest {
     @Test
     @DisplayName("창작자가 다르면 정산서도 따로 만든다")
     void createsSettlementPerCreator() throws Exception {
-        UUID otherCreator = UUID.randomUUID();
+        Long otherCreator = TestIds.random();
         allocate(creatorId, "1000", NOVEMBER);
         allocate(otherCreator, "3000", NOVEMBER);
 
@@ -116,9 +116,9 @@ class MonthlySettlementApiTest {
     @Test
     @DisplayName("한국 시각으로 그 달에 인식된 배분만 넣는다. 다음 달 1일 00:00의 배분은 넣지 않는다")
     void includesOnlyAllocationsRecognizedInPeriodInSeoulTime() throws Exception {
-        UUID firstMoment = allocate(creatorId, "1000", NOVEMBER_FIRST_MOMENT);
-        UUID lastMoment = allocate(creatorId, "1000", NOVEMBER_LAST_MOMENT);
-        UUID nextMonth = allocate(creatorId, "1000", DECEMBER_FIRST_MOMENT);
+        Long firstMoment = allocate(creatorId, "1000", NOVEMBER_FIRST_MOMENT);
+        Long lastMoment = allocate(creatorId, "1000", NOVEMBER_LAST_MOMENT);
+        Long nextMonth = allocate(creatorId, "1000", DECEMBER_FIRST_MOMENT);
 
         JsonNode settlement = mine(create("2026-11"));
 
@@ -151,7 +151,7 @@ class MonthlySettlementApiTest {
         String octoberId = mine(create("2026-10")).path("id").asString();
         confirm(octoberId).andExpect(status().isOk());
 
-        UUID late = allocate(creatorId, "1500", OCTOBER);    // 10월분인데 확정 뒤에 도착했다
+        Long late = allocate(creatorId, "1500", OCTOBER);    // 10월분인데 확정 뒤에 도착했다
 
         assertThat(of(create("2026-10"), creatorId).isMissingNode()).isTrue();
         assertThat(allocationStatus(late)).isEqualTo("CALCULATED");
@@ -162,7 +162,7 @@ class MonthlySettlementApiTest {
         assertThat(itemAllocationIds(november)).containsExactly(late);
         assertThat(allocationStatus(late)).isEqualTo("BATCHED");
         assertThat(jdbcTemplate.queryForObject(
-            "SELECT total_amount FROM monthly_settlement WHERE id = ?", BigDecimal.class, UUID.fromString(octoberId)))
+            "SELECT total_amount FROM monthly_settlement WHERE id = ?", BigDecimal.class, Long.valueOf(octoberId)))
             .isEqualByComparingTo("800");
     }
 
@@ -217,7 +217,7 @@ class MonthlySettlementApiTest {
     @Test
     @DisplayName("없는 정산서를 확정하면 404 MONTHLY_SETTLEMENT_NOT_FOUND")
     void rejectsConfirmingUnknownSettlement() throws Exception {
-        confirm(UUID.randomUUID().toString())
+        confirm(String.valueOf(TestIds.random()))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("MONTHLY_SETTLEMENT_NOT_FOUND"));
     }
@@ -228,7 +228,7 @@ class MonthlySettlementApiTest {
         allocate(creatorId, "1000", NOVEMBER);
         String settlementId = mine(create("2026-11")).path("id").asString();
         // 지급 기능이 아직 없어 상태를 직접 바꾼다
-        jdbcTemplate.update("UPDATE monthly_settlement SET status = 'PAID' WHERE id = ?", UUID.fromString(settlementId));
+        jdbcTemplate.update("UPDATE monthly_settlement SET status = 'PAID' WHERE id = ?", Long.valueOf(settlementId));
 
         confirm(settlementId)
             .andExpect(status().isConflict())
@@ -246,9 +246,9 @@ class MonthlySettlementApiTest {
     }
 
     // 배분 한 건을 만든다. 주문 항목은 매번 새로 만든다
-    private UUID allocate(UUID creator, String basisAmount, Instant approvedAt) {
+    private Long allocate(Long creator, String basisAmount, Instant approvedAt) {
         return allocationCommandService.create(new CreateAllocationCommand(
-            UUID.randomUUID(), creator, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), approvedAt))
+            TestIds.random(), creator, RevenueSourceType.RENTAL_SALE, new BigDecimal(basisAmount), approvedAt))
             .allocation().id();
     }
 
@@ -275,31 +275,31 @@ class MonthlySettlementApiTest {
         return settlement;
     }
 
-    private JsonNode of(JsonNode response, UUID creator) {
+    private JsonNode of(JsonNode response, Long creator) {
         for (JsonNode settlement : response.path("settlements")) {
-            if (settlement.path("creatorId").asString().equals(creator.toString())) {
+            if (settlement.path("creatorId").asLong() == creator) {
                 return settlement;
             }
         }
         return jsonMapper.missingNode();
     }
 
-    private List<UUID> itemAllocationIds(JsonNode settlement) {
+    private List<Long> itemAllocationIds(JsonNode settlement) {
         return jdbcTemplate.queryForList(
             "SELECT allocation_id FROM monthly_settlement_item WHERE monthly_settlement_id = ?",
-            UUID.class, UUID.fromString(settlement.path("id").asString()));
+            Long.class, Long.valueOf(settlement.path("id").asString()));
     }
 
-    private String allocationStatus(UUID allocationId) {
+    private String allocationStatus(Long allocationId) {
         return jdbcTemplate.queryForObject("SELECT status FROM allocation WHERE id = ?", String.class, allocationId);
     }
 
     private String settlementStatus(String settlementId) {
         return jdbcTemplate.queryForObject(
-            "SELECT status FROM monthly_settlement WHERE id = ?", String.class, UUID.fromString(settlementId));
+            "SELECT status FROM monthly_settlement WHERE id = ?", String.class, Long.valueOf(settlementId));
     }
 
-    private int countSettlements(UUID creator) {
+    private int countSettlements(Long creator) {
         return jdbcTemplate.queryForObject(
             "SELECT count(*) FROM monthly_settlement WHERE creator_id = ?", Integer.class, creator);
     }

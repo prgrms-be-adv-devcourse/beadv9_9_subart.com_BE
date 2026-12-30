@@ -10,15 +10,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AllocationTest {
 
-    private static final UUID ORDER_ITEM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    private static final Long ORDER_ITEM_ID = 1L;
+    private static final Long CREATOR_ID = 2L;
     private static final Instant RECOGNIZED_AT = Instant.parse("2026-11-30T14:59:59Z");
     private static final Instant NOW = Instant.parse("2026-11-30T15:00:05Z");
     private static final BigDecimal BASIS_AMOUNT = new BigDecimal("1000");
@@ -33,8 +32,7 @@ class AllocationTest {
             Allocation allocation = Allocation.calculate(
                     ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"), RECOGNIZED_AT, NOW);
 
-            assertThat(allocation.getId()).isNotNull();
-            assertThat(allocation.isNew()).isTrue();
+            assertThat(allocation.getId()).isNull();      // 저장할 때 DB가 매긴다
             assertThat(allocation.getOrderItemId()).isEqualTo(ORDER_ITEM_ID);
             assertThat(allocation.getCreatorId()).isEqualTo(CREATOR_ID);
             assertThat(allocation.getRevenueSourceType()).isEqualTo(RevenueSourceType.RENTAL_SALE);

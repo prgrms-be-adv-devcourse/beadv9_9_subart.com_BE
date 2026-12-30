@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.UUID;
 
 // 월 정산서 생성과 확정. 운영 작업용 내부 API라 게이트웨이 라우트에는 없다.
 // 요청을 서비스에 넘기고 결과를 응답으로 바꾼다. 규칙은 여기서 판단하지 않는다
@@ -77,7 +76,7 @@ public class MonthlySettlementController {
         content = @Content(mediaType = PROBLEM_JSON))
     @PostMapping("/{settlementId}/confirm")
     public MonthlySettlementResponse confirm(
-            @Parameter(description = "정산서 식별자(UUID)") @PathVariable UUID settlementId) {
+            @Parameter(description = "정산서 식별자") @PathVariable Long settlementId) {
         return MonthlySettlementResponse.from(monthlySettlementService.confirm(settlementId));
     }
 }

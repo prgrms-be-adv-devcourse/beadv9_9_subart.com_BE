@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.UUID;
 
 // 장바구니 조회, 담기, 빼기.
 // 회차가 있는지, 파는지, 이미 대여 중인지는 여기서 보지 않는다. 주문할 때 확인하고 거절한다.
@@ -18,17 +17,17 @@ public class CartService {
     private final CartItemRepository cartItems;
 
     @Transactional(readOnly = true)
-    public List<CartItem> getItems(UUID memberId) {
+    public List<CartItem> getItems(Long memberId) {
         return cartItems.findByMember(memberId);
     }
 
     @Transactional
-    public CartItem add(UUID memberId, UUID unitId) {
+    public CartItem add(Long memberId, Long unitId) {
         return cartItems.save(CartItem.create(memberId, unitId));
     }
 
     @Transactional
-    public void remove(UUID memberId, UUID unitId) {
+    public void remove(Long memberId, Long unitId) {
         cartItems.delete(memberId, List.of(unitId));
     }
 }

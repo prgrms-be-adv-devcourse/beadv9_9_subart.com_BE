@@ -1,6 +1,5 @@
 package com.subart.settlement.domain;
 
-import com.subart.common.id.UuidV7;
 import com.subart.common.money.Amounts;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -11,7 +10,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Objects;
-import java.util.UUID;
 
 // 배분. 주문 항목 한 건의 매출을 창작자 몫과 플랫폼 몫으로 나눈 기록
 @Entity
@@ -22,16 +20,17 @@ import java.util.UUID;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Allocation extends AssignedIdEntity<UUID> {
+public class Allocation {
 
     @Id
-    private UUID id;                        // 만들 때 UuidV7.generate()로 채운다
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;                        // 저장할 때 DB가 매긴다. 저장 전에는 null이다
 
     @Column(nullable = false, updatable = false)
-    private UUID orderItemId;               // 매출 원천. order-service order_items.id
+    private Long orderItemId;               // 매출 원천. order-service order_items.id
 
     @Column(nullable = false, updatable = false)
-    private UUID creatorId;                 // 배분 대상. user-service creators.id
+    private Long creatorId;                 // 배분 대상. user-service creators.id
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false)
@@ -66,7 +65,7 @@ public class Allocation extends AssignedIdEntity<UUID> {
     private static final BigDecimal BPS_DENOMINATOR = BigDecimal.valueOf(10_000);   // 10000bps = 100%
 
     // 배분 계산. 비율은 매출 유형이 정한다. 창작자 몫은 원 단위로 반올림하고, 플랫폼 몫은 기준액에서 창작자 몫을 뺀 나머지다
-    public static Allocation calculate(UUID orderItemId, UUID creatorId, RevenueSourceType revenueSourceType,
+    public static Allocation calculate(Long orderItemId, Long creatorId, RevenueSourceType revenueSourceType,
                                        BigDecimal basisAmount, Instant recognizedAt, Instant now) {
         Objects.requireNonNull(orderItemId, "orderItemId");
         Objects.requireNonNull(creatorId, "creatorId");
@@ -79,7 +78,6 @@ public class Allocation extends AssignedIdEntity<UUID> {
         }
 
         Allocation allocation = new Allocation();
-        allocation.id = UuidV7.generate();
         allocation.orderItemId = orderItemId;
         allocation.creatorId = creatorId;
         allocation.revenueSourceType = revenueSourceType;

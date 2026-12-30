@@ -1,5 +1,6 @@
 package com.subart.order.presentation.cart;
 
+import com.subart.order.TestIds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,8 +16,6 @@ import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-
-import java.util.UUID;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -41,8 +40,8 @@ class CartApiTest {
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17");
 
-    private final UUID memberId = UUID.randomUUID();
-    private final UUID unitId = UUID.randomUUID();
+    private final Long memberId = TestIds.next();
+    private final Long unitId = TestIds.next();
 
     @Autowired
     WebApplicationContext context;
@@ -57,9 +56,9 @@ class CartApiTest {
     @Test
     @DisplayName("담은 회차를 최근에 담은 순서로 돌려준다")
     void listsRecentFirst() throws Exception {
-        UUID later = UUID.randomUUID();
+        Long later = TestIds.next();
         String first = add(memberId, unitId).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.unitId").value(unitId.toString()))
+                .andExpect(jsonPath("$.unitId").value(unitId))
                 .andReturn().getResponse().getContentAsString();
         String second = add(memberId, later).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -89,8 +88,8 @@ class CartApiTest {
     @Test
     @DisplayName("회차를 빼면 내 장바구니에서만 사라지고, 다시 빼도 204다")
     void removesOnlyMyItem() throws Exception {
-        UUID other = UUID.randomUUID();
-        UUID kept = UUID.randomUUID();
+        Long other = TestIds.next();
+        Long kept = TestIds.next();
         add(memberId, unitId);
         add(memberId, kept);
         add(other, unitId);
@@ -98,12 +97,12 @@ class CartApiTest {
         remove(unitId).andExpect(status().isNoContent());
         remove(unitId).andExpect(status().isNoContent());
 
-        cart(memberId).andExpect(jsonPath("$[*].unitId", contains(kept.toString())));
-        cart(other).andExpect(jsonPath("$[*].unitId", contains(unitId.toString())));
+        cart(memberId).andExpect(jsonPath("$[*].unitId", contains(kept)));
+        cart(other).andExpect(jsonPath("$[*].unitId", contains(unitId)));
     }
 
     @Test
-    @DisplayName("memberId 헤더가 없으면 401, UUID가 아니면 400이다")
+    @DisplayName("memberId 헤더가 없으면 401, 숫자가 아니면 400이다")
     void checksMemberHeader() throws Exception {
         mockMvc.perform(get("/me/cart")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
@@ -123,20 +122,20 @@ class CartApiTest {
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
-    private ResultActions cart(UUID member) throws Exception {
+    private ResultActions cart(Long member) throws Exception {
         return mockMvc.perform(get("/me/cart").header("memberId", member));
     }
 
-    private ResultActions add(UUID member, UUID unit) throws Exception {
-        return addBody(member, "{\"unitId\": \"" + unit + "\"}");
+    private ResultActions add(Long member, Long unit) throws Exception {
+        return addBody(member, "{\"unitId\": " + unit + "}");
     }
 
-    private ResultActions addBody(UUID member, String body) throws Exception {
+    private ResultActions addBody(Long member, String body) throws Exception {
         return mockMvc.perform(post("/me/cart/items").header("memberId", member)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    private ResultActions remove(UUID unit) throws Exception {
+    private ResultActions remove(Long unit) throws Exception {
         return mockMvc.perform(delete("/me/cart/items/{unitId}", unit).header("memberId", memberId));
     }
 }

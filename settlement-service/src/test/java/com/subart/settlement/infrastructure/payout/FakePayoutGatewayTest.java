@@ -1,11 +1,11 @@
 package com.subart.settlement.infrastructure.payout;
 
+import com.subart.settlement.TestIds;
 import com.subart.settlement.application.PayoutResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -14,7 +14,7 @@ class FakePayoutGatewayTest {
     private static final BigDecimal AMOUNT = new BigDecimal("800.00");
 
     private final FakePayoutGateway gateway = new FakePayoutGateway();
-    private final UUID creatorId = UUID.randomUUID();
+    private final Long creatorId = TestIds.random();
 
     @Test
     @DisplayName("같은 멱등 키로 다시 요청하면 모드가 바뀌어도 처음 결과를 그대로 돌려준다")

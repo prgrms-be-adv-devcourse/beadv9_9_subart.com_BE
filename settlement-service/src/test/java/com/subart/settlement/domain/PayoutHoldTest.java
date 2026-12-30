@@ -1,38 +1,37 @@
 package com.subart.settlement.domain;
 
+import com.subart.settlement.TestIds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PayoutHoldTest {
 
-    private static final UUID PAYMENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000030");
-    private static final UUID CREATOR_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
-    private static final UUID ORDER_ITEM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    private static final UUID REFUND_ID = UUID.fromString("00000000-0000-0000-0000-000000000020");
+    private static final Long PAYMENT_ID = 30L;
+    private static final Long CREATOR_ID = 2L;
+    private static final Long ORDER_ITEM_ID = 1L;
+    private static final Long REFUND_ID = 20L;
     private static final Instant REQUESTED_AT = Instant.parse("2026-12-03T04:00:00Z");     // 환불 요청이 일어난 시각
     private static final Instant REJECTED_AT = Instant.parse("2026-12-03T04:30:00Z");      // 환불 결과가 나온 시각
     private static final Instant REQUESTED_AGAIN_AT = Instant.parse("2026-12-03T04:40:00Z");
     private static final Instant RELEASED_AT = Instant.parse("2026-12-03T05:00:00Z");
     private static final Instant LATER = Instant.parse("2026-12-04T05:00:00Z");
 
-    private final Allocation allocation = Allocation.calculate(
+    private final Allocation allocation = TestIds.withId(Allocation.calculate(
             ORDER_ITEM_ID, CREATOR_ID, RevenueSourceType.RENTAL_SALE, new BigDecimal("1000"),
-            Instant.parse("2026-11-15T03:00:00Z"), Instant.parse("2026-11-15T03:00:01Z"));
+            Instant.parse("2026-11-15T03:00:00Z"), Instant.parse("2026-11-15T03:00:01Z")));
 
     @Test
     @DisplayName("환불 요청으로 배분 한 건에 활성 상태의 보류를 만든다. 창작자는 배분에서 복사한다")
     void createsActiveHoldForRefund() {
         PayoutHold hold = PayoutHold.forRefund(allocation, PAYMENT_ID, REFUND_ID, REQUESTED_AT);
 
-        assertThat(hold.getId()).isNotNull();
-        assertThat(hold.isNew()).isTrue();
+        assertThat(hold.getId()).isNull();      // 저장할 때 DB가 매긴다
         assertThat(hold.getPaymentId()).isEqualTo(PAYMENT_ID);
         assertThat(hold.getCreatorId()).isEqualTo(CREATOR_ID);
         assertThat(hold.getAllocationId()).isEqualTo(allocation.getId());

@@ -1,5 +1,6 @@
 package com.subart.settlement.application;
 
+import com.subart.settlement.TestIds;
 import com.subart.common.error.BusinessException;
 import com.subart.settlement.domain.Allocation;
 import com.subart.settlement.domain.AllocationRepository;
@@ -17,7 +18,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,8 +28,8 @@ class AllocationCommandServiceTest {
 
     private static final Instant RECOGNIZED_AT = Instant.parse("2026-12-15T01:00:00Z");
     private static final Instant NOW = Instant.parse("2026-12-15T01:00:05Z");
-    private static final UUID ORDER_ITEM = UUID.randomUUID();
-    private static final UUID CREATOR = UUID.randomUUID();
+    private static final Long ORDER_ITEM = TestIds.random();
+    private static final Long CREATOR = TestIds.random();
 
     private final FakeAllocationRepository allocationRepository = new FakeAllocationRepository();
     private final AllocationCommandService service =
@@ -122,8 +122,8 @@ class AllocationCommandServiceTest {
     @DisplayName("조회할 때는 없었는데 저장에서 유니크 제약에 걸리면, 먼저 저장된 배분을 돌려준다")
     void returnsWinnerWhenSaveHitsUniqueConstraint() {
         // 동시에 온 다른 요청이 조회와 저장 사이에 먼저 저장한 상황
-        Allocation winner = Allocation.calculate(ORDER_ITEM, CREATOR, RevenueSourceType.RENTAL_SALE,
-            new BigDecimal("1000"), RECOGNIZED_AT, NOW);
+        Allocation winner = TestIds.withId(Allocation.calculate(ORDER_ITEM, CREATOR, RevenueSourceType.RENTAL_SALE,
+            new BigDecimal("1000"), RECOGNIZED_AT, NOW));
         allocationRepository.insertedByOtherRequestBeforeSave = winner;
 
         AllocationCreation result = service.create(command("1000"));
@@ -167,7 +167,7 @@ class AllocationCommandServiceTest {
         boolean failSaveWithoutInserting;               // true면 save가 아무것도 넣지 않고 실패한다
 
         @Override
-        public Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId) {
+        public Optional<Allocation> findByOrderItemIdAndCreatorId(Long orderItemId, Long creatorId) {
             return saved.stream()
                 .filter(a -> a.getOrderItemId().equals(orderItemId) && a.getCreatorId().equals(creatorId))
                 .findFirst();
@@ -175,24 +175,24 @@ class AllocationCommandServiceTest {
 
         // 월 정산에서 쓰는 조회. 이 테스트에서는 부르지 않는다
         @Override
-        public List<UUID> findCreatorIdsWithCalculatedBefore(Instant end) {
+        public List<Long> findCreatorIdsWithCalculatedBefore(Instant end) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public List<Allocation> findCalculatedByCreatorIdBefore(UUID creatorId, Instant end) {
+        public List<Allocation> findCalculatedByCreatorIdBefore(Long creatorId, Instant end) {
             throw new UnsupportedOperationException();
         }
 
         // 환불 보류에서 쓰는 조회. 이 테스트에서는 부르지 않는다
         @Override
-        public List<Allocation> findByOrderItemId(UUID orderItemId) {
+        public List<Allocation> findByOrderItemId(Long orderItemId) {
             throw new UnsupportedOperationException();
         }
 
         // 지급에서 쓰는 조회. 이 테스트에서는 부르지 않는다
         @Override
-        public List<Allocation> findAllByIds(List<UUID> ids) {
+        public List<Allocation> findAllByIds(List<Long> ids) {
             throw new UnsupportedOperationException();
         }
 

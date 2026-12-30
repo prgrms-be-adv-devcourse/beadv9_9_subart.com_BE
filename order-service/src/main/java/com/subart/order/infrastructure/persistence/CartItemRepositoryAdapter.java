@@ -11,7 +11,6 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.UUID;
 
 // domain의 CartItemRepository를 Spring Data JPA로 구현한다.
 @Repository
@@ -23,7 +22,7 @@ class CartItemRepositoryAdapter implements CartItemRepository {
     private final CartItemJpaRepository jpaRepository;
 
     @Override
-    public List<CartItem> findByMember(UUID memberId) {
+    public List<CartItem> findByMember(Long memberId) {
         return jpaRepository.findByMemberIdOrderByCreatedAtDescIdDesc(memberId);
     }
 
@@ -41,7 +40,7 @@ class CartItemRepositoryAdapter implements CartItemRepository {
     }
 
     @Override
-    public void delete(UUID memberId, Collection<UUID> unitIds) {
+    public void delete(Long memberId, Collection<Long> unitIds) {
         jpaRepository.deleteItems(memberId, unitIds);
     }
 }

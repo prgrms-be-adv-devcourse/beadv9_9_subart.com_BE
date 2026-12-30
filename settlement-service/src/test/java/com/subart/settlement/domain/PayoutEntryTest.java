@@ -1,5 +1,6 @@
 package com.subart.settlement.domain;
 
+import com.subart.settlement.TestIds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -7,14 +8,13 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PayoutEntryTest {
 
-    private static final UUID SETTLEMENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
+    private static final Long SETTLEMENT_ID = 10L;
     private static final Instant REQUESTED_AT = Instant.parse("2026-12-15T01:00:00Z");
     private static final Instant OCCURRED_AT = Instant.parse("2026-12-15T01:00:03Z");
 
@@ -25,8 +25,7 @@ class PayoutEntryTest {
 
         PayoutEntry entry = PayoutEntry.transfer(request, OCCURRED_AT);
 
-        assertThat(entry.getId()).isNotNull();
-        assertThat(entry.isNew()).isTrue();
+        assertThat(entry.getId()).isNull();      // 저장할 때 DB가 매긴다
         assertThat(entry.getMonthlySettlementId()).isEqualTo(SETTLEMENT_ID);
         assertThat(entry.getPayoutRequestId()).isEqualTo(request.getId());
         assertThat(entry.getAdjustmentId()).isNull();
@@ -65,7 +64,7 @@ class PayoutEntryTest {
     }
 
     private static PayoutRequest requestIn(PayoutRequestStatus status) {
-        PayoutRequest request = PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), REQUESTED_AT);
+        PayoutRequest request = TestIds.withId(PayoutRequest.forSettlement(SETTLEMENT_ID, new BigDecimal("800"), REQUESTED_AT));
         switch (status) {
             case REQUESTED -> { }
             case PROCESSING -> request.startProcessing();

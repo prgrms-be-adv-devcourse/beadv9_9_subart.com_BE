@@ -34,7 +34,7 @@ public class FakePayoutGateway implements PayoutGateway {
     }
 
     @Override
-    public PayoutResult transfer(String providerRequestKey, UUID creatorId, BigDecimal amount) {
+    public PayoutResult transfer(String providerRequestKey, Long creatorId, BigDecimal amount) {
         Mode current = mode;
 
         // 1. 처음 보는 키면 결과를 정해 기억한다. 이미 본 키면 기억한 결과를 그대로 쓴다

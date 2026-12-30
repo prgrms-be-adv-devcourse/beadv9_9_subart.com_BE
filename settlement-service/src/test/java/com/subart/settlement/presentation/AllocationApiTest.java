@@ -1,5 +1,6 @@
 package com.subart.settlement.presentation;
 
+import com.subart.settlement.TestIds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -63,8 +63,8 @@ class AllocationApiTest {
     JdbcTemplate jdbcTemplate;
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
-    private final UUID orderItemId = UUID.randomUUID();
-    private final UUID creatorId = UUID.randomUUID();
+    private final Long orderItemId = TestIds.random();
+    private final Long creatorId = TestIds.random();
 
     MockMvc mockMvc;
 
@@ -79,8 +79,8 @@ class AllocationApiTest {
         send(body("1000"))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.id").isNotEmpty())
-            .andExpect(jsonPath("$.orderItemId").value(orderItemId.toString()))
-            .andExpect(jsonPath("$.creatorId").value(creatorId.toString()))
+            .andExpect(jsonPath("$.orderItemId").value(orderItemId))
+            .andExpect(jsonPath("$.creatorId").value(creatorId))
             .andExpect(jsonPath("$.revenueSourceType").value("RENTAL_SALE"))
             .andExpect(jsonPath("$.basisAmount").value(1000.00))
             .andExpect(jsonPath("$.creatorRateBps").value(8000))
@@ -159,7 +159,7 @@ class AllocationApiTest {
     @DisplayName("필수 값이 빠지면 400 VALIDATION_FAILED")
     void rejectsMissingField() throws Exception {
         String withoutCreator = """
-            {"orderItemId": "%s", "revenueSourceType": "RENTAL_SALE",
+            {"orderItemId": %s, "revenueSourceType": "RENTAL_SALE",
              "basisAmount": 1000, "approvedAt": "2026-12-15T01:00:00Z"}""".formatted(orderItemId);
 
         send(withoutCreator)
@@ -242,7 +242,7 @@ class AllocationApiTest {
     // 이 테스트의 주문 항목·창작자로 만든 요청 본문. 기준액은 JSON 숫자로 넣는다
     private String body(String basisAmount) {
         return """
-            {"orderItemId": "%s", "creatorId": "%s", "revenueSourceType": "RENTAL_SALE",
+            {"orderItemId": %s, "creatorId": %s, "revenueSourceType": "RENTAL_SALE",
              "basisAmount": %s, "approvedAt": "2026-12-15T01:00:00Z"}"""
             .formatted(orderItemId, creatorId, basisAmount);
     }

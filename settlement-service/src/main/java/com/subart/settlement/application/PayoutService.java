@@ -24,7 +24,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.Function;
 
 // 확정한 정산서를 지급하고, 실패한 지급을 다시 보내고, 결과를 모르는 지급의 결과를 조회한다.
@@ -66,24 +65,24 @@ public class PayoutService {
     // 다시 실행해도 된다. 한 번 지급을 시작한 정산서는 READY가 아니라서 다시 잡히지 않는다
     public List<PayoutInfo> payDue() {
         LocalDate today = LocalDate.now(clock.withZone(SettlementPeriod.ZONE));     // 지급 예정일은 한국 날짜로 본다
-        List<UUID> settlementIds = settlementRepository.findReadyIdsScheduledOnOrBefore(today);
+        List<Long> settlementIds = settlementRepository.findReadyIdsScheduledOnOrBefore(today);
         return forEach("지급", settlementIds, this::pay);
     }
 
     // 실패한(FAILED) 지급 요청을 다시 보낸다. 결과를 모르는(UNKNOWN) 요청은 건드리지 않는다
     public List<PayoutInfo> retryFailed() {
-        List<UUID> requestIds = payoutRequestRepository.findIdsByStatus(PayoutRequestStatus.FAILED);
+        List<Long> requestIds = payoutRequestRepository.findIdsByStatus(PayoutRequestStatus.FAILED);
         return forEach("지급 재처리", requestIds, this::retry);
     }
 
     // 결과를 모르는(UNKNOWN) 지급 요청의 결과를 지급사에 조회해 반영한다. 돈을 다시 보내지 않는다
     public List<PayoutInfo> inquireUnknown() {
-        List<UUID> requestIds = payoutRequestRepository.findIdsByStatus(PayoutRequestStatus.UNKNOWN);
+        List<Long> requestIds = payoutRequestRepository.findIdsByStatus(PayoutRequestStatus.UNKNOWN);
         return forEach("지급 결과 조회", requestIds, this::inquire);
     }
 
     // 정산서 한 건을 지급한다. 처리하지 않았으면 null
-    private PayoutInfo pay(UUID settlementId) {
+    private PayoutInfo pay(Long settlementId) {
         // 1. 보낼 준비를 한 트랜잭션으로 남긴다
         Prepared prepared = transactionTemplate.execute(status -> prepare(settlementId));
         if (prepared == null) {
@@ -98,7 +97,7 @@ public class PayoutService {
     }
 
     // 정산서를 지급 중으로 바꾸고 지급 요청을 만든다
-    private Prepared prepare(UUID settlementId) {
+    private Prepared prepare(Long settlementId) {
         MonthlySettlement settlement = settlementRepository.findById(settlementId).orElseThrow();
 
         // 1. 목록을 읽은 뒤 다른 실행이 먼저 처리했으면 건너뛴다
@@ -128,7 +127,7 @@ public class PayoutService {
     }
 
     // 실패한 지급 요청 한 건을 다시 보낸다
-    private PayoutInfo retry(UUID requestId) {
+    private PayoutInfo retry(Long requestId) {
         // 1. 멱등 키를 새로 만들고 PROCESSING으로 남긴다. 같은 키로 보내면 지급사가 앞의 실패를 그대로 돌려준다
         Sending sending = transactionTemplate.execute(status -> {
             PayoutRequest request = payoutRequestRepository.findById(requestId).orElseThrow();
@@ -149,7 +148,7 @@ public class PayoutService {
     }
 
     // 결과를 모르는 지급 요청 한 건의 결과를 조회한다
-    private PayoutInfo inquire(UUID requestId) {
+    private PayoutInfo inquire(Long requestId) {
         // 1. 보낼 때 쓴 멱등 키를 읽는다
         String providerRequestKey = transactionTemplate.execute(status ->
             payoutRequestRepository.findById(requestId)
@@ -195,7 +194,7 @@ public class PayoutService {
     }
 
     // 지급사의 결과를 지급 요청·원장·정산서·배분에 반영한다. 한 트랜잭션 안에서 부른다
-    private PayoutInfo applyResult(UUID requestId, PayoutResult result) {
+    private PayoutInfo applyResult(Long requestId, PayoutResult result) {
         PayoutRequest request = payoutRequestRepository.findById(requestId).orElseThrow();
         MonthlySettlement settlement = settlementRepository.findById(request.getMonthlySettlementId()).orElseThrow();
 
@@ -233,7 +232,7 @@ public class PayoutService {
     // 정산서에 든 배분을 지급 완료(SETTLED)로 바꾼다. 트랜잭션이 끝날 때 함께 저장된다.
     // 지급에서 제외한 항목(환불 보류 중이거나 환불된 배분)은 지급하지 않았으므로 건드리지 않는다
     private void settleAllocations(MonthlySettlement settlement) {
-        List<UUID> allocationIds = settlement.getItems().stream()
+        List<Long> allocationIds = settlement.getItems().stream()
             .filter(item -> !item.isExcluded())
             .map(MonthlySettlementItem::getAllocationId)
             .toList();
@@ -243,9 +242,9 @@ public class PayoutService {
     }
 
     // 대상을 하나씩 처리한다. 한 건이 실패해도 나머지는 계속한다
-    private List<PayoutInfo> forEach(String job, List<UUID> ids, Function<UUID, PayoutInfo> action) {
+    private List<PayoutInfo> forEach(String job, List<Long> ids, Function<Long, PayoutInfo> action) {
         List<PayoutInfo> result = new ArrayList<>();
-        for (UUID id : ids) {
+        for (Long id : ids) {
             try {
                 PayoutInfo info = action.apply(id);
                 if (info != null) {
@@ -262,7 +261,7 @@ public class PayoutService {
     }
 
     // 지급사에 보낼 내용. 트랜잭션 밖으로 들고 나가므로 엔터티가 아니라 값만 담는다
-    private record Sending(UUID requestId, String providerRequestKey, UUID creatorId, BigDecimal amount) {
+    private record Sending(Long requestId, String providerRequestKey, Long creatorId, BigDecimal amount) {
 
         static Sending of(PayoutRequest request, MonthlySettlement settlement) {
             return new Sending(request.getId(), request.getProviderRequestKey(),

@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 // domain의 AllocationRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다
 @Repository
@@ -21,28 +20,28 @@ class AllocationRepositoryAdapter implements AllocationRepository {
     }
 
     @Override
-    public Optional<Allocation> findByOrderItemIdAndCreatorId(UUID orderItemId, UUID creatorId) {
+    public Optional<Allocation> findByOrderItemIdAndCreatorId(Long orderItemId, Long creatorId) {
         return jpaRepository.findByOrderItemIdAndCreatorId(orderItemId, creatorId);
     }
 
     @Override
-    public List<Allocation> findByOrderItemId(UUID orderItemId) {
+    public List<Allocation> findByOrderItemId(Long orderItemId) {
         return jpaRepository.findByOrderItemIdOrderByIdAsc(orderItemId);
     }
 
     @Override
-    public List<UUID> findCreatorIdsWithCalculatedBefore(Instant end) {
+    public List<Long> findCreatorIdsWithCalculatedBefore(Instant end) {
         return jpaRepository.findCreatorIdsByStatusAndRecognizedAtBefore(AllocationStatus.CALCULATED, end);
     }
 
     @Override
-    public List<Allocation> findCalculatedByCreatorIdBefore(UUID creatorId, Instant end) {
+    public List<Allocation> findCalculatedByCreatorIdBefore(Long creatorId, Instant end) {
         return jpaRepository.findByCreatorIdAndStatusAndRecognizedAtBeforeOrderByRecognizedAtAscIdAsc(
             creatorId, AllocationStatus.CALCULATED, end);
     }
 
     @Override
-    public List<Allocation> findAllByIds(List<UUID> ids) {
+    public List<Allocation> findAllByIds(List<Long> ids) {
         return jpaRepository.findAllById(ids);
     }
 

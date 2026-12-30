@@ -4,7 +4,7 @@
 // 보는 법: https://dbdiagram.io 에 붙여 넣는다.
 //
 // 규칙
-// - 식별자는 모두 UUID v7이고 객체를 만들 때 넣는다.
+// - 식별자는 모두 bigint이고 저장할 때 DB가 매긴다(IDENTITY). 엔터티에서는 Long이다.
 // - 금액은 모두 numeric(19,2)다.
 // - enum은 DB에 varchar(255)와 CHECK로 저장한다.
 // - 서비스 안의 참조에는 모두 FK를 건다. 다른 서비스의 테이블은 식별자만 갖고 FK를 걸지 않는다.
@@ -56,9 +56,9 @@ Enum adjustment_status {
 }
 
 Table allocation {
-  id uuid [pk]
-  order_item_id uuid [not null, note: '매출 원천. order-service order_items.id (FK 없음)']
-  creator_id uuid [not null, note: '배분 대상. user-service creators.id (FK 없음)']
+  id bigint [pk]
+  order_item_id bigint [not null, note: '매출 원천. order-service order_items.id (FK 없음)']
+  creator_id bigint [not null, note: '배분 대상. user-service creators.id (FK 없음)']
   revenue_source_type revenue_source_type [not null]
   basis_amount "numeric(19,2)" [not null, note: '배분 기준액. 0보다 크다']
   creator_rate_bps integer [not null, note: '창작자 비율. 8000 = 80%']
@@ -78,8 +78,8 @@ Table allocation {
 }
 
 Table monthly_settlement {
-  id uuid [pk]
-  creator_id uuid [not null, note: '정산 대상. user-service creators.id (FK 없음)']
+  id bigint [pk]
+  creator_id bigint [not null, note: '정산 대상. user-service creators.id (FK 없음)']
   period_start_date date [not null, note: '정산 기간 시작일 (포함)']
   period_end_date_exclusive date [not null, note: '정산 기간 종료일 (미포함)']
   scheduled_payout_date date [not null, note: '지급 예정일. 15일']
@@ -95,9 +95,9 @@ Table monthly_settlement {
 }
 
 Table monthly_settlement_item {
-  id uuid [pk]
-  monthly_settlement_id uuid [not null]
-  allocation_id uuid [not null, unique, note: '배분 하나는 정산서 하나에만 들어간다']
+  id bigint [pk]
+  monthly_settlement_id bigint [not null]
+  allocation_id bigint [not null, unique, note: '배분 하나는 정산서 하나에만 들어간다']
   creator_amount "numeric(19,2)" [not null, note: '편입 시점의 창작자 몫']
   excluded boolean [not null, default: false, note: '지급에서 제외했으면 true. 환불 요청으로 보류 중이거나 환불된 배분이다. 정산서 합계에 넣지 않는다']
 
@@ -105,9 +105,9 @@ Table monthly_settlement_item {
 }
 
 Table payout_request {
-  id uuid [pk]
-  monthly_settlement_id uuid [not null]
-  adjustment_id uuid [unique, note: '양수 조정 지급일 때만. MVP에서는 비어 있다']
+  id bigint [pk]
+  monthly_settlement_id bigint [not null]
+  adjustment_id bigint [unique, note: '양수 조정 지급일 때만. MVP에서는 비어 있다']
   obligation_key varchar(255) [not null, unique, note: '지급 의무 키. SETTLEMENT:{정산서 id}. 한 정산서에 지급 요청은 하나다']
   provider_request_key varchar(255) [not null, unique, note: '지급사 멱등 키. 재처리하면 새로 만든다']
   provider_transfer_id varchar(255) [unique, note: '지급사 이체 ID. 이체가 성공하면 받는다']
@@ -124,10 +124,10 @@ Table payout_request {
 }
 
 Table payout_entry {
-  id uuid [pk]
-  monthly_settlement_id uuid [not null]
-  payout_request_id uuid [unique, note: 'TRANSFER일 때']
-  adjustment_id uuid [unique, note: 'OFFSET일 때. MVP에서는 비어 있다']
+  id bigint [pk]
+  monthly_settlement_id bigint [not null]
+  payout_request_id bigint [unique, note: 'TRANSFER일 때']
+  adjustment_id bigint [unique, note: 'OFFSET일 때. MVP에서는 비어 있다']
   entry_type payout_entry_type [not null]
   signed_amount "numeric(19,2)" [not null, note: '부호 있는 금액. 이체는 지급 요청 금액을 그대로 복사한다']
   occurred_at timestamptz [not null, note: '발생 시각']
@@ -136,9 +136,9 @@ Table payout_entry {
 }
 
 Table adjustment {
-  id uuid [pk]
-  allocation_id uuid [not null, note: '조정 대상 배분']
-  original_payout_entry_id uuid [not null, note: '원 지급 (이체 기록)']
+  id bigint [pk]
+  allocation_id bigint [not null, note: '조정 대상 배분']
+  original_payout_entry_id bigint [not null, note: '원 지급 (이체 기록)']
   source_event_key varchar(255) [not null, note: '조정을 만든 원인. REFUND:{refundId}']
   signed_amount "numeric(19,2)" [not null, note: '부호 있는 금액. 0이 아니다. 환불 조정은 지급한 창작자 몫의 음수']
   reason_code varchar(255) [not null, note: 'MVP는 REFUND']
@@ -153,10 +153,10 @@ Table adjustment {
 }
 
 Table payout_hold {
-  id uuid [pk]
-  payment_id uuid [not null, note: '보류 원천. 결제 도메인 payments.id (FK 없음)']
-  creator_id uuid [note: '보류 대상. 비어 있으면 결제 전체 보류. user-service creators.id (FK 없음)']
-  allocation_id uuid [note: '멈춘 배분. 환불 보류는 항상 채운다. 창작자나 결제 전체를 멈추는 보류는 비운다']
+  id bigint [pk]
+  payment_id bigint [not null, note: '보류 원천. 결제 도메인 payments.id (FK 없음)']
+  creator_id bigint [note: '보류 대상. 비어 있으면 결제 전체 보류. user-service creators.id (FK 없음)']
+  allocation_id bigint [note: '멈춘 배분. 환불 보류는 항상 채운다. 창작자나 결제 전체를 멈추는 보류는 비운다']
   source_key varchar(255) [not null, note: 'REFUND:{refundId}']
   reason_code varchar(255) [not null, note: 'MVP는 REFUND']
   is_active boolean [not null, note: '보류 중이면 true']
@@ -175,7 +175,7 @@ Table payout_hold {
 // 엔터티에 연관 관계(@ManyToOne)로 매핑된 참조. DB에 FK가 있다
 Ref: monthly_settlement_item.monthly_settlement_id > monthly_settlement.id
 
-// 엔터티는 식별자(UUID)만 갖지만 DB에는 FK를 건 참조 (#31에서 정함).
+// 엔터티는 식별자(Long)만 갖지만 DB에는 FK를 건 참조 (#31에서 정함).
 // 없는 행을 가리키는 지급 요청·조정을 DB가 막는다. 저장은 가리키는 행이 먼저여야 한다.
 // 지급 요청·원장·조정이 서로를 가리켜서 DDL에서는 테이블을 모두 만든 뒤 ALTER TABLE로 건다
 Ref: monthly_settlement_item.allocation_id - allocation.id

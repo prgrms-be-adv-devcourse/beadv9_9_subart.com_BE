@@ -5,12 +5,11 @@ import com.subart.settlement.domain.MonthlySettlementStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.UUID;
 
 // 월 정산서 한 건의 내용. 항목은 개수만 싣는다
 public record MonthlySettlementInfo(
-    UUID id,
-    UUID creatorId,
+    Long id,
+    Long creatorId,
     LocalDate periodStartDate,
     LocalDate periodEndDateExclusive,
     LocalDate scheduledPayoutDate,

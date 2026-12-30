@@ -7,7 +7,6 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 // domain의 RentalEntitlementRepository를 Spring Data JPA로 구현한다.
 @Repository
@@ -17,7 +16,7 @@ class RentalEntitlementRepositoryAdapter implements RentalEntitlementRepository 
     private final RentalEntitlementJpaRepository jpaRepository;
 
     @Override
-    public Set<UUID> findGrantedOrderItemIds(List<UUID> orderItemIds) {
+    public Set<Long> findGrantedOrderItemIds(List<Long> orderItemIds) {
         return jpaRepository.findOrderItemIdsIn(orderItemIds);
     }
 
