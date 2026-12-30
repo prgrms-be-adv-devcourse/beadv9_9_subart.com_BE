@@ -11,7 +11,7 @@ import java.util.UUID;
 // 트랙 조회 결과.
 public record MusicTrackView(
     UUID id,
-    UUID primaryArtistId,
+    Long primaryArtistId,
     String title,
     String isrc,
     String language,

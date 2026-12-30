@@ -32,7 +32,6 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -50,10 +49,12 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class MusicTrackCommandServiceTest {
 
-    // 목 데이터
+    // 목 데이터. 저장하지 않은 객체에는 id가 없으므로 저장소가 답할 id를 여기에 정해 둔다
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
-    private static final UUID GUEST_ARTIST = UUID.fromString("0193e7d2-6d21-7b53-8e4f-7c201b9d5f32");
+    private static final Long ARTIST = 11L;
+    private static final Long GUEST_ARTIST = 12L;
+    private static final Long OTHER_ARTIST = 13L;
     private static final Long POLICY = 31L;
     private static final Long FOLK = 3L;                // 장르의 id
     private static final Long ROCK = 4L;
@@ -82,7 +83,7 @@ class MusicTrackCommandServiceTest {
     void setUp() {
         service = new MusicTrackCommandService(tracks, artists, genres, creators, pricePolicies);
         artist = MusicArtist.create(CREATOR, "새벽 라디오", null, List.of());
-        track = MusicTrack.create(CREATOR, artist.getId(),
+        track = MusicTrack.create(CREATOR, ARTIST,
             new MusicTrackDetails("첫차", new Isrc("KRA402600001"), "ko", FOLK, "새벽 네 시의 정류장",
                 false, false, AiDisclosure.NOT_DECLARED),
             List.of(new MusicTrackCreditLine(MusicCreditRole.COMPOSER, "한새벽", null)));
@@ -105,7 +106,7 @@ class MusicTrackCommandServiceTest {
     @DisplayName("등록: 대표 아티스트가 없으면 거절한다")
     void createRejectsUnknownArtist() {
         given(creators.isCreator(CREATOR)).willReturn(true);
-        given(artists.findById(artist.getId())).willReturn(Optional.empty());
+        given(artists.findById(ARTIST)).willReturn(Optional.empty());
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.create(newTrack(null, FOLK, List.of())));
 
@@ -118,9 +119,9 @@ class MusicTrackCommandServiceTest {
     void createRejectsArtistOfOtherCreator() {
         MusicArtist others = MusicArtist.create(OTHER_CREATOR, "한낮 라디오", null, List.of());
         given(creators.isCreator(CREATOR)).willReturn(true);
-        given(artists.findById(others.getId())).willReturn(Optional.of(others));
+        given(artists.findById(OTHER_ARTIST)).willReturn(Optional.of(others));
 
-        BusinessException e = assertThrows(BusinessException.class, () -> service.create(new CreateTrackCommand(CREATOR, others.getId(),
+        BusinessException e = assertThrows(BusinessException.class, () -> service.create(new CreateTrackCommand(CREATOR, OTHER_ARTIST,
             "막차", null, null, FOLK, null, false, false, AiDisclosure.NOT_DECLARED, List.of())));
 
         assertEquals(MusicErrorCode.ARTIST_NOT_OWNED, e.getErrorCode());
@@ -131,7 +132,7 @@ class MusicTrackCommandServiceTest {
     @DisplayName("등록: 다른 트랙이 쓰는 ISRC면 거절한다. 하이픈이 있어도 같은 것으로 본다")
     void createRejectsDuplicatedIsrc() {
         given(creators.isCreator(CREATOR)).willReturn(true);
-        given(artists.findById(artist.getId())).willReturn(Optional.of(artist));
+        given(artists.findById(ARTIST)).willReturn(Optional.of(artist));
         given(tracks.existsByIsrc(new Isrc("KRA402600002"))).willReturn(true);
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.create(newTrack("KR-A40-26-00002", FOLK, List.of())));
@@ -144,7 +145,7 @@ class MusicTrackCommandServiceTest {
     @DisplayName("등록: 고를 수 없는 장르면 거절한다")
     void createRejectsUnselectableGenre() {
         given(creators.isCreator(CREATOR)).willReturn(true);
-        given(artists.findById(artist.getId())).willReturn(Optional.of(artist));
+        given(artists.findById(ARTIST)).willReturn(Optional.of(artist));
         given(genres.findActiveByIds(List.of(NOT_SELECTABLE))).willReturn(List.of());
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.create(newTrack(null, NOT_SELECTABLE, List.of())));
@@ -158,7 +159,7 @@ class MusicTrackCommandServiceTest {
     void createRejectsUnknownCreditArtist() {
         MusicGenre folk = mock(MusicGenre.class);
         given(creators.isCreator(CREATOR)).willReturn(true);
-        given(artists.findById(artist.getId())).willReturn(Optional.of(artist));
+        given(artists.findById(ARTIST)).willReturn(Optional.of(artist));
         given(genres.findActiveByIds(List.of(FOLK))).willReturn(List.of(folk));
         given(artists.existAll(Set.of(GUEST_ARTIST))).willReturn(false);
 
@@ -174,7 +175,7 @@ class MusicTrackCommandServiceTest {
     void createSavesTrack() {
         MusicGenre rock = mock(MusicGenre.class);
         given(creators.isCreator(CREATOR)).willReturn(true);
-        given(artists.findById(artist.getId())).willReturn(Optional.of(artist));
+        given(artists.findById(ARTIST)).willReturn(Optional.of(artist));
         given(genres.findActiveByIds(List.of(ROCK))).willReturn(List.of(rock));
         given(artists.existAll(Set.of(GUEST_ARTIST))).willReturn(true);
 
@@ -183,7 +184,7 @@ class MusicTrackCommandServiceTest {
 
         verify(tracks).save(any());
         assertEquals(CREATOR, info.ownerCreatorId());
-        assertEquals(artist.getId(), info.primaryArtistId());
+        assertEquals(ARTIST, info.primaryArtistId());
         assertEquals("막차", info.title());
         assertEquals("KRA402600002", info.isrc());
         assertEquals(ROCK, info.genreId());
@@ -196,10 +197,10 @@ class MusicTrackCommandServiceTest {
     void createInstWithEmptyLyrics() {
         MusicGenre folk = mock(MusicGenre.class);
         given(creators.isCreator(CREATOR)).willReturn(true);
-        given(artists.findById(artist.getId())).willReturn(Optional.of(artist));
+        given(artists.findById(ARTIST)).willReturn(Optional.of(artist));
         given(genres.findActiveByIds(List.of(FOLK))).willReturn(List.of(folk));
 
-        MusicTrackInfo info = service.create(new CreateTrackCommand(CREATOR, artist.getId(),
+        MusicTrackInfo info = service.create(new CreateTrackCommand(CREATOR, ARTIST,
             "새벽 산책", "", "", FOLK, "", true, false, AiDisclosure.NOT_DECLARED, List.of()));
 
         assertTrue(info.inst());
@@ -358,7 +359,7 @@ class MusicTrackCommandServiceTest {
     // ---- 도우미
 
     private CreateTrackCommand newTrack(String isrc, Long genreId, List<TrackCreditCommand> credits) {
-        return new CreateTrackCommand(CREATOR, artist.getId(), "막차", isrc, null, genreId, null, false, false, AiDisclosure.NOT_DECLARED, credits);
+        return new CreateTrackCommand(CREATOR, ARTIST, "막차", isrc, null, genreId, null, false, false, AiDisclosure.NOT_DECLARED, credits);
     }
 
     private UpdateTrackCommand updateTitle(Long requester, String title) {

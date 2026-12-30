@@ -84,7 +84,7 @@ class MusicTrackPersistenceTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    private UUID artistId;
+    private Long artistId;
     private UUID trackId;
 
     @BeforeEach

@@ -13,7 +13,6 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,25 +32,15 @@ class MusicArtistTest {
     // ---- 만들기
 
     @Test
-    @DisplayName("만들면 식별자(UUID v7)가 채워지고 소유 창작자, 활동명, 소개, 장르가 들어간다")
+    @DisplayName("만들면 소유 창작자, 활동명, 소개, 장르가 들어간다. 식별자는 저장할 때 생기므로 비어 있다")
     void createsArtist() {
         MusicArtist artist = MusicArtist.create(OWNER, "새벽 라디오", "늦은 밤의 포크", List.of(FOLK, ROCK));
 
-        assertThat(artist.getId()).isNotNull();
-        assertThat(artist.getId().version()).isEqualTo(7);
+        assertThat(artist.getId()).isNull();
         assertThat(artist.getOwnerCreatorId()).isEqualTo(OWNER);
         assertThat(artist.getName()).isEqualTo("새벽 라디오");
         assertThat(artist.getBio()).isEqualTo("늦은 밤의 포크");
         assertThat(artist.getGenreIds()).containsExactlyInAnyOrder(FOLK, ROCK);
-    }
-
-    @Test
-    @DisplayName("만들 때마다 식별자가 다르다")
-    void createsDistinctIds() {
-        MusicArtist first = MusicArtist.create(OWNER, "새벽 라디오", null, List.of());
-        MusicArtist second = MusicArtist.create(OWNER, "한낮 라디오", null, List.of());
-
-        assertThat(first.getId()).isNotEqualTo(second.getId());
     }
 
     @Test

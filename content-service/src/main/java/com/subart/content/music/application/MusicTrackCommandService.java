@@ -123,7 +123,7 @@ public class MusicTrackCommandService {
     }
 
     // 대표 아티스트는 있어야 하고 요청한 창작자의 것이어야 한다.
-    private void checkPrimaryArtist(UUID artistId, Long ownerCreatorId) {
+    private void checkPrimaryArtist(Long artistId, Long ownerCreatorId) {
         MusicArtist artist = artists.findById(artistId)
             .orElseThrow(() -> new BusinessException(MusicErrorCode.ARTIST_NOT_FOUND));
         if (!artist.getOwnerCreatorId().equals(ownerCreatorId)) {
@@ -155,7 +155,7 @@ public class MusicTrackCommandService {
 
     // 크레딧을 domain이 받는 모양으로 바꾼다. 가리키는 아티스트가 모두 있어야 한다. 남의 아티스트여도 된다(피처링).
     private List<MusicTrackCreditLine> creditLines(List<TrackCreditCommand> credits) {
-        Set<UUID> artistIds = new HashSet<>();
+        Set<Long> artistIds = new HashSet<>();
         for (TrackCreditCommand credit : credits) {
             if (credit.artistId() != null) {
                 artistIds.add(credit.artistId());

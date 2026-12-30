@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MusicTrackPriceIntegrityTest {
 
     // 목 데이터: 트랙 둘과 가격 하나씩
-    private static final String ARTIST = "0193e7d2-5c10-7a42-9d3e-6b1f0a8c4e21";
+    private static final long ARTIST = 101L;
     private static final String TRACK_1 = "0193e7d2-0001-7000-8000-000000000001";
     private static final String TRACK_2 = "0193e7d2-0002-7000-8000-000000000002";
     private static final long PRICE_1 = 301L;
@@ -48,7 +48,7 @@ class MusicTrackPriceIntegrityTest {
     @BeforeEach
     void insertTracksAndPrices() {
         jdbcTemplate.update("insert into music_artist (id, owner_creator_id, name, created_at, updated_at)"
-            + " values ('" + ARTIST + "', 1, '새벽 라디오', now(), now())");
+            + " values (" + ARTIST + ", 1, '새벽 라디오', now(), now())");
         insertTrack(TRACK_1, "첫차");
         insertTrack(TRACK_2, "막차");
         insertPrice(PRICE_1, TRACK_1, "1000");
@@ -121,7 +121,7 @@ class MusicTrackPriceIntegrityTest {
 
     private void insertTrack(String id, String title) {
         jdbcTemplate.update("insert into music_track (id, owner_creator_id, primary_artist_id, title, genre_id, ai_disclosure, status, created_at, updated_at)"
-            + " values ('" + id + "', 1, '" + ARTIST + "', '" + title + "', 3, 'NOT_DECLARED', 'DRAFT', now(), now())");
+            + " values ('" + id + "', 1, " + ARTIST + ", '" + title + "', 3, 'NOT_DECLARED', 'DRAFT', now(), now())");
     }
 
     // 시행 시각은 넣을 때마다 달라야 하므로 clock_timestamp()를 쓴다. now()는 한 트랜잭션 안에서 늘 같은 값이다.

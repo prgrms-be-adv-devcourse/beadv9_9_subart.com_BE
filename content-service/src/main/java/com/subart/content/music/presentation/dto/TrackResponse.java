@@ -14,7 +14,7 @@ import java.util.UUID;
 @Schema(description = "트랙")
 public record TrackResponse(
     @Schema(description = "트랙 식별자", example = "0193f2a5-3b4c-7d5e-8f60-718293a4b5c6") UUID id,
-    @Schema(description = "대표 아티스트의 식별자", example = "0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d") UUID primaryArtistId,
+    @Schema(description = "대표 아티스트의 식별자", example = "3") Long primaryArtistId,
     @Schema(description = "제목", example = "첫차") String title,
     @Schema(description = "국제 표준 녹음 코드. 하이픈 없이 준다. 없으면 null", example = "KRA402600001", nullable = true) String isrc,
     @Schema(description = "가사 언어. 없으면 null", example = "ko", nullable = true) String language,

@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
-import java.util.UUID;
 
 // 아티스트 수정 요청(F-M01). 보내지 않은 항목은 바꾸지 않는다.
 @Schema(description = "아티스트 수정 요청. 보내지 않은(null) 항목은 바꾸지 않는다")
@@ -23,7 +22,7 @@ public record UpdateArtistRequest(
     @Size(max = 3) List<@NotNull Long> genreIds
 ) {
 
-    public UpdateArtistCommand toCommand(UUID artistId, Long creatorId) {
+    public UpdateArtistCommand toCommand(Long artistId, Long creatorId) {
         return new UpdateArtistCommand(artistId, creatorId, name, bio, genreIds == null ? null : List.copyOf(genreIds));
     }
 }

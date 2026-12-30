@@ -24,7 +24,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +43,7 @@ class MusicArtistCommandServiceTest {
     // 목 데이터
     private static final Long CREATOR = 1L;
     private static final Long OTHER_CREATOR = 2L;
-    private static final UUID ARTIST = UUID.fromString("0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d");
+    private static final Long ARTIST = 11L;
     private static final Long FOLK = 3L;        // 장르의 id
     private static final Long ROCK = 4L;
     private static final Long POP = 5L;
@@ -125,7 +124,6 @@ class MusicArtistCommandServiceTest {
         assertThat(info.ownerCreatorId()).isEqualTo(CREATOR);
         assertThat(info.name()).isEqualTo("새벽 라디오");
         assertThat(info.bio()).isEqualTo("늦은 밤의 포크");
-        assertThat(info.id()).isEqualTo(saved.getValue().getId());
         assertThat(info.genreIds()).containsExactly(FOLK, ROCK);     // id 순서
     }
 
