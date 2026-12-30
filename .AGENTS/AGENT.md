@@ -30,6 +30,8 @@ Spring Cloud 기반 Gradle 멀티 모듈이다 (Java 21, Spring Boot 4.2.0, Spri
 - 다른 서비스의 테이블을 직접 읽거나 쓰지 않는다. 소유 서비스의 API를 호출한다.
 - 요청받은 범위만 바꾼다. 무관한 리팩터링, 의존성 추가, 파일 이동을 하지 않는다.
 - 비밀값(키·토큰·비밀번호)을 커밋하지 않는다. 설정에는 `${ENV_NAME:기본값}` 형태로만 적는다.
+- 주소는 데이터를 가진 서비스의 영역으로 시작한다(예: `/orders/cart`). `/me`는 마이페이지 API에만 쓴다. 요청한 회원은 `memberId` 헤더로 알아낸다.
+- 주소에는 복수 명사를 쓰고(예: `GET /series/{seriesId}`), 대상에 내리는 명령만 `POST`와 주소 끝의 동사로 적는다(예: `POST /units/{unitId}/publish`).
 - API 경로를 추가하거나 바꾸면 `config-repo/gateway-server.yml`의 라우트를 함께 고친다.
 - 다른 서비스가 부르는 API의 주소는 `/internal/<영역>/...`으로 시작한다. 게이트웨이 라우트에는 넣지 않고, 부를 때는 Eureka의 서비스 이름(예: `lb://content-service`)을 쓴다.
 - 테이블 소유가 바뀌면 README의 모듈 표와 해당 서비스의 `domain/package-info.java`를 함께 고친다.

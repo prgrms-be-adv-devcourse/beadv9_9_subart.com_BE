@@ -57,7 +57,7 @@ spring:
             - id: consumption-route
               uri: lb://consumption-service
               predicates:
-                - Path=/sessions/**,/me/consumption-progress/**,/me/bookmarks/**,/me/series/*/resume
+                - Path=/sessions/**,/consumptions/**
 
             - id: settlement-route
               uri: lb://settlement-service
