@@ -2,6 +2,7 @@ package com.subart.order.domain.order;
 
 import com.subart.common.money.Amounts;
 import com.subart.common.order.OrderLimits;
+import com.subart.common.time.TimeZones;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -10,7 +11,6 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order {
 
-    private static final DateTimeFormatter ORDER_NO_DATE = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneId.of("Asia/Seoul"));
+    private static final DateTimeFormatter ORDER_NO_DATE = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(TimeZones.KOREA);
     private static final String ORDER_NO_CHARS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";    // 헷갈리는 I, L, O, U를 뺐다
     private static final SecureRandom RANDOM = new SecureRandom();
 
