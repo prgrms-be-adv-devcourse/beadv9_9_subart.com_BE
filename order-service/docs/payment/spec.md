@@ -174,7 +174,7 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 
 | 이벤트 | 담는 값 | 보내는 때 | 받는 쪽 |
 |---|---|---|---|
-| `PaymentConfirmed` | `paymentId`, `orderId`, `memberId`, 결제 승인 시각, 회차별 `orderItemId`·`creatorId`·`price` | 회차 결제 확정 (카드, 예치금) | 정산 |
+| `PaymentConfirmed` | `paymentId`, `approvedAt`(결제 승인 시각), `items`(회차별 `orderItemId`·`creatorId`·`price`) | 회차 결제 확정 (카드, 예치금) | 정산 |
 | `RefundRequested` | `refundId`, `paymentId`, `orderItemId`, `creatorId`, 발생 시각 | 카드 환불에서 열람을 멈춘 뒤 | 정산 |
 | `RefundRejected` | 위와 같음 | PG가 환불 거절 | 정산 |
 | `RefundCompleted` | 위와 같음 | 환불 완료 (카드, 예치금) | 정산 |
@@ -187,7 +187,24 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 - 이용권의 시작은 결제 승인 시각, 끝은 `endsAt`이다. `content-service`는 끝나는 시각을 다시 계산하지 않는다.
 - 이벤트가 늦거나 순서가 바뀌어 올 수 있다. 콘텐츠는 이용권의 순번으로 오래된 이벤트를 버린다.
 - `paymentId`, `refundId`, 결제 승인 시각과 환불의 발생 시각은 결제가 내부 이벤트로 넘기고, 나머지는 주문이 채운다.
-- 환불 이벤트의 항목은 정산이 확인했고 `PaymentConfirmed`의 항목은 확인이 남았다. (Q21) 예치금 환불은 `RefundCompleted`만 보내도 정산이 처리한다. (Q5) 거절된 환불을 다시 요청할 때는 이벤트 순서를 지키는 방법을 정해야 한다. (Q4)
+- `PaymentConfirmed`의 본문은 아래와 같다. 식별자는 숫자(Long), 금액은 소수 둘째 자리까지의 숫자, 시각은 UTC 문자열이다. `PaymentConfirmed` 레코드와 `PaymentConfirmedTest`가 이 형식을 지킨다. 모든 이벤트에 담는 고유 식별자와 발생 시각은 공통 형식이 정해지면 더한다.
+
+  ```json
+  {
+    "paymentId": 501,
+    "approvedAt": "2026-12-30T01:00:00Z",
+    "items": [
+      { "orderItemId": 901, "creatorId": 77, "price": 500.00 }
+    ]
+  }
+  ```
+
+- `PaymentConfirmed`에 `orderId`와 `memberId`는 담지 않는다. 정산의 배분과 환불 보류가 쓰지 않는다. 매출 유형(`revenueSourceType`)도 담지 않는다. MVP에서는 정산이 `RENTAL_SALE`로 채우고, 매출 종류가 늘어나면 정산이 항목 추가를 요청한다.
+- 정산으로 가는 결제 확정과 환불 이벤트의 Kafka 키는 모두 `paymentId`로 한다. 같은 결제의 이벤트가 들어간 순서대로 읽힌다. 그래도 환불 이벤트가 먼저 와서 배분이 없으면 정산은 버리지 않고 다시 시도한다.
+
+  ![환불 이벤트가 결제 확정 이벤트보다 먼저 올 때의 문제와 대책 두 가지](payment-event-order.png)
+
+- `PaymentConfirmed`와 환불 이벤트의 항목, Kafka 키, 재시도는 [정산과 맞췄다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/161#issuecomment-8207731981). (Q21) 예치금 환불은 `RefundCompleted`만 보내도 정산이 처리한다. (Q5) 거절된 환불을 다시 요청할 때는 이벤트 순서를 지키는 방법을 정해야 한다. (Q4)
 
 ## 10. 주문 패키지와의 계약
 
