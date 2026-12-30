@@ -3,7 +3,7 @@
 --   docker compose exec -T postgres psql -U subart -d subart_content -v ON_ERROR_STOP=1 < docker/postgres/sample/novel-units.sql
 --
 -- 창작자 7의 작품 하나, 시즌 1(1화까지 무료). id는 새로 등록하는 데이터와 겹치지 않게 9000번대를 쓴다.
---   9001  1화  공개, 무료, 500원       onSale=false
+--   9001  1화  공개, 무료, 0원         onSale=false
 --   9002  2화  공개, 700원             onSale=true
 --   9003  3화  공개, 500원             onSale=true
 --   9004  4화  관리자가 중단, 700원    onSale=false
@@ -22,7 +22,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 회차와 버전은 서로 가리킨다. 회차를 작성 중으로 넣고, 버전을 넣은 뒤, 아래에서 공개한다.
 INSERT INTO novel_unit (id, season_id, episode_no, title, rental_price_amount, status, created_at, updated_at)
-VALUES (9001, 9001, 1, '첫 손님', 500, 'DRAFT', now(), now()),
+VALUES (9001, 9001, 1, '첫 손님', 0, 'DRAFT', now(), now()),
        (9002, 9001, 2, '두 번째 밤', 700, 'DRAFT', now(), now()),
        (9003, 9001, 3, '빈 방', 500, 'DRAFT', now(), now()),
        (9004, 9001, 4, '열쇠', 700, 'DRAFT', now(), now()),
@@ -42,7 +42,7 @@ SET status = v.status,
     rental_price_amount = v.price,
     published_version_id = CASE WHEN v.status = 'DRAFT' THEN NULL ELSE u.id END,
     published_at = CASE WHEN v.status = 'DRAFT' THEN NULL ELSE coalesce(u.published_at, now()) END
-FROM (VALUES (9001, 'PUBLISHED', 500),
+FROM (VALUES (9001, 'PUBLISHED', 0),
              (9002, 'PUBLISHED', 700),
              (9003, 'PUBLISHED', 500),
              (9004, 'TAKEN_DOWN', 700),

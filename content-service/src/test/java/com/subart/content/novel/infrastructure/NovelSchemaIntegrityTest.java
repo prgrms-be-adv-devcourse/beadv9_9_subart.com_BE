@@ -222,6 +222,14 @@ class NovelSchemaIntegrityTest {
     }
 
     @Test
+    @DisplayName("무료 회차에 넣는 0원은 받는다")
+    void acceptsZeroPrice() {
+        updatePrice(UNIT_1, "0");
+
+        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount = 0", Integer.class));
+    }
+
+    @Test
     @DisplayName("99원은 거부한다")
     void rejectsBelowFloor() {
         assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "99"));
