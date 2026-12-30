@@ -20,19 +20,19 @@ public record CreateTrackRequest(
     @NotNull Long primaryArtistId,
 
     @Schema(description = "제목. 1~200자", example = "첫차")
-    @NotNull @HasVisibleText @Size(max = 200) @StorableText String title,
+    @NotNull @HasVisibleText @Size(max = MusicTrack.MAX_TITLE_LENGTH) @StorableText String title,
 
     @Schema(description = "국제 표준 녹음 코드(ISRC). 하이픈은 있어도 되고 없어도 된다. 플랫폼에서 겹칠 수 없다", example = "KR-A40-26-00001", nullable = true)
     @Pattern(regexp = "|" + Isrc.FORMAT, message = "ISRC의 형식이 아닙니다") String isrc,
 
     @Schema(description = "가사 언어. BCP-47 태그. 8자 이하", example = "ko", nullable = true)
-    @Size(max = 8) @Pattern(regexp = "|" + MusicTrack.LANGUAGE_FORMAT, message = "언어 태그의 형식이 아닙니다") String language,
+    @Size(max = MusicTrack.MAX_LANGUAGE_LENGTH) @Pattern(regexp = "|" + MusicTrack.LANGUAGE_FORMAT, message = "언어 태그의 형식이 아닙니다") String language,
 
     @Schema(description = "대표 장르 id. GET /music/genres가 돌려주는 id만 쓸 수 있다. 맞는 장르가 없으면 기타(etc)를 고른다", example = "3")
     @NotNull Long genreId,
 
     @Schema(description = "가사. 20,000자 이하", example = "새벽 네 시의 정류장", nullable = true)
-    @Size(max = 20_000) @StorableText String lyrics,
+    @Size(max = MusicTrack.MAX_LYRICS_LENGTH) @StorableText String lyrics,
 
     @Schema(description = "연주곡이면 true. 연주곡에는 가사와 가사 언어를 넣을 수 없다", example = "false")
     @NotNull Boolean inst,
@@ -44,7 +44,7 @@ public record CreateTrackRequest(
     @NotNull AiDisclosure aiDisclosure,
 
     @Schema(description = "크레딧 목록. 순서대로 표기한다. 최대 50개. 같은 역할에 같은 이름을 두 번 넣을 수 없다", nullable = true)
-    @Size(max = 50) List<@NotNull @Valid TrackCreditRequest> credits
+    @Size(max = MusicTrack.MAX_CREDITS) List<@NotNull @Valid TrackCreditRequest> credits
 ) {
 
     public CreateTrackCommand toCommand(Long creatorId) {
