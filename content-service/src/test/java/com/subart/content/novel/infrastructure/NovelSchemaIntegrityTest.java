@@ -267,11 +267,11 @@ class NovelSchemaIntegrityTest {
     }
 
     @Test
-    @DisplayName("대상의 id와 코드를 함께 적으면 거부한다")
-    void rejectsHistoryWithIdAndCode() {
+    @DisplayName("대상의 id 없이 이력을 남기면 거부한다")
+    void rejectsHistoryWithoutTargetId() {
         assertThrows(DataIntegrityViolationException.class, () ->
-            jdbcTemplate.update("insert into novel_change_history (target_type, target_id, target_code, action, after_data, actor_type, actor_user_id, correlation_id, occurred_at)"
-                + " values ('GENRE', " + SERIES + ", 'fantasy', 'UPDATED', '{\"display_name\": \"판타지\"}'::jsonb, 'ADMIN', 9, gen_random_uuid(), now())"));
+            jdbcTemplate.update("insert into novel_change_history (target_type, action, after_data, actor_type, actor_user_id, reason, correlation_id, occurred_at)"
+                + " values ('GENRE', 'UPDATED', '{\"display_name\": \"판타지\"}'::jsonb, 'ADMIN', 9, '이름 수정', gen_random_uuid(), now())"));
     }
 
     // ---- 목 데이터 넣기
