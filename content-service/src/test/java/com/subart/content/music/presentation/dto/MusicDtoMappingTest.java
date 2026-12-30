@@ -53,7 +53,7 @@ class MusicDtoMappingTest {
     void createRequestWithoutListsUsesEmptyLists() {
         assertThat(new CreateArtistRequest("새벽 밴드", null, null).toCommand(CREATOR_ID).genreIds()).isEqualTo(List.of());
 
-        CreateTrackRequest track = new CreateTrackRequest(ARTIST_ID, "첫 곡", null, null, null, null, false, false,
+        CreateTrackRequest track = new CreateTrackRequest(ARTIST_ID, "첫 곡", null, null, 1L, null, false, false,
             AiDisclosure.NOT_DECLARED, null);
         assertThat(track.toCommand(CREATOR_ID).credits()).isEqualTo(List.of());
     }
@@ -70,13 +70,13 @@ class MusicDtoMappingTest {
     @Test
     @DisplayName("트랙 등록 요청의 크레딧은 보낸 순서대로 옮겨진다")
     void trackCreditsKeepOrder() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST_ID, "첫 곡", "KRA402600001", "ko", "indie_rock", "가사", false, true,
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST_ID, "첫 곡", "KRA402600001", "ko", 1L, "가사", false, true,
             AiDisclosure.DECLARED_AI,
             List.of(new TrackCreditRequest(MusicCreditRole.COMPOSER, "작곡가", null),
                 new TrackCreditRequest(MusicCreditRole.LYRICIST, "작사가", ARTIST_ID)));
 
         assertThat(request.toCommand(CREATOR_ID)).isEqualTo(new CreateTrackCommand(CREATOR_ID, ARTIST_ID, "첫 곡", "KRA402600001",
-            "ko", "indie_rock", "가사", false, true, AiDisclosure.DECLARED_AI,
+            "ko", 1L, "가사", false, true, AiDisclosure.DECLARED_AI,
             List.of(new TrackCreditCommand(MusicCreditRole.COMPOSER, "작곡가", null),
                 new TrackCreditCommand(MusicCreditRole.LYRICIST, "작사가", ARTIST_ID))));
     }

@@ -15,9 +15,6 @@ interface MusicGenreJpaRepository extends JpaRepository<MusicGenre, Long> {
     @Query("select g from MusicGenre g where g.isActive = true order by g.sortOrder, g.code")
     List<MusicGenre> findActiveInDisplayOrder();
 
-    @Query("select g from MusicGenre g where g.isActive = true and g.code in :codes")
-    List<MusicGenre> findActiveByCodeIn(@Param("codes") Collection<String> codes);
-
     @Query("select g from MusicGenre g where g.isActive = true and g.id in :ids")
     List<MusicGenre> findActiveByIdIn(@Param("ids") Collection<Long> ids);
 }

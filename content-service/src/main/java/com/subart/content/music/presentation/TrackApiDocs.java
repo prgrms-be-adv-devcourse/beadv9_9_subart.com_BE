@@ -20,7 +20,8 @@ final class TrackApiDocs {
 
         **규칙**
         - 대표 아티스트는 요청한 창작자의 아티스트여야 한다.
-        - `isrc`, `language`, `genreCode`, `lyrics`, `credits`는 선택이다. 빈 문자열은 보내지 않은 것과 같다.
+        - 대표 장르 `genreId`는 하나를 꼭 고른다. `GET /music/genres`에 맞는 장르가 없으면 기타(`etc`)를 고른다.
+        - `isrc`, `language`, `lyrics`, `credits`는 선택이다. 빈 문자열은 보내지 않은 것과 같다.
         - 연주곡(`inst`가 `true`)에는 `lyrics`와 `language`를 넣을 수 없다. 연주곡이 아닌데 가사가 없는 것은 괜찮다.
         - 크레딧의 `artistId`는 플랫폼에 있는 아티스트여야 한다. 다른 창작자의 아티스트여도 된다.
         - 가격은 여기서 받지 않는다. 만든 뒤에 `POST /music/tracks/{trackId}/prices`로 정한다.
@@ -32,8 +33,8 @@ final class TrackApiDocs {
         트랙의 정보와 크레딧을 고친다. 소유 창작자만 할 수 있다.
 
         **보낸 항목만 바꾼다.** 보내지 않았거나 `null`인 항목은 그대로 둔다.
-        - `isrc`, `language`, `genreCode`, `lyrics`: 빈 문자열을 보내면 지운다.
-        - `title`: 지울 수 없다.
+        - `isrc`, `language`, `lyrics`: 빈 문자열을 보내면 지운다.
+        - `title`, `genreId`: 바꿀 수는 있지만 지울 수 없다.
         - `credits`: 보내면 전체를 그 목록으로 바꾼다. 빈 배열이면 모두 지운다.
         - `inst`: 가사가 있는 트랙을 연주곡으로 바꾸려면 `{"inst": true, "lyrics": "", "language": ""}`처럼 가사와 언어를 함께 지운다.
         - 대표 아티스트와 소유 창작자는 바꿀 수 없다. 가격은 `POST /music/tracks/{trackId}/prices`로 바꾼다.

@@ -13,7 +13,7 @@ public record UpdateTrackCommand(
     String title,
     String isrc,
     String language,
-    String genreCode,
+    Long genreId,
     String lyrics,
     Boolean inst,
     Boolean explicit,

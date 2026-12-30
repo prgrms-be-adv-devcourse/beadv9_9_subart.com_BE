@@ -14,7 +14,6 @@ import com.subart.content.music.domain.Money;
 import com.subart.content.music.domain.MusicArtist;
 import com.subart.content.music.domain.MusicArtistRepository;
 import com.subart.content.music.domain.MusicErrorCode;
-import com.subart.content.music.domain.MusicGenreCode;
 import com.subart.content.music.domain.MusicGenreRepository;
 import com.subart.content.music.domain.MusicTrack;
 import com.subart.content.music.domain.MusicTrackCreditLine;
@@ -61,7 +60,7 @@ public class MusicTrackCommandService {
             command.title(),
             usableIsrc(command.isrc(), null),
             emptyToNull(command.language()),
-            selectableGenre(command.genreCode(), null),
+            selectableGenre(command.genreId(), null),
             emptyToNull(command.lyrics()),
             command.inst(),
             command.explicit(),
@@ -74,7 +73,7 @@ public class MusicTrackCommandService {
     }
 
     // 트랙 정보와 크레딧을 고친다. 보내지 않은(null) 항목은 지금 값을 그대로 둔다.
-    // ISRC, 언어, 장르, 가사는 빈 문자열을 보내면 지운다. 크레딧은 보내면 전체를 바꾼다.
+    // ISRC, 언어, 가사는 빈 문자열을 보내면 지운다. 제목과 장르는 지울 수 없다. 크레딧은 보내면 전체를 바꾼다.
     @Transactional
     public MusicTrackInfo update(UpdateTrackCommand command) {
         MusicTrack track = trackToEdit(command.trackId(), command.requesterCreatorId());
@@ -84,7 +83,7 @@ public class MusicTrackCommandService {
             command.title() == null ? track.getTitle() : command.title(),
             command.isrc() == null ? track.getIsrc() : usableIsrc(command.isrc(), track.getIsrc()),
             command.language() == null ? track.getLanguage() : emptyToNull(command.language()),
-            command.genreCode() == null ? track.getGenre() : selectableGenre(command.genreCode(), track.getGenre()),
+            command.genreId() == null ? track.getGenreId() : selectableGenre(command.genreId(), track.getGenreId()),
             command.lyrics() == null ? track.getLyrics() : emptyToNull(command.lyrics()),
             command.inst() == null ? track.isInst() : command.inst(),
             command.explicit() == null ? track.isExplicit() : command.explicit(),
@@ -145,17 +144,13 @@ public class MusicTrackCommandService {
         return isrc;
     }
 
-    // 보낸 장르 코드를 값 객체로 바꾼다. 비어 있으면 null이다. 새로 고르는 장르는 활성 코드여야 한다(BR-M22).
+    // 보낸 장르를 확인한다. 새로 고르는 장르는 활성 장르여야 한다(BR-M22).
     // 이미 붙어 있는 장르(current)는 그 뒤에 꺼졌더라도 그대로 둘 수 있다.
-    private MusicGenreCode selectableGenre(String sent, MusicGenreCode current) {
-        if (sent == null || sent.isEmpty()) {
-            return null;
-        }
-        MusicGenreCode genre = new MusicGenreCode(sent);
-        if (!genre.equals(current) && genres.findActiveByCodes(List.of(sent)).isEmpty()) {
+    private Long selectableGenre(Long sent, Long current) {
+        if (!sent.equals(current) && genres.findActiveByIds(List.of(sent)).isEmpty()) {
             throw new BusinessException(MusicErrorCode.GENRE_NOT_SELECTABLE, "고를 수 없는 장르입니다: " + sent);
         }
-        return genre;
+        return sent;
     }
 
     // 크레딧을 domain이 받는 모양으로 바꾼다. 가리키는 아티스트가 모두 있어야 한다. 남의 아티스트여도 된다(피처링).

@@ -87,7 +87,7 @@ class MusicTrackPersistenceTest {
     @BeforeEach
     void createTrack() {
         artistId = artists.save(MusicArtist.create(CREATOR, "새벽 라디오 " + UUID.randomUUID(), null, List.of())).getId();
-        trackId = commandService.create(new CreateTrackCommand(CREATOR, artistId, "첫차", null, "ko", "folk", "새벽 네 시의 정류장",
+        trackId = commandService.create(new CreateTrackCommand(CREATOR, artistId, "첫차", null, "ko", 3L, "새벽 네 시의 정류장",
             false, false, AiDisclosure.NOT_DECLARED, List.of(COMPOSER, VOCALIST))).id();
     }
 
@@ -100,7 +100,7 @@ class MusicTrackPersistenceTest {
 
         assertEquals("첫차", track.title());
         assertEquals("ko", track.language());
-        assertEquals("folk", track.genreCode());
+        assertEquals(3L, track.genreId());
         assertEquals("새벽 네 시의 정류장", track.lyrics());
         assertFalse(track.inst());
         assertNull(track.price());
@@ -212,7 +212,7 @@ class MusicTrackPersistenceTest {
     void rejectsOverlappedIsrc() {
         BusinessException e = assertThrows(BusinessException.class, () -> transaction.executeWithoutResult(status -> {
             assertFalse(tracks.existsByIsrc(new Isrc("KRA402600077")));
-            MusicTrack late = MusicTrack.create(CREATOR, artistId, new MusicTrackDetails("막차", new Isrc("KRA402600077"), null, null, null,
+            MusicTrack late = MusicTrack.create(CREATOR, artistId, new MusicTrackDetails("막차", new Isrc("KRA402600077"), null, 3L, null,
                 false, false, AiDisclosure.NOT_DECLARED), List.of(new MusicTrackCreditLine(MusicCreditRole.COMPOSER, "한새벽", null)));
             inOtherRequest(() -> commandService.update(new UpdateTrackCommand(trackId, CREATOR, null, "KRA402600077", null, null, null, null, null, null, null)));
             tracks.save(late);

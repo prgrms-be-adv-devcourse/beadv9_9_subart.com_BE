@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TrackRequestValidationTest {
 
     private static final UUID ARTIST = UUID.fromString("0193f2a0-7c1e-7b3a-9d42-5e8f1a2b3c4d");
+    private static final Long GENRE = 3L;
     private static final AiDisclosure AI = AiDisclosure.NOT_DECLARED;
     private static final TrackCreditRequest COMPOSER = new TrackCreditRequest(MusicCreditRole.COMPOSER, "한새벽", null);
 
@@ -30,7 +31,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 올바른 요청은 통과한다")
     void createAcceptsValidRequest() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", "KR-A40-26-00001", "ko", "folk", "새벽 네 시의 정류장", false, false, AI, List.of(COMPOSER));
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", "KR-A40-26-00001", "ko", GENRE, "새벽 네 시의 정류장", false, false, AI, List.of(COMPOSER));
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -38,15 +39,15 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 선택 항목은 보내지 않아도 통과한다")
     void createAcceptsMissingOptionals() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, null, false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, null, false, false, AI, null);
 
         assertTrue(validator.validate(request).isEmpty());
     }
 
     @Test
-    @DisplayName("등록: 선택 항목은 빈 문자열이어도 통과한다")
+    @DisplayName("등록: 선택 항목은 빈 문자열이어도 통과한다. 장르는 숫자라 보내지 않는다")
     void createAcceptsEmptyOptionals() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", "", "", "", "", true, false, AI, List.of());
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", "", "", GENRE, "", true, false, AI, List.of());
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -54,7 +55,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 대표 아티스트가 없으면 거절한다")
     void createRejectsMissingArtist() {
-        CreateTrackRequest request = new CreateTrackRequest(null, "첫차", null, null, null, null, false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(null, "첫차", null, null, GENRE, null, false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -62,7 +63,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 제목이 없으면 거절한다")
     void createRejectsMissingTitle() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, null, null, null, null, null, false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, null, null, null, GENRE, null, false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -70,7 +71,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 제목에 보이는 글자가 없으면 거절한다")
     void createRejectsInvisibleTitle() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "\u200B", null, null, null, null, false, false, AI, null);     // 폭 없는 공백
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "\u200B", null, null, GENRE, null, false, false, AI, null);     // 폭 없는 공백
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -78,7 +79,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 제목이 201자면 거절한다")
     void createRejectsTooLongTitle() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "가".repeat(201), null, null, null, null, false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "가".repeat(201), null, null, GENRE, null, false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -86,7 +87,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 제목에 NUL 문자가 있으면 거절한다")
     void createRejectsNulInTitle() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫\0차", null, null, null, null, false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫\0차", null, null, GENRE, null, false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -94,7 +95,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: ISRC의 형식이 틀리면 거절한다")
     void createRejectsMalformedIsrc() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", "KRA40260000", null, null, null, false, false, AI, null);      // 11자
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", "KRA40260000", null, GENRE, null, false, false, AI, null);      // 11자
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -102,7 +103,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 언어 태그의 형식이 틀리면 거절한다")
     void createRejectsMalformedLanguage() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, "한국어", null, null, false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, "한국어", GENRE, null, false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -110,15 +111,15 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 언어 태그가 9자면 거절한다")
     void createRejectsTooLongLanguage() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, "zho-Hant1", null, null, false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, "zho-Hant1", GENRE, null, false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
 
     @Test
-    @DisplayName("등록: 장르 코드의 형식이 틀리면 거절한다")
-    void createRejectsMalformedGenre() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, "Rock!", null, false, false, AI, null);
+    @DisplayName("등록: 장르가 없으면 거절한다")
+    void createRejectsMissingGenre() {
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, null, false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -126,7 +127,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 가사가 20,001자면 거절한다")
     void createRejectsTooLongLyrics() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, "가".repeat(20_001), false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, "가".repeat(20_001), false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -134,7 +135,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 가사에 NUL 문자가 있으면 거절한다")
     void createRejectsNulInLyrics() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, "새벽\0", false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, "새벽\0", false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -142,7 +143,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 연주곡인지 보내지 않으면 거절한다")
     void createRejectsMissingInst() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, null, null, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, null, null, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -150,7 +151,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 청소년 유해 표시를 보내지 않으면 거절한다")
     void createRejectsMissingExplicit() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, null, false, null, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, null, false, null, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -158,7 +159,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: AI 창작물 표시를 보내지 않으면 거절한다")
     void createRejectsMissingAiDisclosure() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, null, false, false, null, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, null, false, false, null, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -168,7 +169,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("크레딧: 51개면 거절한다")
     void rejectsTooManyCredits() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, null, false, false, AI, Collections.nCopies(51, COMPOSER));
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, null, false, false, AI, Collections.nCopies(51, COMPOSER));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -176,7 +177,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("크레딧: 목록에 null이 들어 있으면 거절한다")
     void rejectsNullCredit() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, null, false, false, AI, Arrays.asList(COMPOSER, null));
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, null, false, false, AI, Arrays.asList(COMPOSER, null));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -185,7 +186,7 @@ class TrackRequestValidationTest {
     @DisplayName("크레딧: 목록 안의 크레딧도 검증한다. 역할이 없으면 거절한다")
     void rejectsCreditWithoutRole() {
         TrackCreditRequest credit = new TrackCreditRequest(null, "한새벽", null);
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, null, false, false, AI, List.of(credit));
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, null, false, false, AI, List.of(credit));
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -211,7 +212,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 가사에 백스페이스 문자가 있으면 거절한다")
     void createRejectsControlCharacterInLyrics() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, "새벽\b", false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, "새벽\b", false, false, AI, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -219,7 +220,7 @@ class TrackRequestValidationTest {
     @Test
     @DisplayName("등록: 가사의 줄바꿈과 탭은 받는다")
     void createAcceptsLineBreakInLyrics() {
-        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, null, "새벽\r\n\t정류장", false, false, AI, null);
+        CreateTrackRequest request = new CreateTrackRequest(ARTIST, "첫차", null, null, GENRE, "새벽\r\n\t정류장", false, false, AI, null);
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -241,9 +242,9 @@ class TrackRequestValidationTest {
     }
 
     @Test
-    @DisplayName("수정: ISRC, 언어, 장르, 가사는 빈 문자열을 보낼 수 있다. 지운다는 뜻이다")
+    @DisplayName("수정: ISRC, 언어, 가사는 빈 문자열을, 장르는 0을 보낼 수 있다. 지운다는 뜻이다")
     void updateAcceptsEmptyStrings() {
-        UpdateTrackRequest request = new UpdateTrackRequest(null, "", "", "", "", null, null, null, null);
+        UpdateTrackRequest request = new UpdateTrackRequest(null, "", "", null, "", null, null, null, null);
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -292,14 +293,6 @@ class TrackRequestValidationTest {
     @DisplayName("수정: 언어 태그가 9자면 거절한다")
     void updateRejectsTooLongLanguage() {
         UpdateTrackRequest request = new UpdateTrackRequest(null, null, "zho-Hant1", null, null, null, null, null, null);
-
-        assertFalse(validator.validate(request).isEmpty());
-    }
-
-    @Test
-    @DisplayName("수정: 장르 코드의 형식이 틀리면 거절한다")
-    void updateRejectsMalformedGenre() {
-        UpdateTrackRequest request = new UpdateTrackRequest(null, null, null, "Rock!", null, null, null, null, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }

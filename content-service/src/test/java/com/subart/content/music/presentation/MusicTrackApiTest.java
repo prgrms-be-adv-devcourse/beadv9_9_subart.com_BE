@@ -65,7 +65,7 @@ class MusicTrackApiTest {
 
     private MockMvc mockMvc;
     private String artistId;    // CREATOR의 아티스트
-    private String trackId;     // CREATOR의 트랙. 제목 "첫차", 언어 ko, 장르 folk, 가사와 작곡 크레딧이 있다
+    private String trackId;     // CREATOR의 트랙. 제목 "첫차", 언어 ko, 장르 3(포크), 가사와 작곡 크레딧이 있다
 
     @BeforeEach
     void createTrack() throws Exception {
@@ -76,7 +76,7 @@ class MusicTrackApiTest {
         artistId = json(send(post("/music/artists"), CREATOR, """
             {"name": "새벽 라디오 %s"}""".formatted(UUID.randomUUID()))).get("id").asString();
         trackId = json(send(post("/music/tracks"), CREATOR, """
-            {"primaryArtistId": "%s", "title": "첫차", "language": "ko", "genreCode": "folk", "lyrics": "새벽 네 시의 정류장",
+            {"primaryArtistId": "%s", "title": "첫차", "language": "ko", "genreId": 3, "lyrics": "새벽 네 시의 정류장",
              "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED",
              "credits": [{"role": "COMPOSER", "displayName": "한새벽"}]}""".formatted(artistId))).get("id").asString();
     }
@@ -87,7 +87,7 @@ class MusicTrackApiTest {
     @DisplayName("등록: 201과 Location을 돌려주고, 트랙은 DRAFT이며 가격은 아직 없다")
     void createReturnsTrack() throws Exception {
         MockHttpServletResponse response = send(post("/music/tracks"), CREATOR, """
-            {"primaryArtistId": "%s", "title": "막차", "isrc": "KR-A40-26-00011", "inst": false, "explicit": true, "aiDisclosure": "DECLARED_AI",
+            {"primaryArtistId": "%s", "title": "막차", "genreId": 3, "isrc": "KR-A40-26-00011", "inst": false, "explicit": true, "aiDisclosure": "DECLARED_AI",
              "credits": [{"role": "VOCALIST", "displayName": "한새벽", "artistId": "%s"}]}""".formatted(artistId, artistId));
         JsonNode track = json(response);
 
@@ -136,7 +136,7 @@ class MusicTrackApiTest {
     @DisplayName("등록: 크레딧의 이름이 비어 있으면 400 VALIDATION_FAILED이고 몇 번째 크레딧인지 알려 준다")
     void createRejectsEmptyCreditName() throws Exception {
         MockHttpServletResponse response = send(post("/music/tracks"), CREATOR, """
-            {"primaryArtistId": "%s", "title": "막차", "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED",
+            {"primaryArtistId": "%s", "title": "막차", "genreId": 3, "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED",
              "credits": [{"role": "COMPOSER", "displayName": "한새벽"}, {"role": "VOCALIST", "displayName": ""}]}""".formatted(artistId));
 
         assertProblem(400, "VALIDATION_FAILED", response);
@@ -147,7 +147,7 @@ class MusicTrackApiTest {
     @DisplayName("등록: 연주곡에 가사가 있으면 400 TRACK_INST_LYRICS_NOT_ALLOWED")
     void createRejectsInstWithLyrics() throws Exception {
         assertProblem(400, "TRACK_INST_LYRICS_NOT_ALLOWED", send(post("/music/tracks"), CREATOR, """
-            {"primaryArtistId": "%s", "title": "새벽 산책", "lyrics": "라라라", "inst": true, "explicit": false,
+            {"primaryArtistId": "%s", "title": "새벽 산책", "genreId": 3, "lyrics": "라라라", "inst": true, "explicit": false,
              "aiDisclosure": "NOT_DECLARED"}""".formatted(artistId)));
     }
 
@@ -155,7 +155,7 @@ class MusicTrackApiTest {
     @DisplayName("등록: 같은 역할에 같은 이름이 두 번 있으면 400 TRACK_CREDIT_INVALID")
     void createRejectsDuplicatedCredit() throws Exception {
         assertProblem(400, "TRACK_CREDIT_INVALID", send(post("/music/tracks"), CREATOR, """
-            {"primaryArtistId": "%s", "title": "막차", "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED",
+            {"primaryArtistId": "%s", "title": "막차", "genreId": 3, "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED",
              "credits": [{"role": "COMPOSER", "displayName": "한새벽"}, {"role": "COMPOSER", "displayName": "한새벽"}]}""".formatted(artistId)));
     }
 
@@ -163,7 +163,7 @@ class MusicTrackApiTest {
     @DisplayName("등록: 크레딧이 가리키는 아티스트가 없으면 400 TRACK_CREDIT_ARTIST_NOT_FOUND")
     void createRejectsUnknownCreditArtist() throws Exception {
         assertProblem(400, "TRACK_CREDIT_ARTIST_NOT_FOUND", send(post("/music/tracks"), CREATOR, """
-            {"primaryArtistId": "%s", "title": "막차", "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED",
+            {"primaryArtistId": "%s", "title": "막차", "genreId": 3, "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED",
              "credits": [{"role": "FEATURED_ARTIST", "displayName": "손님", "artistId": "%s"}]}""".formatted(artistId, UUID.randomUUID())));
     }
 
@@ -174,7 +174,7 @@ class MusicTrackApiTest {
             {"isrc": "KRA402600012"}""");
 
         assertProblem(409, "ISRC_DUPLICATED", send(post("/music/tracks"), CREATOR, """
-            {"primaryArtistId": "%s", "title": "막차", "isrc": "KR-A40-26-00012", "inst": false, "explicit": false,
+            {"primaryArtistId": "%s", "title": "막차", "genreId": 3, "isrc": "KR-A40-26-00012", "inst": false, "explicit": false,
              "aiDisclosure": "NOT_DECLARED"}""".formatted(artistId)));
     }
 
@@ -225,7 +225,7 @@ class MusicTrackApiTest {
         assertEquals(200, response.getStatus());
         assertEquals("첫차 (Remastered)", track.get("title").asString());
         assertEquals("ko", track.get("language").asString());
-        assertEquals("folk", track.get("genreCode").asString());
+        assertEquals(3, track.get("genreId").asInt());
         assertEquals(1000, track.get("price").get("amount").asInt());
         assertEquals(1, track.get("credits").size());
     }
@@ -373,6 +373,6 @@ class MusicTrackApiTest {
     // 필수 항목만 있는 노래의 등록 요청
     private String song(String title) {
         return """
-            {"primaryArtistId": "%s", "title": "%s", "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED"}""".formatted(artistId, title);
+            {"primaryArtistId": "%s", "title": "%s", "genreId": 3, "inst": false, "explicit": false, "aiDisclosure": "NOT_DECLARED"}""".formatted(artistId, title);
     }
 }
