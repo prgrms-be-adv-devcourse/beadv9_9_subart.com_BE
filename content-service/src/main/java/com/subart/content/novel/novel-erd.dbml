@@ -276,7 +276,7 @@ Table novel_unit {
   title varchar(200) [not null, note: '회차 제목']
   thumbnail_object_key varchar(255) [note: '선택. 회차 썸네일의 파일 키. 비어 있으면 작품 표지를 보여 준다']
   thumbnail_checksum_sha256 char(64) [note: '썸네일 파일 내용의 SHA-256. 파일 키와 함께 채운다']
-  rental_price_amount numeric(19,2) [note: '대여 가격(원). 값 객체 Money로 다룬다. 100원부터 1,000원까지, 원 단위(POL-12). 비어 있으면 아직 정하지 않은 것이고 대여할 수 없다. 바꾼 기록은 novel_change_history에 남고, 주문한 때의 가격은 order-service가 주문 항목에 복사한다']
+  rental_price_amount numeric(19,2) [not null, note: '대여 가격(원). 값 객체 Money로 다룬다. 100원부터 1,000원까지, 원 단위(POL-12). 작성 중인 회차와 무료 회차도 비울 수 없다(2026-12-30 결정). 바꾼 기록은 novel_change_history에 남고, 주문한 때의 가격은 order-service가 주문 항목에 복사한다']
   status varchar(255) [not null, note: '게시 상태. novel_publication_status의 값: DRAFT 작성 중 / SCHEDULED 공개 예약 / PUBLISHED 공개 / HIDDEN 작가가 내림 / TAKEN_DOWN 관리자가 중단']
   published_version_id bigint [note: '독자가 읽는 버전. 예약 상태면 공개될 버전. DRAFT일 때만 비어 있다']
   publish_at timestamptz [note: '예약한 공개 시각. SCHEDULED면 필수']

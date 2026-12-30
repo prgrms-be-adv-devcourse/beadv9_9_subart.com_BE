@@ -2,6 +2,7 @@ package com.subart.content.novel.domain;
 
 import com.subart.content.common.domain.StoredObject;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -38,8 +39,9 @@ public class NovelUnit {
     @AttributeOverride(name = "checksumSha256", column = @Column(name = "thumbnail_checksum_sha256", length = 64))
     private StoredObject thumbnail;         // 선택. 비어 있으면 작품 표지를 보여 준다
 
+    @NotNull    // 저장하기 전에 검사한다. nullable = false만으로는 JPA가 막지 않고 DB까지 간다
     @Embedded
-    private Money rentalPrice;              // 선택. 대여 가격. 비어 있으면 아직 정하지 않은 것이고 대여할 수 없다. 컬럼은 rental_price_amount
+    private Money rentalPrice;              // 대여 가격. 작성 중인 회차와 무료 회차도 비울 수 없다. 컬럼은 rental_price_amount
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

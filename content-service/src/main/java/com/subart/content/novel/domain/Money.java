@@ -18,6 +18,6 @@ import java.math.BigDecimal;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Money {
 
-    @Column(name = "rental_price_amount", precision = Amounts.PRECISION, scale = Amounts.SCALE)   // numeric(19,2). 모든 서비스가 같은 자릿수를 쓴다
+    @Column(name = "rental_price_amount", nullable = false, precision = Amounts.PRECISION, scale = Amounts.SCALE)   // numeric(19,2). 모든 서비스가 같은 자릿수를 쓴다
     private BigDecimal amount;              // 금액(원)
 }
