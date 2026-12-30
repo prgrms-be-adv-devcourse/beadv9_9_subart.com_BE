@@ -33,7 +33,9 @@ authority blocks progress.
 Keep diagnostics narrowly scoped and redact sensitive data. Do not dump entire
 environments, inspect keychains, or log credentials. Do not run bulk test loops,
 external integration tests, benchmarks, or whole-repo checks expected over two
-minutes without the user's approval. Preserve unrelated user edits.
+minutes without the user's approval. Exception: the `./gradlew build` that
+`CONTRIBUTING.md` requires before a push needs no approval. Preserve unrelated
+user edits.
 
 For a verified code fix, use `commit-convention` to plan focused commits. Diagnosis-only work does not create a commit. Stage and commit only with the authorization required by the current user and project.
 

@@ -43,8 +43,9 @@ existing Jest or Vitest test-module pattern. Do not add a runner for this skill.
 
 Start with the affected test/module. Get approval before whole-repository tests
 or builds expected over two minutes, browser E2E, benchmarks, load tests, or
-external integration tests. Report checks not run; do not equate a focused
-passing test with a passing full suite.
+external integration tests. Exception: the `./gradlew build` that
+`CONTRIBUTING.md` requires before a push needs no approval. Report checks not
+run; do not equate a focused passing test with a passing full suite.
 
 After verified implementation or test changes, use `commit-convention` to plan focused commits. Stage and commit only with the authorization required by the current user and project.
 

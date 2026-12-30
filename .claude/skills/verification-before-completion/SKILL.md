@@ -21,8 +21,10 @@ Adapted from Superpowers. Evidence supports only the scope it actually checks.
 
 Follow project commands and the user's validation budget. Full-repo checks
 expected over two minutes, browser E2E, benchmarks, load tests, and external
-integration checks require approval. A relevant prior result from the same
-unchanged artifact is evidence; do not repeatedly rerun tests without a reason.
+integration checks require approval. Exception: the `./gradlew build` that
+`CONTRIBUTING.md` requires before a push needs no approval. A relevant prior
+result from the same unchanged artifact is evidence; do not repeatedly rerun
+tests without a reason.
 
 A build does not prove runtime behavior. A unit test does not prove integration,
 browser behavior, deployment, or production correctness. Model-generated code
