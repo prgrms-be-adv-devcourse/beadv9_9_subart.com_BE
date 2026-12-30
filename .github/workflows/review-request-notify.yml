@@ -18,6 +18,8 @@ jobs:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           # {"GitHub 아이디": "Slack 멤버 ID"} 형식. 없는 사람은 GitHub 아이디로 표시한다.
           SLACK_USER_MAP: ${{ secrets.SLACK_USER_MAP || '{}' }}
+          # {"GitHub 아이디": "이름"} 형식. 작성자는 알림이 울리지 않도록 멘션 대신 이름으로 표시한다.
+          SLACK_NAME_MAP: ${{ secrets.SLACK_NAME_MAP || '{}' }}
           CHANNEL: C0CN7LM75UG
           REVIEWER: ${{ github.event.requested_reviewer.login || github.event.requested_team.name }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
@@ -29,8 +31,9 @@ jobs:
             def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
             (env.SLACK_USER_MAP | fromjson)[env.REVIEWER] as $id
             | (if $id then "<@\($id)>" else env.REVIEWER | esc end) as $who
+            | ((env.SLACK_NAME_MAP | fromjson)[env.AUTHOR] // env.AUTHOR | esc) as $author
             | {channel: env.CHANNEL, unfurl_links: false,
-               text: "\($who) 님, 리뷰 요청이 왔습니다.\n<\(env.URL)|#\(env.NUMBER) \(env.TITLE | esc)> (작성자: \(env.AUTHOR))"}')
+               text: "\($who) 님, 리뷰 요청이 왔습니다.\n<\(env.URL)|#\(env.NUMBER) \(env.TITLE | esc)> (작성자: \($author))"}')
           response=$(curl -fsS https://slack.com/api/chat.postMessage \
             -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
             -H 'Content-Type: application/json; charset=utf-8' \
