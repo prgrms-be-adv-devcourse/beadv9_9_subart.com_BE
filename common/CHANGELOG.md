@@ -6,6 +6,10 @@
 - MINOR: 새로 더하기만 했다
 - PATCH: 쓰는 서비스가 달라질 것이 없다
 
+## 0.5.0 (2026-12-30)
+
+- Kafka 이벤트의 토픽, 종류, 공통 모양, 본문을 `event`에 더했다. `PaymentConfirmed`는 order-service에 있던 것을 옮겼다.
+
 ## 0.4.0 (2026-12-30)
 
 - `Amounts.INTEGER_DIGITS`(17)를 더했다. 요청 금액의 자릿수를 검증하는 `@Digits`에 쓴다.

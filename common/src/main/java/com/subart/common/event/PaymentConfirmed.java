@@ -1,4 +1,4 @@
-package com.subart.order.application.event;
+package com.subart.common.event;
 
 import com.subart.common.money.Amounts;
 
@@ -7,8 +7,6 @@ import java.time.Instant;
 import java.util.List;
 
 // 회차 결제가 확정됐다고 정산에 알리는 외부 이벤트의 본문. 결제 하나에 하나를 보낸다.
-// 아직 보내는 곳이 없다. outbox_event가 생기면 PaymentResultListener가 기록한다.
-// 결제의 paymentId는 아직 UUID다. Long으로 바뀐 뒤에 보낼 수 있다
 public record PaymentConfirmed(
         Long paymentId,
         Instant approvedAt,     // 결제 승인 시각. 정산이 어느 달 매출인지 정한다
