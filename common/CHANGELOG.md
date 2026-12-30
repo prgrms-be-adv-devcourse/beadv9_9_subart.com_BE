@@ -6,6 +6,10 @@
 - MINOR: 새로 더하기만 했다
 - PATCH: 쓰는 서비스가 달라질 것이 없다
 
+## 0.3.0 (2026-12-30)
+
+- 메시지 처리 오류의 구분 `MessageFailureKind`(`DUPLICATE`, `REJECTED`)와 `ErrorCode.messageFailureKind()`를 더했다. 기본값은 `REJECTED`라서 이미 처리된 중복을 뜻하는 오류 코드만 `DUPLICATE`로 재정의한다. (#174)
+
 ## 0.2.0 (2026-12-30)
 
 - `ErrorCategory.UNAVAILABLE`을 더했다. 필요한 다른 서비스가 답하지 못할 때 쓰고 503으로 답한다. (#132)
