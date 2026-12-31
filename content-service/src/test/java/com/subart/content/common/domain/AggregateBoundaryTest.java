@@ -170,7 +170,7 @@ class AggregateBoundaryTest {
                 }
             }
             for (Method getter : publicInstanceMethods(type)) {
-                if (getter.getParameterCount() > 0) {
+                if (getter.getParameterCount() > 0 || getter.getReturnType() == void.class) {      // 내주는 것이 없는 메서드는 보지 않는다
                     continue;
                 }
                 Object value = getter.invoke(instance);

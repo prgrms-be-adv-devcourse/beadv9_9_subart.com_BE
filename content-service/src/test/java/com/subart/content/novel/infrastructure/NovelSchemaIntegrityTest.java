@@ -222,10 +222,18 @@ class NovelSchemaIntegrityTest {
     }
 
     @Test
-    @DisplayName("공개 시각 없이 예약 상태로 바꾸면 거부한다")
-    void rejectsScheduledWithoutPublishAt() {
+    @DisplayName("예약 시각 없이 예약 상태로 바꾸면 거부한다")
+    void rejectsScheduledWithoutScheduledAt() {
         assertThrows(DataIntegrityViolationException.class, () ->
             jdbcTemplate.update("update novel_unit set status = 'SCHEDULED', published_version_id = " + VERSION_1 + " where id = " + UNIT_1));
+    }
+
+    @Test
+    @DisplayName("예약 중이 아니어도 예약했던 시각은 남길 수 있다")
+    void keepsScheduledAtWithoutSchedule() {
+        int updated = jdbcTemplate.update("update novel_unit set scheduled_at = now() where id = " + UNIT_1);
+
+        assertEquals(1, updated);
     }
 
     // ---- 대여 가격. 한도는 NovelPriceLimits의 상수를 쓴다. 자바와 DB 가운데 한쪽만 바꾸면 실패한다
@@ -277,6 +285,13 @@ class NovelSchemaIntegrityTest {
     @DisplayName("한 회차에 같은 버전 번호를 두 번 쓰지 못한다")
     void rejectsDuplicateVersionNo() {
         assertThrows(DataIntegrityViolationException.class, () -> insertVersion(VERSION_3, UNIT_1, 1));
+    }
+
+    @Test
+    @DisplayName("글자가 없는 버전은 거부한다")
+    void rejectsVersionWithoutCharacters() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+            jdbcTemplate.update("update novel_unit_version set character_count = 0 where id = " + VERSION_1));
     }
 
     // ---- 변경 이력

@@ -7,8 +7,9 @@
 --   9002  2화  공개, 700원             onSale=true
 --   9003  3화  공개, 500원             onSale=true
 --   9004  4화  관리자가 중단, 700원    onSale=false
---   9005  5화  작성 중, 700원          onSale=false
---   9006  6화  작가가 내림, 700원      onSale=false
+--   9005  5화  작가가 내림, 700원      onSale=false
+--   9006  6화  작성 중, 700원          onSale=false
+-- 회차는 앞 번호부터 차례로 공개하므로(ND-23) 작성 중인 회차가 마지막이다.
 
 BEGIN;
 
@@ -46,8 +47,8 @@ FROM (VALUES (9001, 'PUBLISHED', 500),
              (9002, 'PUBLISHED', 700),
              (9003, 'PUBLISHED', 500),
              (9004, 'TAKEN_DOWN', 700),
-             (9005, 'DRAFT', 700),
-             (9006, 'HIDDEN', 700)) AS v (id, status, price)
+             (9005, 'HIDDEN', 700),
+             (9006, 'DRAFT', 700)) AS v (id, status, price)
 WHERE u.id = v.id;
 
 COMMIT;

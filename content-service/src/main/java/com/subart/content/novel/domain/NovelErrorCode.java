@@ -13,6 +13,14 @@ public enum NovelErrorCode implements ErrorCode {
     SERIES_EDIT_CONFLICT(ErrorCategory.CONFLICT, "다른 요청이 작품을 먼저 바꿨습니다. 다시 불러온 뒤 시도해 주세요."),
     SEASON_TITLE_INVALID(ErrorCategory.INVALID, "시즌 이름은 보이는 글자가 하나 이상 있어야 하고 200자를 넘을 수 없습니다."),
     FREE_RANGE_INVALID(ErrorCategory.INVALID, "무료 범위는 시즌 1이면 1화 이상, 그 밖의 시즌이면 0화 이상이어야 합니다."),
+    UNIT_TITLE_INVALID(ErrorCategory.INVALID, "회차 제목은 보이는 글자가 하나 이상 있어야 하고 200자를 넘을 수 없습니다."),
+    UNIT_NUMBER_CONFLICT(ErrorCategory.CONFLICT, "다른 요청이 같은 번호의 회차를 먼저 만들었습니다. 다시 시도해 주세요."),
+    UNIT_EDIT_CONFLICT(ErrorCategory.CONFLICT, "다른 요청이 회차를 먼저 바꿨습니다. 다시 불러온 뒤 시도해 주세요."),
+    UNIT_VERSION_NOT_FOUND(ErrorCategory.NOT_FOUND, "이 회차에 없는 원고 버전입니다."),
+    UNIT_NOT_PUBLISHABLE(ErrorCategory.CONFLICT, "지금 상태에서는 공개하거나 예약할 수 없는 회차입니다."),
+    UNIT_NOT_SCHEDULED(ErrorCategory.CONFLICT, "공개를 예약한 회차가 아닙니다."),
+    UNIT_NOT_PUBLISHED(ErrorCategory.CONFLICT, "공개된 회차가 아닙니다."),
+    SCHEDULED_AT_NOT_FUTURE(ErrorCategory.INVALID, "예약한 공개 시각은 지금보다 뒤여야 합니다."),
     RENTAL_PRICE_INVALID(ErrorCategory.INVALID, "대여 가격은 100원 이상 1,000원 이하이고 1원 단위여야 합니다.");
 
     private final ErrorCategory category;
