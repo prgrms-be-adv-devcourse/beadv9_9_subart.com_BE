@@ -8,11 +8,11 @@ import java.util.List;
 
 // domain의 MusicGenreRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다.
 @Repository
-class MusicGenreRepositoryAdapter implements MusicGenreRepository {
+class MusicGenreRepositoryImpl implements MusicGenreRepository {
 
     private final MusicGenreJpaRepository jpaRepository;
 
-    MusicGenreRepositoryAdapter(MusicGenreJpaRepository jpaRepository) {
+    MusicGenreRepositoryImpl(MusicGenreJpaRepository jpaRepository) {
         this.jpaRepository = jpaRepository;
     }
 

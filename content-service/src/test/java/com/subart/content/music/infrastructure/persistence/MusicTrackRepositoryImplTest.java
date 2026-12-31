@@ -22,7 +22,7 @@ import static org.mockito.BDDMockito.willThrow;
 
 // DB가 알린 오류를 어떤 오류 코드로 바꾸는지 본다. 실제 DB에서 만들기 어려운 오류만 목으로 던진다.
 @ExtendWith(MockitoExtension.class)
-class MusicTrackRepositoryAdapterTest {
+class MusicTrackRepositoryImplTest {
 
     private final MusicTrack track = MusicTrack.create(1L, 11L,
         new MusicTrackDetails("첫차", null, null, 3L, null, false, false, AiDisclosure.NOT_DECLARED), List.of());
@@ -31,7 +31,7 @@ class MusicTrackRepositoryAdapterTest {
     private MusicTrackJpaRepository jpaRepository;
 
     @InjectMocks
-    private MusicTrackRepositoryAdapter adapter;
+    private MusicTrackRepositoryImpl adapter;
 
     @Test
     @DisplayName("두 요청이 서로를 기다려 DB가 하나를 끊으면(교착 상태) 겹친 수정으로 알린다")

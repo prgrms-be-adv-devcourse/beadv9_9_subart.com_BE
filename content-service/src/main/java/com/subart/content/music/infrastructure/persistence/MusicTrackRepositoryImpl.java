@@ -14,7 +14,7 @@ import java.util.Optional;
 
 // domain의 MusicTrackRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다.
 @Repository
-class MusicTrackRepositoryAdapter implements MusicTrackRepository {
+class MusicTrackRepositoryImpl implements MusicTrackRepository {
 
     private static final String ISRC_UNIQUE = "uq_music_track_isrc";
     private static final String CREDIT_UNIQUE = "uq_music_track_credit_track_role_name";
@@ -22,7 +22,7 @@ class MusicTrackRepositoryAdapter implements MusicTrackRepository {
 
     private final MusicTrackJpaRepository jpaRepository;
 
-    MusicTrackRepositoryAdapter(MusicTrackJpaRepository jpaRepository) {
+    MusicTrackRepositoryImpl(MusicTrackJpaRepository jpaRepository) {
         this.jpaRepository = jpaRepository;
     }
 
