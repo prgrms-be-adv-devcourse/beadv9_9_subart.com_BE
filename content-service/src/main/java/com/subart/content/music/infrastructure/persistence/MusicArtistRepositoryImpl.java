@@ -13,13 +13,13 @@ import java.util.Set;
 
 // domain의 MusicArtistRepository를 Spring Data JPA로 구현한다. 엔터티를 그대로 받고 돌려준다.
 @Repository
-class MusicArtistRepositoryAdapter implements MusicArtistRepository {
+class MusicArtistRepositoryImpl implements MusicArtistRepository {
 
     private static final String OWNER_NAME_UNIQUE = "uq_music_artist_owner_name";   // (owner_creator_id, name) 유일 인덱스
 
     private final MusicArtistJpaRepository jpaRepository;
 
-    MusicArtistRepositoryAdapter(MusicArtistJpaRepository jpaRepository) {
+    MusicArtistRepositoryImpl(MusicArtistJpaRepository jpaRepository) {
         this.jpaRepository = jpaRepository;
     }
 

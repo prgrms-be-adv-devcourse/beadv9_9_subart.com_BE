@@ -270,7 +270,7 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 - [x] 응답 모양을 정했다(2026-12-25). 감싸지 않은 JSON 배열이고 필드는 `code`, `name`, `sortOrder`다. 엔터티의 `displayName`을 `name`으로 내보낸다
 - [x] 저장소의 모양을 정했다(2026-12-26). 어댑터 형태다. 틀은 아래에 있다
 - [x] domain: `MusicGenreRepository.findActiveInDisplayOrder`(`ad2f172`)
-- [x] infrastructure: `infrastructure.persistence`의 `MusicGenreJpaRepository`와 `MusicGenreRepositoryAdapter`. 두 타입은 패키지 안에서만 보인다
+- [x] infrastructure: `infrastructure.persistence`의 `MusicGenreJpaRepository`와 `MusicGenreRepositoryImpl`. 두 타입은 패키지 안에서만 보인다
 - [x] application: `MusicGenreQueryService.findActiveGenres`. 읽기 전용 트랜잭션에서 엔터티를 `MusicGenreView.from`으로 바꾼다
 - [x] presentation: `MusicGenreController`. View를 `GenreResponse.from`으로 바꾼다. OpenAPI 애너테이션은 `HealthController`의 모양을 따랐다
 - [x] 테스트: `MusicGenreApiTest` 하나로 컨트롤러에서 DB까지 본다. 저장소, 서비스, 컨트롤러를 따로 두지 않았다. PostgreSQL 컨테이너 설정은 한곳으로 빼지 않았다("정할 것"의 직접 18번)
@@ -293,7 +293,7 @@ API: `GET /music/genres`. 비회원도 부를 수 있다. 활성 장르만 순�
 | --- | --- | --- |
 | domain | `MusicGenreRepository`(인터페이스) | application이 쓰는 조회·저장 메서드. application은 이것만 안다. 쪽을 나눌 때는 필요하면 `Page`, `Pageable`을 쓴다 |
 | infrastructure.persistence | `MusicGenreJpaRepository`(Spring Data JPA 인터페이스) | 쿼리 |
-| infrastructure.persistence | `MusicGenreRepositoryAdapter` | domain 인터페이스를 구현하고 JPA 저장소에 넘긴다 |
+| infrastructure.persistence | `MusicGenreRepositoryImpl` | domain 인터페이스를 구현하고 JPA 저장소에 넘긴다 |
 
 - 이유: 의존 방향(presentation → application → domain)을 지키고, domain과 application이 infrastructure의 기술(Spring Data JPA)에 묶이지 않게 한다. infrastructure의 `package-info.java`도 "application·domain이 정의한 인터페이스를 구현한다"고 적고 있다. 테스트에서는 인터페이스의 대역을 쓸 수 있다.
 - 치르는 값: 기능마다 타입이 하나씩 더 생긴다.
@@ -526,7 +526,7 @@ PR #44에는 같은 입력에 등록과 수정의 `code`가 다른 곳이 하나
 | 루트 `common` | `CommonErrorCode.LOGIN_REQUIRED` |
 | `content.common` | `ContentErrorCode`, `CreatorVerifier`와 임시 어댑터, `RequesterHeader`, `RequesterHeaderExceptionHandler`, OpenAPI 문서용 `ProblemResponse` |
 | `music.domain` | `MusicErrorCode`, `MusicArtistRepository`, `MusicArtist`의 `create`·`rename`·`updateProfile`·`changeGenres`와 읽기 전용 `getGenres`, `MusicGenreRepository.findActiveByCodes`, `MusicGenreCode`의 오류 코드 |
-| `music.infrastructure` | `MusicArtistJpaRepository`, `MusicArtistRepositoryAdapter`. 유일 조건 위반을 `ARTIST_NAME_DUPLICATED`로 바꾼다 |
+| `music.infrastructure` | `MusicArtistJpaRepository`, `MusicArtistRepositoryImpl`. 유일 조건 위반을 `ARTIST_NAME_DUPLICATED`로 바꾼다 |
 | `music.application` | `MusicArtistQueryService`, `MusicArtistCommandService`(등록, 수정) |
 | `music.presentation` | `MusicArtistController`, `ArtistApiDocs`, 요청·응답 DTO의 설명과 예시 |
 
@@ -612,7 +612,7 @@ PR #61로 `dev`에 병합했다(이슈 #54, `98ffa29`, 2026-12-28). 중점 목�
 | P2 | 현재 가격은 그 트랙의 가격이다 | domain, DB 복합 외래 키 | `MusicTrackPriceIntegrityTest`(다른 트랙의 가격을 가리키기) |
 | P3 | 가격 추가와 현재 가격의 이동은 함께 일어난다 | domain의 한 메서드, 트랜잭션 | `MusicTrackPersistenceTest`(거절된 요청 뒤에 먼저 정한 가격이 남는다) |
 | P4 | 100원 이상 100만 원 이하, 1원 단위, KRW | 요청 검증, `Money`, DB CHECK | `MoneyTest`, `MusicTrackPriceIntegrityTest`, `MusicTrackApiTest` |
-| P5 | 겹친 변경은 하나만 확정된다 | `revision`, 저장소 어댑터 | `MusicTrackPersistenceTest`(가격, 같은 크레딧, 크레딧의 순서), `MusicTrackRepositoryAdapterTest`(교착 상태) |
+| P5 | 겹친 변경은 하나만 확정된다 | `revision`, 저장소 어댑터 | `MusicTrackPersistenceTest`(가격, 같은 크레딧, 크레딧의 순서), `MusicTrackRepositoryImplTest`(교착 상태) |
 | P6 | 시행 시각은 앞 버전보다 뒤다 | domain | `MusicTrackTest`(시계가 뒤로 간 경우) |
 | P7 | 소유 창작자만 정한다 | application | `MusicTrackCommandServiceTest`, `MusicTrackApiTest` |
 | P8 | 같은 금액이면 버전이 늘지 않는다 | domain | `MusicTrackTest`, `MusicTrackPersistenceTest`, `MusicTrackApiTest` |
