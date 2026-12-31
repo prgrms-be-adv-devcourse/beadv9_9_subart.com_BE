@@ -1,8 +1,10 @@
 package com.subart.order.domain.order;
 
+import com.subart.common.error.BusinessException;
 import com.subart.common.money.Amounts;
 import com.subart.common.order.OrderLimits;
 import com.subart.common.time.TimeZones;
+import com.subart.order.domain.OrderErrorCode;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -109,9 +111,10 @@ public class Order {
         items.forEach(OrderItem::cancel);
     }
 
+    // 이미 끝난 주문이면 거절한다. 다시 시도해도 결과가 같다는 것을 결제가 구분할 수 있게 BusinessException으로 알린다
     private void changeFromPending(OrderStatus next) {
         if (status != OrderStatus.PENDING)
-            throw new IllegalStateException("주문 상태를 " + status + "에서 " + next + "(으)로 바꿀 수 없음: " + id);
+            throw new BusinessException(OrderErrorCode.ORDER_STATUS_CONFLICT);
         status = next;
     }
 }

@@ -190,7 +190,7 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 대여 중인지를 이용�
 - **함께 커밋한다:** 주문은 동기 `@EventListener`로 받아 결제의 트랜잭션에 참여한다. 리스너에서 예외가 나면 결제까지 롤백한다. `@Async`와 `@TransactionalEventListener(AFTER_COMMIT)`는 쓰지 않는다. 돈만 빠지고 주문이 `PENDING`으로 남을 수 있다.
 - **트랜잭션이 꼭 있어야 한다:** 리스너에 `@Transactional(propagation = MANDATORY)`를 붙인다. 결제가 트랜잭션 밖에서 발행하면 예외가 난다.
 - **다시 받으면:** 이미 그 상태로 바뀌어 있으면 아무것도 하지 않고 외부 이벤트도 다시 쓰지 않는다.
-- **맞지 않는 상태면:** `FAILED` 주문에 확정이 오거나 `PAID` 주문에 실패가 오면 예외로 롤백한다. 앞의 경우는 돈은 나갔는데 주문이 없는 상태라 조용히 넘기지 않는다. 그 뒤 처리는 미정이다. (Q24)
+- **맞지 않는 상태면:** `FAILED` 주문에 확정이 오거나 `PAID` 주문에 실패가 오면 `BusinessException`(`ORDER_STATUS_CONFLICT`)으로 롤백한다. DB 오류 같은 일시적 실패와 달리 다시 시도해도 결과가 같다. 결제는 이 코드로 둘을 구분하고, 트랜잭션 밖에서 잡는다. 안에서 잡아도 롤백은 취소되지 않는다. `FAILED` 주문에 확정이 온 경우는 돈은 나갔는데 주문이 없는 상태라 조용히 넘기지 않는다. 그 뒤 처리는 미정이다. (Q24)
 
 ### 같은 트랜잭션에 둘지 나눌지 정하는 기준
 
@@ -272,7 +272,7 @@ PostgreSQL 17에서 SQL로 재현했다(2026-12-27). 대여 중인지를 이용�
 - **B1.** `PaymentConfirmedEvent`를 받으면 주문·항목 `PAID`, 항목마다 `ends_at`은 `approvedAt` + 72시간이다. 이용권이 항목 수만큼 생기고, 외부 이벤트는 `PaymentConfirmed` 하나와 회차마다 `EntitlementGranted` 하나가 저장된다. 장바구니에서 그 회차만 사라진다. `PaymentConfirmed`에는 항목마다 `creatorId`와 `price` 700원이 있다.
 - **B2.** 같은 `PaymentConfirmedEvent`를 두 번 받아도 `ends_at`, 이용권 수, 저장된 외부 이벤트 수가 바뀌지 않는다.
 - **B3.** `PaymentFailedEvent`를 받으면 주문 `FAILED`, 항목 `CANCELED`이고 같은 회차를 다시 주문할 수 있다. 장바구니는 그대로다.
-- **B4.** `FAILED` 주문에 `PaymentConfirmedEvent`가 오면 예외가 나고 외부 이벤트가 저장되지 않는다. 결제도 `CONFIRMED`로 남지 않는다.
+- **B4.** `FAILED` 주문에 `PaymentConfirmedEvent`가 오면 `ORDER_STATUS_CONFLICT` 예외가 나고 외부 이벤트가 저장되지 않는다. 결제도 `CONFIRMED`로 남지 않는다.
 - **B5.** 결제 확정이 커밋되기 직전에 같은 회차를 주문하면 409이고 `PENDING` 항목이 남지 않는다.
 - **B6.** 트랜잭션 밖에서 내부 이벤트를 발행하면 예외가 난다.
 

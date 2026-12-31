@@ -1,5 +1,7 @@
 package com.subart.order.domain.order;
 
+import com.subart.common.error.BusinessException;
+import com.subart.order.domain.OrderErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -12,6 +14,7 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // spec.md 3장의 상태 전이. 표에 없는 전이는 거절한다
 class OrderStatusTransitionTest {
@@ -38,8 +41,10 @@ class OrderStatusTransitionTest {
     void rejectsFinishedOrder(OrderStatus status) {
         Order order = order(status);
 
-        assertThatIllegalStateException().isThrownBy(() -> order.markPaid(APPROVED_AT));
-        assertThatIllegalStateException().isThrownBy(order::markFailed);
+        assertThatThrownBy(() -> order.markPaid(APPROVED_AT)).isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.ORDER_STATUS_CONFLICT));
+        assertThatThrownBy(order::markFailed).isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.ORDER_STATUS_CONFLICT));
         assertThat(order.getStatus()).isEqualTo(status);
     }
 
