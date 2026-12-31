@@ -21,6 +21,8 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OutboxEvent {
 
+    private static final int MAX_ERROR_LENGTH = 500;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;                        // 보내는 순서
@@ -55,7 +57,7 @@ public class OutboxEvent {
     @Column(nullable = false)
     private int attemptCount;               // 보내지 못한 횟수
 
-    @Column(length = 500)
+    @Column(length = MAX_ERROR_LENGTH)
     private String lastError;               // 마지막으로 보내지 못한 이유
 
     private Instant failedAt;               // 메시지 자체의 문제로 보내기를 멈춘 시각. 비우면 다시 보낸다
@@ -82,5 +84,26 @@ public class OutboxEvent {
         event.payload = payload;
         event.occurredAt = occurredAt;
         return event;
+    }
+
+    // Kafka가 받았다고 답했다
+    public void markPublished(Instant publishedAt) {
+        this.publishedAt = publishedAt;
+    }
+
+    // 보내지 못했지만 다음 차례에 다시 보낸다. Kafka가 멈춘 것처럼 이벤트의 잘못이 아닐 때다
+    public void recordFailure(String error) {
+        attemptCount++;
+        lastError = error.length() > MAX_ERROR_LENGTH ? error.substring(0, MAX_ERROR_LENGTH) : error;
+    }
+
+    // 이벤트 자체의 문제라 다시 보내도 실패한다. 사람이 원인을 고치고 failedAt을 비울 때까지 보내지 않는다
+    public void markFailed(String error, Instant failedAt) {
+        recordFailure(error);
+        this.failedAt = failedAt;
+    }
+
+    public boolean isFailed() {
+        return failedAt != null;
     }
 }

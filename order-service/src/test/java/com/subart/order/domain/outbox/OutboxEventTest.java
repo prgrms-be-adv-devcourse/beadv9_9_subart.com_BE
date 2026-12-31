@@ -8,9 +8,11 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OutboxEventTest {
 
@@ -54,6 +56,33 @@ class OutboxEventTest {
         assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, null, "{}", occurredAt));
         assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, 501L, null, occurredAt));
         assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, 501L, "{}", null));
+    }
+
+    @Test
+    @DisplayName("보내지 못하면 횟수와 이유가 남고, 실패로 표시하지 않으면 다시 보낼 수 있다")
+    void recordsFailure() {
+        OutboxEvent event = create(1);
+
+        event.recordFailure("첫 번째");
+        assertEquals(1, event.getAttemptCount());
+        assertEquals("첫 번째", event.getLastError());
+        assertFalse(event.isFailed());
+
+        event.markFailed("두 번째", occurredAt);
+        assertEquals(2, event.getAttemptCount());
+        assertEquals("두 번째", event.getLastError());
+        assertTrue(event.isFailed());
+        assertNull(event.getPublishedAt());
+    }
+
+    @Test
+    @DisplayName("이유는 500자까지 남긴다. 501자부터 뒤를 자른다")
+    void truncatesLongError() {
+        OutboxEvent event = create(1);
+        for (int length : new int[]{499, 500, 501}) {
+            event.recordFailure("가".repeat(length));
+            assertEquals(Math.min(length, 500), event.getLastError().length());
+        }
     }
 
     private OutboxEvent create(long sequence) {
