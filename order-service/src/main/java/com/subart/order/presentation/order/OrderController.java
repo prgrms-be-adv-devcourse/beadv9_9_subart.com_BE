@@ -31,7 +31,7 @@ public class OrderController {
     }
 
     // page의 상한은 page × size가 int 범위를 넘어 500이 나는 것을 막는다. 크기 자체에 다른 뜻은 없다.
-    @GetMapping("/me/orders")
+    @GetMapping("/orders")
     public PageResponse<OrderResponse> getHistory(@RequestHeader Long memberId,
                                                   @RequestParam(defaultValue = "0") @Min(0) @Max(1_000_000) int page,
                                                   @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {

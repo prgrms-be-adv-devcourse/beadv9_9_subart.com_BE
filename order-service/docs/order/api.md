@@ -1,17 +1,17 @@
 # 주문 API
 
-기준일 2026-12-30. 규칙은 [spec.md](spec.md)에, 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
+기준일 2026-12-31. 규칙은 [spec.md](spec.md)에, 미정(Q번호)은 [open-questions.md](../open-questions.md)에 있다.
 
 ## 구현 상태
 
 | API | 하는 일 | 성공 | 구현 상태 | PR |
 |---|---|---|---|---|
-| [`GET /me/cart`](#장바구니-조회-get-mecart) | 장바구니 조회 | 200 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
-| [`POST /me/cart/items`](#장바구니-담기-post-mecartitems) | 장바구니 담기 | 201 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
-| [`DELETE /me/cart/items/{unitId}`](#장바구니-빼기-delete-mecartitemsunitid) | 장바구니 빼기 | 204 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`GET /orders/cart`](#장바구니-조회-get-orderscart) | 장바구니 조회 | 200 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`POST /orders/cart/items`](#장바구니-담기-post-orderscartitems) | 장바구니 담기 | 201 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
+| [`DELETE /orders/cart/items/{unitId}`](#장바구니-빼기-delete-orderscartitemsunitid) | 장바구니 빼기 | 204 | ✅ 완료 | [102](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/102) |
 | [`POST /orders`](#주문-생성-post-orders) | 주문 생성 | 201, 200 | 🟡 일부 임시 (결제) | [106](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/106) |
 | [`GET /orders/{orderId}`](#주문-조회-get-ordersorderid) | 주문 한 건 조회 | 200 | ✅ 완료 | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
-| [`GET /me/orders`](#주문-내역-조회-get-meorders) | 주문 내역 조회 | 200 | ✅ 완료. 목록을 감싸는 모양은 초안이다 (Q12) | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
+| [`GET /orders`](#주문-내역-조회-get-orders) | 주문 내역 조회 | 200 | ✅ 완료. 목록을 감싸는 모양은 초안이다 (Q12) | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
 | 경로 미정 | 회차 환불 요청 | | ❔ 미정 (Q6) | |
 | 경로 미정 | 내 대여 조회 | | ❔ 미정 (Q17) | |
 | `GET /internal/orders/rentals` (소설 쪽 초안) | 대여 확인. 서비스 사이의 호출 | | ❔ 미정. [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다 | |
@@ -34,7 +34,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 
 ## 공통
 
-- 경로는 게이트웨이의 기존 라우트(`/me/cart/**`, `/me/orders/**`, `/orders/**`)에 맞췄다.
+- 경로는 모두 `/orders`로 시작하고, 게이트웨이의 `/orders/**` 라우트로 들어온다.
 - 회원은 임시로 `memberId` 헤더(정수)로 받는다. 없으면 401 `LOGIN_REQUIRED`다. (Q14)
 - 성공 응답은 감싸지 않고 그대로 돌려준다. (팀)
 - 오류는 `common`의 Problem Details이고 `Content-Type`은 `application/problem+json`이다. 분기는 `code`로 한다. `detail`의 문구는 바뀔 수 있고, 이 문서의 `detail` 예시는 제안이다. (팀)
@@ -88,7 +88,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 
 상태가 바뀌는 조건: [상태 전이](spec.md#3-상태-전이)
 
-## 장바구니 조회: `GET /me/cart`
+## 장바구니 조회: `GET /orders/cart`
 
 내가 담아 둔 회차를 돌려준다. 로그인한 회원이 부른다.
 
@@ -126,7 +126,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 | 400 | `BAD_REQUEST` | `memberId`가 숫자가 아니다 |
 | 401 | `LOGIN_REQUIRED` | `memberId` 헤더가 없다 |
 
-## 장바구니 담기: `POST /me/cart/items`
+## 장바구니 담기: `POST /orders/cart/items`
 
 회차 하나를 장바구니에 담는다. 로그인한 회원이 부른다. 담아 두어도 가격은 고정되지 않는다.
 
@@ -148,7 +148,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 { "unitId": 101 }
 ```
 
-**성공 응답:** 201. 담은 항목이며 필드는 [장바구니 조회](#장바구니-조회-get-mecart)의 항목 하나와 같다.
+**성공 응답:** 201. 담은 항목이며 필드는 [장바구니 조회](#장바구니-조회-get-orderscart)의 항목 하나와 같다.
 
 ```json
 {
@@ -169,7 +169,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 ```json
 {
   "detail": "이미 장바구니에 담은 회차입니다.",
-  "instance": "/me/cart/items",
+  "instance": "/orders/cart/items",
   "status": 409,
   "title": "Conflict",
   "code": "CART_ITEM_DUPLICATED"
@@ -181,7 +181,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 
 **다시 보내면:** 409 `CART_ITEM_DUPLICATED`이고 항목은 하나로 유지된다.
 
-## 장바구니 빼기: `DELETE /me/cart/items/{unitId}`
+## 장바구니 빼기: `DELETE /orders/cart/items/{unitId}`
 
 장바구니에서 회차 하나를 뺀다. 로그인한 회원이 부른다.
 
@@ -370,7 +370,7 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 }
 ```
 
-## 주문 내역 조회: `GET /me/orders`
+## 주문 내역 조회: `GET /orders`
 
 내 주문을 최신순으로 돌려준다. 로그인한 회원이 부른다. MVP에 넣는다. (Q26)
 

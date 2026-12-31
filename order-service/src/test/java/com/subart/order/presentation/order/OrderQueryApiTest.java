@@ -105,7 +105,7 @@ class OrderQueryApiTest {
     @Test
     @DisplayName("주문이 없으면 빈 목록이고, 쪽을 적지 않으면 첫 쪽의 20개다")
     void returnsEmptyPage() throws Exception {
-        mockMvc.perform(get("/me/orders").header("memberId", TestIds.next())).andExpect(status().isOk())
+        mockMvc.perform(get("/orders").header("memberId", TestIds.next())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(0))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(20))
@@ -122,7 +122,7 @@ class OrderQueryApiTest {
     }
 
     private ResultActions history(String query) throws Exception {
-        return mockMvc.perform(get("/me/orders" + query).header("memberId", memberId));
+        return mockMvc.perform(get("/orders" + query).header("memberId", memberId));
     }
 
     // 결제되지 않고 끝난 항목 하나가 든 주문을 넣는다
