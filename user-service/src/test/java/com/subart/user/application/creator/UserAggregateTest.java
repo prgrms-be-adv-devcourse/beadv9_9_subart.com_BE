@@ -62,7 +62,7 @@ class UserAggregateTest {
 
     @Test
     void malformedRegistrationReturnsFieldViolations() throws Exception {
-        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc().perform(post("/internal/users").contentType(MediaType.APPLICATION_JSON).content("""
             {"email":"bad@","name":"  ","phoneNumber":"010-ABCD","nickname":" "}
             """))
             .andExpect(status().isBadRequest())
@@ -74,10 +74,10 @@ class UserAggregateTest {
 
     @Test
     void registrationValidatesRequiredFieldsAndLength() throws Exception {
-        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc().perform(post("/internal/users").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc().perform(post("/internal/users").contentType(MediaType.APPLICATION_JSON).content("""
             {"email":"a@example.com","name":"%s","phoneNumber":"010-1234-5678","nickname":"닉네임"}
             """.formatted("가".repeat(256))))
             .andExpect(status().isBadRequest())
@@ -131,7 +131,7 @@ class UserAggregateTest {
             VALUES (90001, 'other@example.com', '이름', '01012345678', '닉네임', 'ACTIVE')
             """).executeUpdate();
         var controller = new CreatorController(creators);
-        var registered = controller.register(() -> "90001");
+        var registered = controller.register(90001L);
         em.flush();
         em.clear();
         assertNotEquals(90001L, registered.creatorId());
@@ -202,28 +202,27 @@ class UserAggregateTest {
     @Test
     void memberEndpointsReturnDirectDtosAndSharedProblems() throws Exception {
         var api = mvc();
-        var result = api.perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+        var result = api.perform(post("/internal/users").contentType(MediaType.APPLICATION_JSON).content("""
             {"email":"one@example.com","name":"이름","phoneNumber":"01012345678","nickname":"닉네임"}
-            """)).andExpect(status().isOk()).andExpect(jsonPath("$.id").isNumber()).andReturn();
+            """)).andExpect(status().isCreated()).andReturn();
         Long id = em.createQuery("select u.id from User u where u.email = 'one@example.com'", Long.class)
             .getSingleResult();
-        String expected = """
-            {"id":%d,"email":"one@example.com","name":"이름","phoneNumber":"01012345678"}
-            """.formatted(id);
-        content().json(expected, JsonCompareMode.STRICT).match(result);
-        api.perform(get("/users/{userId}", id)).andExpect(status().isOk())
-            .andExpect(content().json(expected, JsonCompareMode.STRICT));
-        api.perform(get("/users/me").principal(id::toString)).andExpect(status().isOk())
+        // 서버 안에서 부르는 응답에도 이메일·이름·전화번호를 담지 않는다.
+        content().json("""
+            {"id":%d}
+            """.formatted(id), JsonCompareMode.STRICT).match(result);
+        // 회원 ID로 개인정보를 조회하던 주소는 없앴다.
+        api.perform(get("/users/{userId}", id)).andExpect(status().isNotFound());
+        api.perform(get("/users/me").header("memberId", id)).andExpect(status().isOk())
             .andExpect(content().json("""
                 {"nickname":"닉네임","status":"ACTIVE"}
                 """, JsonCompareMode.STRICT));
-        expectNotFound("/users/-1", "MEMBER_NOT_FOUND", "회원을 찾을 수 없습니다.");
     }
 
     @Test
     void creatorRegistrationReturnsDirectDtoAndSharedProblems() throws Exception {
         Long id = register();
-        mvc().perform(post("/creators").principal(id::toString))
+        mvc().perform(post("/creators").header("memberId", id))
             .andExpect(status().isOk())
             .andExpect(content().json("""
                 {"creatorId":%d,"active":true}
@@ -231,6 +230,23 @@ class UserAggregateTest {
         mvc().perform(post("/creators")).andExpect(status().isUnauthorized())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
+    }
+
+    @Test
+    void requesterIsIdentifiedOnlyByMemberIdHeader() throws Exception {
+        Long id = register();
+        // 게이트웨이를 거치지 않았거나 로그인하지 않은 요청에는 memberId가 없다.
+        mvc().perform(get("/users/me").principal(id::toString))
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
+        mvc().perform(get("/users/me").header("memberId", "abc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+        mvc().perform(post("/creators").header("memberId", "abc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     @Test
@@ -253,6 +269,38 @@ class UserAggregateTest {
         assertTrue(users.findById(id).orElseThrow().hasRole(Role.USER));
         assertEquals("닉네임", service.getMyProfile(id).nickname());
         assertEquals(com.subart.user.domain.user.UserStatus.ACTIVE, service.getMyProfile(id).status());
+    }
+
+    @Test
+    void creatorRoleChangesKeepAdminRole() {
+        Long id = register();
+        makeAdmin(id);
+        creators.register(id);
+        em.flush();
+        em.clear();
+        User both = users.findById(id).orElseThrow();
+        assertEquals(java.util.Set.of(Role.USER, Role.CREATOR, Role.ADMIN), both.rolesSnapshot());
+
+        creators.endQualification(id);
+        em.flush();
+        em.clear();
+        assertEquals(java.util.Set.of(Role.USER, Role.ADMIN), users.findById(id).orElseThrow().rolesSnapshot());
+    }
+
+    @Test
+    void rolesWithoutMemberRoleAreRejected() {
+        Long id = register();
+        em.flush();
+        assertThrows(RuntimeException.class, () -> em.createNativeQuery(
+                "UPDATE users SET roles = ARRAY['ADMIN'] WHERE id = ?1")
+            .setParameter(1, id).executeUpdate());
+    }
+
+    private void makeAdmin(Long id) {
+        em.flush();
+        em.createNativeQuery("UPDATE users SET roles = ARRAY['USER', 'ADMIN'] WHERE id = ?1")
+            .setParameter(1, id).executeUpdate();
+        em.clear();
     }
 
     private void withdraw(Long id) {
