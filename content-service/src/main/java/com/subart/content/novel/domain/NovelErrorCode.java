@@ -7,6 +7,12 @@ import com.subart.common.error.ErrorCode;
 // 소설만 쓰는 것을 둔다. content-service의 도메인이 함께 쓰는 것은 ContentErrorCode에, 모든 서비스가 쓰는 것은 CommonErrorCode에 있다.
 public enum NovelErrorCode implements ErrorCode {
 
+    SERIES_TITLE_INVALID(ErrorCategory.INVALID, "작품 제목은 보이는 글자가 하나 이상 있어야 하고 200자를 넘을 수 없습니다."),
+    SERIES_DESCRIPTION_INVALID(ErrorCategory.INVALID, "작품 소개는 2,000자를 넘을 수 없습니다."),
+    SERIES_TAG_INVALID(ErrorCategory.INVALID, "태그는 중복 없이 최대 10개까지 고를 수 있습니다."),
+    SERIES_EDIT_CONFLICT(ErrorCategory.CONFLICT, "다른 요청이 작품을 먼저 바꿨습니다. 다시 불러온 뒤 시도해 주세요."),
+    SEASON_TITLE_INVALID(ErrorCategory.INVALID, "시즌 이름은 보이는 글자가 하나 이상 있어야 하고 200자를 넘을 수 없습니다."),
+    FREE_RANGE_INVALID(ErrorCategory.INVALID, "무료 범위는 시즌 1이면 1화 이상, 그 밖의 시즌이면 0화 이상이어야 합니다."),
     RENTAL_PRICE_INVALID(ErrorCategory.INVALID, "대여 가격은 100원 이상 1,000원 이하이고 1원 단위여야 합니다.");
 
     private final ErrorCategory category;
