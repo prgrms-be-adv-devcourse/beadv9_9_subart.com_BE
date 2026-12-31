@@ -45,6 +45,16 @@ class EventMessageTest {
     }
 
     @Test
+    @DisplayName("환불 이벤트는 creatorId가 없어도 만들고 읽는다")
+    void acceptsRefundWithoutCreatorId() {
+        String payload = """
+                { "refundId": 71, "paymentId": 501, "orderItemId": 901 }
+                """;
+
+        assertEquals(new RefundStatusChanged(71L, 501L, 901L, null), jsonMapper.readValue(payload, RefundStatusChanged.class));
+    }
+
+    @Test
     @DisplayName("모르는 종류나 모르는 필드가 와도 읽는다. 보내는 쪽이 먼저 배포될 수 있다")
     void readsUnknownTypeAndField() {
         String json = """

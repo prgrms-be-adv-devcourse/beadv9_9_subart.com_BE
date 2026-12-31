@@ -175,7 +175,7 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 | 이벤트 | 담는 값 | 보내는 때 | 받는 쪽 |
 |---|---|---|---|
 | `PaymentConfirmed` | `paymentId`, `approvedAt`(결제 승인 시각), `items`(회차별 `orderItemId`·`creatorId`·`price`) | 회차 결제 확정 (카드, 예치금) | 정산 |
-| `RefundRequested` | `refundId`, `paymentId`, `orderItemId`, `creatorId`, 발생 시각 | 카드 환불에서 열람을 멈춘 뒤 | 정산 |
+| `RefundRequested` | `refundId`, `paymentId`, `orderItemId`, `creatorId`(없을 수 있음), 발생 시각 | 카드 환불에서 열람을 멈춘 뒤 | 정산 |
 | `RefundRejected` | 위와 같음 | PG가 환불 거절 | 정산 |
 | `RefundCompleted` | 위와 같음 | 환불 완료 (카드, 예치금) | 정산 |
 | `EntitlementGranted` | `rentalEntitlementId`, `memberId`, `unitId`, `startsAt`, `endsAt`, 순번 | 회차 결제 확정. 회차마다 하나 | 콘텐츠 |
