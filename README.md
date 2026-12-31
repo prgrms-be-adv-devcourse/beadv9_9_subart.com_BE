@@ -78,7 +78,7 @@ user-service/
 JDK 21과 Docker가 필요하다. 서비스는 시작할 때 config-server에서 설정을 받고 eureka-server에 자신을 등록하므로 이 둘을 먼저 띄운다. 명령마다 터미널을 하나씩 쓴다.
 
 ```bash
-docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자동으로 만든다
+docker compose up -d                  # PostgreSQL 17(서비스별 DB를 자동으로 만든다)과 Kafka
 ./gradlew :eureka-server:bootRun      # :8761
 ./gradlew :config-server:bootRun      # :8888
 ./gradlew :gateway-server:bootRun     # :8080
@@ -106,6 +106,7 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 | `DB_HOST` | `localhost` | 도메인 서비스 |
 | `DB_PORT` | `5432` | 도메인 서비스, docker compose |
 | `DB_USERNAME` / `DB_PASSWORD` | `subart` / `subart` | 도메인 서비스, docker compose |
+| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | settlement-service |
 
 5432 포트를 이미 쓰고 있다면 `DB_PORT=5433 docker compose up -d`로 띄우고, 서비스를 실행하는 터미널에도 같은 `DB_PORT`를 지정한다.
 
@@ -223,7 +224,7 @@ docker compose up -d
 | `BusinessException`, 재정의하지 않은 코드 | `REJECTED`(기본값) | 다시 시도하지 않고 별도 토픽으로 보낸다 |
 | 그 밖의 예외 | 없음 | 일시적 실패로 보고 다시 시도한다 |
 
-`messageFailureKind()`는 필요한 오류 코드만 재정의한다. 이미 처리된 중복을 뜻하면 `DUPLICATE`, 이벤트의 순서가 뒤바뀌어 잠시 뒤에는 처리할 수 있으면 `RETRY`를 돌려준다. 예: 정산은 환불 이벤트가 결제 확정보다 먼저 와서 배분이 없을 때(`ALLOCATION_NOT_FOUND`) `RETRY`다. 나머지 코드는 고치지 않는다. 이 구분은 HTTP 응답을 바꾸지 않는다. 구분에 따라 넘어가거나 다시 시도하거나 별도 토픽으로 보내는 수신 코드는 아직 없다. 다시 시도하는 횟수의 한도는 수신 코드를 만들 때 정한다.
+`messageFailureKind()`는 필요한 오류 코드만 재정의한다. 이미 처리된 중복을 뜻하면 `DUPLICATE`, 이벤트의 순서가 뒤바뀌어 잠시 뒤에는 처리할 수 있으면 `RETRY`를 돌려준다. 예: 정산은 환불 이벤트가 결제 확정보다 먼저 와서 배분이 없을 때(`ALLOCATION_NOT_FOUND`) `RETRY`다. 나머지 코드는 고치지 않는다. 이 구분은 HTTP 응답을 바꾸지 않는다. 이 구분을 쓰는 수신 코드의 예는 settlement-service의 `PaymentEventListener`다. 다시 시도하는 횟수와 간격은 `config-repo/settlement-service.yml`에 있다.
 
 성공 응답은 감싸지 않는다. DTO를 그대로 돌려주고, 상태 코드나 헤더를 바꿔야 할 때만 `ResponseEntity<T>`를 쓴다.
 
@@ -242,7 +243,7 @@ docker compose up -d
 **기능을 구현하면서 추가할 것**
 
 - Redis — 로그인 세션(`auth:session`), 이어보기 캐시(`resume`), 게이트웨이의 세션 검증
-- 서비스 간 호출(OpenFeign 등), 메시지 브로커, 아웃박스 발행
+- 서비스 간 호출(OpenFeign 등), 아웃박스 발행
 - 운영용 설정 저장소 — config-server는 지금 클래스패스의 파일을 읽는다(native)
 
 ## 협업
