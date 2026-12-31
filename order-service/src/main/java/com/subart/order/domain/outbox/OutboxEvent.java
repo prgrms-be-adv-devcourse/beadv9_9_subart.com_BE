@@ -66,7 +66,7 @@ public class OutboxEvent {
 
     private Instant publishedAt;            // 보낸 시각. 비어 있으면 아직 보내지 않았다
 
-    public static OutboxEvent create(EventType eventType, Long aggregateId, long aggregateSeq, Long messageKey, String payload, Instant occurredAt) {
+    public static OutboxEvent create(EventType eventType, Long aggregateId, long aggregateSeq, Long messageKey, Instant occurredAt, String payload) {
         if (eventType == null || aggregateId == null || messageKey == null || payload == null || occurredAt == null)
             throw new IllegalArgumentException("이벤트의 종류, 대상, Kafka 키, 본문, 발생 시각은 필수");
         if (aggregateSeq < 1)

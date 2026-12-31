@@ -218,7 +218,7 @@ class OrderSchemaMigrationTest {
     }
 
     private OutboxEvent outboxEvent() {
-        return OutboxEvent.create(EventType.PAYMENT_CONFIRMED, 501L, 1, 501L, "{}", Instant.parse("2026-12-30T01:00:00Z"));
+        return OutboxEvent.create(EventType.PAYMENT_CONFIRMED, 501L, 1, 501L, Instant.parse("2026-12-30T01:00:00Z"), "{}");
     }
 
     private List<String> allowedValues(String table, String constraint) {

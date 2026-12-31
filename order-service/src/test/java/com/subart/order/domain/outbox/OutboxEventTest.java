@@ -19,7 +19,7 @@ class OutboxEventTest {
     @Test
     @DisplayName("새 이벤트는 보낸 기록과 실패한 기록이 없고, 대상의 종류는 이벤트의 종류를 따른다")
     void createsUnpublishedEvent() {
-        OutboxEvent event = OutboxEvent.create(EventType.REFUND_REQUESTED, 31L, 1, 501L, "{}", occurredAt);
+        OutboxEvent event = OutboxEvent.create(EventType.REFUND_REQUESTED, 31L, 1, 501L, occurredAt, "{}");
 
         assertEquals(AggregateType.REFUND, event.getAggregateType());
         assertEquals(31L, event.getAggregateId());
@@ -49,14 +49,14 @@ class OutboxEventTest {
     @DisplayName("종류, 대상, Kafka 키, 본문, 발생 시각이 하나라도 없으면 만들 수 없다")
     void rejectsMissingValues() {
         EventType type = EventType.PAYMENT_CONFIRMED;
-        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(null, 501L, 1, 501L, "{}", occurredAt));
-        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, null, 1, 501L, "{}", occurredAt));
-        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, null, "{}", occurredAt));
-        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, 501L, null, occurredAt));
-        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, 501L, "{}", null));
+        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(null, 501L, 1, 501L, occurredAt, "{}"));
+        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, null, 1, 501L, occurredAt, "{}"));
+        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, null, occurredAt, "{}"));
+        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, 501L, occurredAt, null));
+        assertThrows(IllegalArgumentException.class, () -> OutboxEvent.create(type, 501L, 1, 501L, null, "{}"));
     }
 
     private OutboxEvent create(long sequence) {
-        return OutboxEvent.create(EventType.PAYMENT_CONFIRMED, 501L, sequence, 501L, "{}", occurredAt);
+        return OutboxEvent.create(EventType.PAYMENT_CONFIRMED, 501L, sequence, 501L, occurredAt, "{}");
     }
 }
