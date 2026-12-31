@@ -1,6 +1,7 @@
 package com.subart.order.application.order;
 
 import com.subart.order.application.entitlement.EntitlementService;
+import com.subart.order.application.event.OutboxEventRecorder;
 import com.subart.order.domain.cart.CartItemRepository;
 import com.subart.order.domain.order.Order;
 import com.subart.order.domain.order.OrderItem;
@@ -23,6 +24,7 @@ class PaymentResultListener {
     private final OrderRepository orders;
     private final EntitlementService entitlements;
     private final CartItemRepository cartItems;
+    private final OutboxEventRecorder outbox;
 
     @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
@@ -33,6 +35,7 @@ class PaymentResultListener {
 
         order.markPaid(event.approvedAt());
         entitlements.grant(order.getItems(), event.approvedAt());
+        outbox.recordPaymentConfirmed(event.paymentId(), event.approvedAt(), order.getItems());
         cartItems.delete(order.getMemberId(), order.getItems().stream().map(OrderItem::getUnitId).toList());
     }
 

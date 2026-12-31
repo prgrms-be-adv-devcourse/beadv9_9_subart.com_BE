@@ -1,16 +1,14 @@
 // 주문 도메인 ERD (order-service의 com.subart.order 패키지)
-// 기준: 2026-12-28, erd.md
-// 만든 테이블은 cart_item, orders, order_item이다. DDL은 src/main/resources/db/migration의 Flyway 파일이고, 이 파일과 다르면 DDL이 우선이다.
-// rental_entitlement는 PR 96에서 만든다. outbox_event는 아직 없고 컬럼은 설계안이다.
+// 기준: 2026-12-31, erd.md
+// 테이블 5개를 모두 만들었다. DDL은 src/main/resources/db/migration의 Flyway 파일이고, 이 파일과 다르면 DDL이 우선이다.
 // Q번호는 ../open-questions.md를 가리킨다. 결제 테이블은 ../payment/payment-erd.dbml에 있다.
 // 보는 법: https://dbdiagram.io 에 붙여 넣는다.
 //
 // 규칙
-// - 식별자는 모두 bigint이고 저장할 때 DB가 매긴다(IDENTITY). outbox_event의 id만 uuid다.
+// - 식별자는 모두 bigint이고 저장할 때 DB가 매긴다(IDENTITY).
 // - 금액은 numeric(19,2)다.
 // - enum은 DB에 varchar(255)와 CHECK로 저장한다.
 // - FK는 같은 패키지 안에서만 건다. 결제 패키지와 다른 서비스의 테이블은 식별자만 갖는다.
-// - "NULL 미정"은 NULL 허용을 아직 정하지 않은 컬럼이다 (Q23).
 
 Project order_domain {
   database_type: 'PostgreSQL'
@@ -94,19 +92,31 @@ Table rental_entitlement {
     (member_id, unit_id, ends_at) [name: 'ix_rental_entitlement_member_unit_ends_at']
   }
 
-  Note: '대여 이용권의 원본. PR 96에서 만든다'
+  Note: '대여 이용권의 원본'
 }
 
 Table outbox_event {
-  id uuid [pk]
-  aggregate_type varchar [note: 'PAYMENT, REFUND, RENTAL_ENTITLEMENT. NULL 미정']
-  aggregate_id bigint [note: '결제, 환불, 이용권의 식별자 (FK 없음). NULL 미정']
-  event_type varchar [note: '결제 확정, 환불 요청·거절·완료, 이용권 생성·복원·회수. NULL 미정']
-  payload json [note: '이벤트 내용. NULL 미정']
-  published_at timestamptz [note: '발행 시각. 비어 있으면 아직 보내지 않은 것이다']
-  created_at timestamptz [note: 'NULL 미정']
+  id bigint [pk, note: '보내는 순서']
+  event_id uuid [not null, unique, note: '다시 보내도 같다. 받는 쪽이 중복을 거른다']
+  event_type varchar(255) [not null, note: 'common의 EventType 가운데 주문이 보내는 7개']
+  aggregate_type varchar(255) [not null, note: 'PAYMENT, REFUND, RENTAL_ENTITLEMENT']
+  aggregate_id bigint [not null, note: '결제, 환불, 이용권의 식별자 (FK 없음)']
+  aggregate_seq bigint [not null, note: '그 대상의 몇 번째 이벤트인지. 1 이상']
+  message_key bigint [not null, note: 'Kafka 키']
+  payload jsonb [not null, note: '이벤트 본문']
+  occurred_at timestamptz [not null, note: '일이 일어난 시각']
+  attempt_count integer [not null, note: '보내지 못한 횟수. 0 이상']
+  last_error varchar(500) [note: '마지막으로 보내지 못한 이유']
+  failed_at timestamptz [note: '메시지 자체의 문제로 보내기를 멈춘 시각. 비우면 다시 보낸다']
+  created_at timestamptz [not null]
+  published_at timestamptz [note: '보낸 시각. 비어 있으면 아직 보내지 않은 것이다']
 
-  Note: '아직 없는 테이블. 다른 서비스에 보낼 이벤트 하나. 이름은 팀 확인 전 (Q28)'
+  indexes {
+    (aggregate_type, aggregate_id, aggregate_seq) [unique, name: 'uq_outbox_event_aggregate_seq']
+    id [name: 'ix_outbox_event_unpublished', note: '부분 인덱스: WHERE published_at IS NULL']
+  }
+
+  Note: '다른 서비스에 보낼 이벤트 하나'
 }
 
 // DB에 FK가 있다

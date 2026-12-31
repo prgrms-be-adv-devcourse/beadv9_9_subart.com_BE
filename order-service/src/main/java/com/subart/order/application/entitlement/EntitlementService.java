@@ -1,5 +1,6 @@
 package com.subart.order.application.entitlement;
 
+import com.subart.order.application.event.OutboxEventRecorder;
 import com.subart.order.domain.entitlement.RentalEntitlement;
 import com.subart.order.domain.entitlement.RentalEntitlementRepository;
 import com.subart.order.domain.order.OrderItem;
@@ -22,8 +23,9 @@ import java.util.Set;
 public class EntitlementService {
 
     private final RentalEntitlementRepository entitlementRepository;
+    private final OutboxEventRecorder outbox;
 
-    // 결제가 확정된 주문 항목마다 이용권을 하나 만든다. 이미 있는 항목은 건너뛴다.
+    // 결제가 확정된 주문 항목마다 이용권을 하나 만들고, content-service에 알릴 이벤트를 함께 저장한다. 이미 있는 항목은 건너뛴다.
     // 부르는 쪽이 지킬 것:
     // - 주문 항목을 PAID로 바꾼 뒤에 부른다.
     // - paidAt에는 결제의 승인 시각(PaymentConfirmedEvent의 approvedAt)을 그대로 넘긴다. 대여가 시작하는 시각이 된다.
@@ -45,5 +47,6 @@ public class EntitlementService {
             created.add(RentalEntitlement.create(item.getId(), item.getMemberId(), item.getUnitId(), paidAt, item.getEndsAt()));
         }
         entitlementRepository.saveAll(created);
+        created.forEach(outbox::recordEntitlementGranted);
     }
 }

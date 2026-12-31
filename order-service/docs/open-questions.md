@@ -47,8 +47,11 @@
 | Q38 | 여러 회차 가운데 일부 때문에 주문을 거절할 때 어느 회차인지 알려 주지 않는다. 2026-12-29에 주문 담당이 정했다 | 알려 주려면 공통 오류 형식에 담을 자리를 팀과 정해야 한다 |
 | Q39 | 주문할 때 `content-service`가 답하지 않거나 약속과 다른 값을 답하면 503 `UNIT_LOOKUP_FAILED`로 답한다. 공통 `ErrorCategory`에 `UNAVAILABLE`을 더했다. 2026-12-30에 [PR 132](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/132)의 리뷰에서 승인받아 `dev`에 들어갔다 | 없음 |
 | Q5 | 예치금 환불은 `RefundCompleted`만 보낸다. 정산이 보류 없이 완료만 받아도 안에서 보류를 걸고 바로 배분을 무효로 바꾼다. 2026-12-29에 [정산 담당이 답했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254) | 정산의 구현이 남았다. 그전에는 정산 API가 404를 준다 |
-| Q27 | 정산에는 `outbox_event`를 거쳐 Kafka 이벤트로 보낸다. Kafka가 들어오기 전에 정산의 API를 따로 호출하지 않는다. 포인트로 낸 금액도 배분 기준액에 넣는다. 이벤트의 `price`는 결제 수단과 상관없이 회차 가격 전액이다. 2026-12-29에 주문 담당이 정했다 | `outbox_event`와 Kafka는 [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다. Kafka를 쓸 곳과 토픽은 [이슈 118](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/118)에서 먼저 정의한다. 그전에는 확정된 매출이 정산에 가지 않는다. 정산은 Kafka가 들어오면 이벤트 수신을 더한다 |
+| Q27 | 정산에는 `outbox_event`를 거쳐 Kafka 이벤트로 보낸다. Kafka가 들어오기 전에 정산의 API를 따로 호출하지 않는다. 포인트로 낸 금액도 배분 기준액에 넣는다. 이벤트의 `price`는 결제 수단과 상관없이 회차 가격 전액이다. 2026-12-29에 주문 담당이 정했다 | `outbox_event`에 저장하는 것까지 만들었고 Kafka로 보내는 릴레이가 남았다. 그전에는 확정된 매출이 정산에 가지 않는다. 정산은 Kafka가 들어오면 이벤트 수신을 더한다 |
 | Q21 | 정산에 보내는 `PaymentConfirmed`에는 `paymentId`, `approvedAt`, 회차별 `orderItemId`·`creatorId`·`price`를 담는다. `memberId`, `orderId`, 매출 유형(`revenueSourceType`)은 담지 않는다. 결제 확정과 환불 이벤트의 Kafka 키는 `paymentId`다. 배분이 없으면 정산이 이벤트를 버리지 않고 다시 시도한다. 2026-12-30에 [정산 담당이 동의했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/161#issuecomment-8207731981). 환불 이벤트 세 개의 항목은 [앞서 충분하다고 답했다](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/79#issuecomment-8171686254) | 결제의 `paymentId`를 Long으로 바꿔야 한다. 저장과 전송은 `outbox_event`가 생긴 뒤에 한다. 매출 종류가 늘어나면 정산이 항목 추가를 요청한다 |
+| Q22 | 아웃박스 릴레이는 폴링으로 한다. 1초마다 보내지 않은 이벤트를 읽고, PostgreSQL의 advisory lock을 얻은 서버 한 대만 보낸다. 2026-12-31에 주문 담당이 정했다 | 릴레이와 Kafka 설정은 다음 PR에서 만든다 |
+| Q28 | 아웃박스 테이블 이름은 `outbox_event`다. content-service와 같다. 2026-12-31에 주문 담당이 정했다 | 없음 |
+| Q32 | 이용권 이벤트의 값, 토픽, 형식은 `common`의 `com.subart.common.event`를 따른다. [PR 215](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/215)로 `dev`에 들어갔다 | 없음 |
 | Q40 | 독자는 환불 요청 한 번에 여러 회차를 담을 수 있다. 주문은 회차마다 `requestRefund`를 한 번씩 호출하고, 환불 행과 정산에 보내는 이벤트도 회차마다 하나다. 2026-12-29에 주문 담당이 정했다 | 요청 API의 경로와 모양은 Q6, 일부만 환불할 수 있을 때는 Q41이다 |
 
 ## 충돌
@@ -73,14 +76,11 @@
 | Q18 | 결제 만료 30분(임의 값)과 PG 인증 유효 시간, PG 조회 주기와 `APPROVING` 대기 시간 | 결제 | 30분. 조회 주기는 없음 | |
 | Q19 | 포인트 지급률 5%(임의 값). 만료가 없어 미사용 포인트가 계속 쌓이는 것을 팀이 아는지 | 팀 | 5%, 만료 없음 | |
 | Q20 | 충전 캐시를 환불하지 않는 것이 법적으로 가능한지 (전자상거래법 청약철회) | 팀 | 환불하지 않는다 | |
-| Q22 | 아웃박스 릴레이를 폴링으로 할지 CDC로 할지 | 콘텐츠(소설) | [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)의 계획은 폴링이다 | |
-| Q23 | 결제 테이블과 `outbox_event`에서 NULL 허용이 적혀 있지 않은 컬럼. 나머지 주문 테이블은 PR 75에서 정했다 | 결제. `outbox_event`는 직접 | [결제 erd.md](payment/erd.md#컬럼)와 [주문 erd.md](order/erd.md#컬럼)에 "미정"으로 표시 | 각 테이블을 만들기 전 |
+| Q23 | 결제 테이블에서 NULL 허용이 적혀 있지 않은 컬럼. 주문 테이블은 모두 정했다 | 결제 | [결제 erd.md](payment/erd.md#컬럼)에 "미정"으로 표시 | 각 테이블을 만들기 전 |
 | Q24 | PG 승인 뒤 주문이 이미 `FAILED`라 결제 확정이 롤백됐을 때, 승인된 돈을 어떻게 처리하는지 | 결제 | 없음 | |
 | Q25 | 결제 이력에 최초 `READY`를 남기는지, `reason`을 코드 값으로 둘지 | 결제 | 없음 | |
-| Q28 | 아웃박스 테이블 이름. 설계안은 `outbox_event`, 팀 README는 `outbox_events`다 | 팀 | `outbox_event` | 4단계 전 |
 | Q30 | 환불할 때 열람을 멈추는 API. 소설 쪽 초안은 `POST /internal/contents/rentals/{rentalEntitlementId}/suspend`다. "멈춤", "이미 읽음", "열람 자격 없음"을 구분해 답하고, 다시 부르면 같은 결과를 돌려주도록 요청한다 | 콘텐츠(소설) | 가짜 구현 | 6단계 전 |
 | Q31 | 정지 요청에 답이 없을 때 얼마나 자주, 언제까지 다시 보내는지. 정지가 끝났는지를 `refund`에 어떻게 구분해 저장하는지 | 결제 | 돈을 돌려주지 않고 `REQUESTED`로 둔다 | 결제 테이블을 만들기 전 |
-| Q32 | `EntitlementGranted`, `EntitlementRestored`, `EntitlementRevoked`에 담을 값과 토픽, 형식. 제안은 [결제 spec.md](payment/spec.md#9-다른-서비스에-보내는-이벤트) 9장. 회원 식별자는 `memberId`로 적는다 | 콘텐츠(소설) | 9장의 항목 | 4단계 전 |
 | Q33 | 결제 직후 이벤트가 오지 않았고 주문의 이용권 조회도 답하지 않을 때 독자에게 무엇을 보여 줄지 | 콘텐츠(소설), 화면 | 없음 | 실제 연동 전 |
 | Q34 | `content-service`에 열람 자격이 생기기 전에 환불을 요청할 때. 제안: 잠시 뒤 다시 요청하게 하고 돈은 돌려주지 않는다. 이때 만든 `REQUESTED` 환불을 어떻게 끝낼지도 정한다 | 결제, 콘텐츠(소설) | 없음 | 6단계 전 |
 | Q35 | PG가 환불을 거절해 `EntitlementRestored`로 열람을 되돌릴 때, 멈춰서 읽지 못한 시간을 더해 줄지 | 콘텐츠(소설) | 더해 주지 않는다 | 6단계 전 |

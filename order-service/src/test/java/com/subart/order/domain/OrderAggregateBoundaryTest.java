@@ -4,6 +4,7 @@ import com.subart.order.domain.cart.CartItem;
 import com.subart.order.domain.entitlement.RentalEntitlement;
 import com.subart.order.domain.order.Order;
 import com.subart.order.domain.order.OrderItem;
+import com.subart.order.domain.outbox.OutboxEvent;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
@@ -49,7 +50,8 @@ class OrderAggregateBoundaryTest {
     private static final Map<Class<?>, Set<Class<?>>> AGGREGATES = Map.of(
         Order.class, Set.of(OrderItem.class),
         CartItem.class, Set.of(),
-        RentalEntitlement.class, Set.of());
+        RentalEntitlement.class, Set.of(),
+        OutboxEvent.class, Set.of());
 
     private static final Set<String> OBJECT_METHODS = Set.of("equals", "hashCode", "toString", "canEqual");
 

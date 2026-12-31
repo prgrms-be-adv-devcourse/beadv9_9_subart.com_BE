@@ -1,6 +1,8 @@
 package com.subart.order.application.order;
 
 import com.subart.common.error.BusinessException;
+import com.subart.common.event.EntitlementGranted;
+import com.subart.common.event.PaymentConfirmed;
 import com.subart.order.TestIds;
 import com.subart.order.application.cart.CartService;
 import com.subart.order.domain.OrderErrorCode;
@@ -15,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.IllegalTransactionStateException;
@@ -22,12 +25,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -71,6 +75,9 @@ class PaymentResultListenerTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private JsonMapper jsonMapper;
+
     @MockitoBean
     private UnitReader unitReader;
 
@@ -93,7 +100,7 @@ class PaymentResultListenerTest {
         cartService.add(otherMember, unit2);
         Long orderId = order(unit2, unit3);
 
-        publish(new PaymentConfirmedEvent(UUID.randomUUID(), orderId, approvedAt));
+        publish(new PaymentConfirmedEvent(TestIds.next(), orderId, approvedAt));
 
         assertThat(orderStatus(orderId)).isEqualTo("PAID");
         assertThat(itemStatuses(orderId)).containsExactly("PAID", "PAID");
@@ -106,18 +113,80 @@ class PaymentResultListenerTest {
     }
 
     @Test
-    @DisplayName("B2. 확정을 두 번 받아도 끝나는 시각과 이용권이 그대로고, 그 뒤에 담은 것을 지우지 않는다")
+    @DisplayName("B1. 확정되면 정산에 보낼 이벤트 하나와 이용권마다 content-service에 보낼 이벤트 하나가 저장된다")
+    void recordsEventsOfConfirmedPayment() {
+        Long orderId = order(unit2, unit3);
+        Long paymentId = TestIds.next();
+        Instant approved = approvedAt.truncatedTo(ChronoUnit.MICROS);       // DB의 정밀도에 맞춘다
+
+        publish(new PaymentConfirmedEvent(paymentId, orderId, approved));
+
+        List<PaymentConfirmed> confirmed = payloads(PaymentConfirmed.class, """
+                SELECT payload FROM outbox_event
+                WHERE event_type = 'PAYMENT_CONFIRMED' AND aggregate_type = 'PAYMENT' AND aggregate_id = ? AND aggregate_seq = 1
+                  AND message_key = aggregate_id AND published_at IS NULL
+                """, paymentId);
+        List<PaymentConfirmed.Item> items = jdbcTemplate.query("SELECT id, creator_id, price FROM order_item WHERE order_id = ? ORDER BY id",
+                (row, n) -> new PaymentConfirmed.Item(row.getLong("id"), row.getLong("creator_id"), row.getBigDecimal("price")), orderId);
+        assertThat(confirmed).singleElement().satisfies(payload -> {
+            assertThat(payload.paymentId()).isEqualTo(paymentId);
+            assertThat(payload.approvedAt()).isEqualTo(approved);
+            assertThat(payload.items()).containsExactlyInAnyOrderElementsOf(items).hasSize(2)
+                    .allSatisfy(item -> assertThat(item.price()).isEqualByComparingTo("700"));
+        });
+
+        List<EntitlementGranted> granted = payloads(EntitlementGranted.class, """
+                SELECT o.payload FROM outbox_event o JOIN rental_entitlement e ON e.id = o.aggregate_id
+                WHERE o.event_type = 'ENTITLEMENT_GRANTED' AND o.aggregate_type = 'RENTAL_ENTITLEMENT' AND o.aggregate_seq = e.event_sequence
+                  AND o.message_key = e.id AND e.member_id = ?
+                """, memberId);
+        List<EntitlementGranted> entitlements = jdbcTemplate.query("SELECT * FROM rental_entitlement WHERE member_id = ?",
+                (row, n) -> new EntitlementGranted(row.getLong("id"), row.getLong("member_id"), row.getLong("unit_id"),
+                        row.getTimestamp("starts_at").toInstant(), row.getTimestamp("ends_at").toInstant()), memberId);
+        assertThat(granted).hasSize(2).containsExactlyInAnyOrderElementsOf(entitlements);
+    }
+
+    @Test
+    @DisplayName("이벤트를 저장하지 못하면 주문, 이용권, 장바구니와 결제 쪽 변경까지 모두 롤백된다")
+    void rollsBackWhenEventIsNotRecorded() {
+        cartService.add(memberId, unit2);
+        Long orderId = order(unit2);
+        Long paymentId = TestIds.next();
+        // 같은 결제의 1번 이벤트를 먼저 넣어 유니크(uq_outbox_event_aggregate_seq)에 걸리게 한다
+        jdbcTemplate.update("""
+                INSERT INTO outbox_event (event_id, event_type, aggregate_type, aggregate_id, aggregate_seq, message_key, payload, occurred_at, attempt_count, created_at)
+                VALUES (gen_random_uuid(), 'PAYMENT_CONFIRMED', 'PAYMENT', ?, 1, 1, '{}', now(), 0, now())
+                """, paymentId);
+        Long marker = TestIds.next();
+
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            cartService.add(marker, unit2);
+            events.publishEvent(new PaymentConfirmedEvent(paymentId, orderId, approvedAt));
+        })).isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("uq_outbox_event_aggregate_seq");
+
+        assertThat(cartService.getItems(marker)).isEmpty();
+        assertThat(orderStatus(orderId)).isEqualTo("PENDING");
+        assertThat(count("SELECT count(*) FROM rental_entitlement WHERE member_id = ?", memberId)).isZero();
+        assertThat(entitlementEvents()).isZero();
+        assertThat(cartService.getItems(memberId)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("B2. 확정을 두 번 받아도 끝나는 시각, 이용권, 저장된 이벤트가 그대로고, 그 뒤에 담은 것을 지우지 않는다")
     void ignoresRepeatedConfirmation() {
         Long orderId = order(unit2);
-        publish(new PaymentConfirmedEvent(UUID.randomUUID(), orderId, approvedAt));
+        Long paymentId = TestIds.next();
+        publish(new PaymentConfirmedEvent(paymentId, orderId, approvedAt));
         cartService.add(memberId, unit2);
 
-        publish(new PaymentConfirmedEvent(UUID.randomUUID(), orderId, approvedAt.plusSeconds(10)));
+        publish(new PaymentConfirmedEvent(paymentId, orderId, approvedAt.plusSeconds(10)));
 
         assertThat(count("""
                 SELECT count(*) FROM rental_entitlement e JOIN order_item i ON i.id = e.order_item_id
                 WHERE i.order_id = ? AND e.ends_at = i.ends_at AND e.ends_at = e.starts_at + interval '72 hours'
                 """, orderId)).isEqualTo(1);
+        assertThat(paymentEvents(paymentId)).isEqualTo(1);
+        assertThat(entitlementEvents()).isEqualTo(1);
         assertThat(cartService.getItems(memberId)).hasSize(1);
     }
 
@@ -126,7 +195,7 @@ class PaymentResultListenerTest {
     void appliesFailedPayment() {
         cartService.add(memberId, unit2);
         Long orderId = order(unit2);
-        PaymentFailedEvent failed = new PaymentFailedEvent(UUID.randomUUID(), orderId);
+        PaymentFailedEvent failed = new PaymentFailedEvent(TestIds.next(), orderId);
 
         publish(failed);
         publish(failed);
@@ -138,14 +207,17 @@ class PaymentResultListenerTest {
     }
 
     @Test
-    @DisplayName("B4. 실패한 주문에 확정이 오면 예외가 나고 결제 쪽 변경까지 롤백된다")
+    @DisplayName("B4. 실패한 주문에 확정이 오면 예외가 나고 결제 쪽 변경까지 롤백된다. 이벤트도 저장되지 않는다")
     void rejectsConfirmationOfFailedOrder() {
         Long orderId = order(unit2);
-        publish(new PaymentFailedEvent(UUID.randomUUID(), orderId));
+        Long paymentId = TestIds.next();
+        publish(new PaymentFailedEvent(paymentId, orderId));
 
-        assertRejectedWithCaller(new PaymentConfirmedEvent(UUID.randomUUID(), orderId, approvedAt));
+        assertRejectedWithCaller(new PaymentConfirmedEvent(paymentId, orderId, approvedAt));
 
         assertThat(orderStatus(orderId)).isEqualTo("FAILED");
+        assertThat(paymentEvents(paymentId)).isZero();
+        assertThat(entitlementEvents()).isZero();
         assertThat(count("SELECT count(*) FROM rental_entitlement WHERE member_id = ?", memberId)).isZero();
     }
 
@@ -153,10 +225,10 @@ class PaymentResultListenerTest {
     @DisplayName("확정된 주문에 실패가 오거나 주문이 없으면 예외가 난다")
     void rejectsMismatchedEvents() {
         Long orderId = order(unit2);
-        publish(new PaymentConfirmedEvent(UUID.randomUUID(), orderId, approvedAt));
+        publish(new PaymentConfirmedEvent(TestIds.next(), orderId, approvedAt));
 
-        assertRejectedWithCaller(new PaymentFailedEvent(UUID.randomUUID(), orderId));
-        assertRejectedWithCaller(new PaymentConfirmedEvent(UUID.randomUUID(), TestIds.next(), approvedAt));
+        assertRejectedWithCaller(new PaymentFailedEvent(TestIds.next(), orderId));
+        assertRejectedWithCaller(new PaymentConfirmedEvent(TestIds.next(), TestIds.next(), approvedAt));
 
         assertThat(orderStatus(orderId)).isEqualTo("PAID");
     }
@@ -175,7 +247,7 @@ class PaymentResultListenerTest {
         });
 
         CompletableFuture<Long> second = transaction.execute(status -> {
-            events.publishEvent(new PaymentConfirmedEvent(UUID.randomUUID(), orderId, approvedAt));
+            events.publishEvent(new PaymentConfirmedEvent(TestIds.next(), orderId, approvedAt));
             CompletableFuture<Long> running = CompletableFuture.supplyAsync(() -> order(unit2, unit3));
             await(ordering);
             return running;
@@ -195,9 +267,9 @@ class PaymentResultListenerTest {
     void requiresTransaction() {
         Long orderId = order(unit2);
 
-        assertThatThrownBy(() -> events.publishEvent(new PaymentConfirmedEvent(UUID.randomUUID(), orderId, approvedAt)))
+        assertThatThrownBy(() -> events.publishEvent(new PaymentConfirmedEvent(TestIds.next(), orderId, approvedAt)))
                 .isInstanceOf(IllegalTransactionStateException.class);
-        assertThatThrownBy(() -> events.publishEvent(new PaymentFailedEvent(UUID.randomUUID(), orderId)))
+        assertThatThrownBy(() -> events.publishEvent(new PaymentFailedEvent(TestIds.next(), orderId)))
                 .isInstanceOf(IllegalTransactionStateException.class);
 
         assertThat(orderStatus(orderId)).isEqualTo("PENDING");
@@ -235,6 +307,19 @@ class PaymentResultListenerTest {
 
     private List<String> itemStatuses(Long orderId) {
         return jdbcTemplate.queryForList("SELECT status FROM order_item WHERE order_id = ?", String.class, orderId);
+    }
+
+    private long paymentEvents(Long paymentId) {
+        return count("SELECT count(*) FROM outbox_event WHERE aggregate_type = 'PAYMENT' AND aggregate_id = ?", paymentId);
+    }
+
+    // 이용권이 롤백돼도 셀 수 있게 이벤트의 본문에서 회원을 찾는다
+    private long entitlementEvents() {
+        return count("SELECT count(*) FROM outbox_event WHERE event_type = 'ENTITLEMENT_GRANTED' AND (payload ->> 'memberId')::bigint = ?", memberId);
+    }
+
+    private <T> List<T> payloads(Class<T> type, String sql, Long id) {
+        return jdbcTemplate.queryForList(sql, String.class, id).stream().map(json -> jsonMapper.readValue(json, type)).toList();
     }
 
     private long count(String sql, Long id) {

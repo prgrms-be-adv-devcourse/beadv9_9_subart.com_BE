@@ -1,10 +1,14 @@
 package com.subart.order.infrastructure;
 
+import com.subart.common.event.AggregateType;
+import com.subart.common.event.EventTopics;
+import com.subart.common.event.EventType;
 import com.subart.order.TestIds;
 import com.subart.order.domain.entitlement.RentalEntitlement;
 import com.subart.order.domain.order.OrderItem;
 import com.subart.order.domain.order.OrderItemStatus;
 import com.subart.order.domain.order.OrderStatus;
+import com.subart.order.domain.outbox.OutboxEvent;
 import jakarta.persistence.EntityManager;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +30,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -68,14 +73,22 @@ class OrderSchemaMigrationTest {
     @MethodSource("statusColumns")
     @DisplayName("CHECK 제약의 허용값이 Java enum과 같다")
     void checkConstraintMatchesEnum(String table, Enum<?>[] values) {
-        String definition = jdbcTemplate.queryForObject(
-                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = to_regclass(?) AND conname = ?",
-                String.class, table, "ck_" + table + "_status");
+        assertThat(allowedValues(table, "ck_" + table + "_status"))
+                .containsExactlyInAnyOrderElementsOf(Arrays.stream(values).map(Enum::name).toList());
+    }
 
-        List<String> allowed = QUOTED_VALUE.matcher(definition).results()
-                .map((MatchResult match) -> match.group(1))
+    // EventType에는 다른 서비스의 이벤트도 있어서 주문이 보내는 토픽의 것만 비교한다
+    @Test
+    @DisplayName("outbox_event의 CHECK 허용값이 주문이 보내는 이벤트의 종류, 대상과 같다")
+    void outboxCheckConstraintsMatchOrderEvents() {
+        List<EventType> orderEvents = Arrays.stream(EventType.values())
+                .filter(type -> Set.of(EventTopics.PAYMENT, EventTopics.ENTITLEMENT).contains(type.topic()))
                 .toList();
-        assertThat(allowed).containsExactlyInAnyOrderElementsOf(Arrays.stream(values).map(Enum::name).toList());
+
+        assertThat(allowedValues("outbox_event", "ck_outbox_event_event_type"))
+                .containsExactlyInAnyOrderElementsOf(orderEvents.stream().map(EventType::name).toList());
+        assertThat(allowedValues("outbox_event", "ck_outbox_event_aggregate_type"))
+                .containsExactlyInAnyOrderElementsOf(orderEvents.stream().map(EventType::aggregateType).map(AggregateType::name).distinct().toList());
     }
 
     static Stream<Arguments> statusColumns() {
@@ -177,6 +190,44 @@ class OrderSchemaMigrationTest {
         assertThatThrownBy(() -> jdbcTemplate.update("UPDATE rental_entitlement SET " + assignment))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining(constraint);
+    }
+
+    @Test
+    @DisplayName("같은 대상의 같은 순번 이벤트는 하나만 저장된다")
+    void rejectsSecondEventOfSameSequence() {
+        entityManager.persist(outboxEvent());
+
+        assertThatThrownBy(() -> entityManager.persist(outboxEvent()))
+                .isInstanceOf(ConstraintViolationException.class)
+                .hasMessageContaining("uq_outbox_event_aggregate_seq");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "aggregate_seq = 0, ck_outbox_event_aggregate_seq",
+            "attempt_count = -1, ck_outbox_event_attempt_count"
+    })
+    @DisplayName("1보다 작은 이벤트 순번과 0보다 작은 시도 횟수를 DB가 거부한다")
+    void rejectsInvalidOutboxEvent(String assignment, String constraint) {
+        entityManager.persist(outboxEvent());
+        entityManager.flush();
+
+        assertThatThrownBy(() -> jdbcTemplate.update("UPDATE outbox_event SET " + assignment))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining(constraint);
+    }
+
+    private OutboxEvent outboxEvent() {
+        return OutboxEvent.create(EventType.PAYMENT_CONFIRMED, 501L, 1, 501L, "{}", Instant.parse("2026-12-30T01:00:00Z"));
+    }
+
+    private List<String> allowedValues(String table, String constraint) {
+        String definition = jdbcTemplate.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = to_regclass(?) AND conname = ?",
+                String.class, table, constraint);
+        return QUOTED_VALUE.matcher(definition).results()
+                .map((MatchResult match) -> match.group(1))
+                .toList();
     }
 
     private Long insertOrderItem(String status) {
