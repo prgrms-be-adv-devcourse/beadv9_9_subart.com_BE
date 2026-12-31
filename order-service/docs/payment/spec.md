@@ -182,7 +182,7 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 | `EntitlementRestored` | `rentalEntitlementId`, 순번 | PG가 환불 거절 | 콘텐츠 |
 | `EntitlementRevoked` | `rentalEntitlementId`, 회수 시각, 순번 | 환불 완료 (카드, 예치금) | 콘텐츠 |
 
-- `PaymentConfirmed`에는 `creatorId`를 반드시 담는다. 정산이 배분받을 창작자를 이 값으로 정한다. 환불 이벤트에서는 정산이 `orderItemId`로 배분을 찾으므로 없어도 된다.
+- `PaymentConfirmed`와 환불 이벤트 세 개(`RefundRequested`, `RefundRejected`, `RefundCompleted`)에는 `creatorId`를 반드시 담는다. 정산은 `PaymentConfirmed`의 값으로 배분받을 창작자를 정하고, 환불에서는 `orderItemId`로 배분을 찾는다. 환불 이벤트의 `creatorId`는 주문이 주문 항목의 `creator_id`로 채운다.
 - `price`는 결제 수단과 상관없이 회차 가격 전액이다. 포인트로 낸 금액도 들어가고, 정산은 이 값을 배분 기준액으로 쓴다. (Q27)
 - 이용권의 시작은 결제 승인 시각, 끝은 `endsAt`이다. `content-service`는 끝나는 시각을 다시 계산하지 않는다.
 - 이벤트가 늦거나 순서가 바뀌어 올 수 있다. 콘텐츠는 이용권의 순번으로 오래된 이벤트를 버린다.
