@@ -62,7 +62,7 @@ class UserAggregateTest {
 
     @Test
     void malformedRegistrationReturnsFieldViolations() throws Exception {
-        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc().perform(post("/internal/users").contentType(MediaType.APPLICATION_JSON).content("""
             {"email":"bad@","name":"  ","phoneNumber":"010-ABCD","nickname":" "}
             """))
             .andExpect(status().isBadRequest())
@@ -74,10 +74,10 @@ class UserAggregateTest {
 
     @Test
     void registrationValidatesRequiredFieldsAndLength() throws Exception {
-        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc().perform(post("/internal/users").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc().perform(post("/internal/users").contentType(MediaType.APPLICATION_JSON).content("""
             {"email":"a@example.com","name":"%s","phoneNumber":"010-1234-5678","nickname":"닉네임"}
             """.formatted("가".repeat(256))))
             .andExpect(status().isBadRequest())
@@ -202,22 +202,21 @@ class UserAggregateTest {
     @Test
     void memberEndpointsReturnDirectDtosAndSharedProblems() throws Exception {
         var api = mvc();
-        var result = api.perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+        var result = api.perform(post("/internal/users").contentType(MediaType.APPLICATION_JSON).content("""
             {"email":"one@example.com","name":"이름","phoneNumber":"01012345678","nickname":"닉네임"}
-            """)).andExpect(status().isOk()).andExpect(jsonPath("$.id").isNumber()).andReturn();
+            """)).andExpect(status().isCreated()).andReturn();
         Long id = em.createQuery("select u.id from User u where u.email = 'one@example.com'", Long.class)
             .getSingleResult();
-        String expected = """
-            {"id":%d,"email":"one@example.com","name":"이름","phoneNumber":"01012345678"}
-            """.formatted(id);
-        content().json(expected, JsonCompareMode.STRICT).match(result);
-        api.perform(get("/users/{userId}", id)).andExpect(status().isOk())
-            .andExpect(content().json(expected, JsonCompareMode.STRICT));
+        // 서버 안에서 부르는 응답에도 이메일·이름·전화번호를 담지 않는다.
+        content().json("""
+            {"id":%d}
+            """.formatted(id), JsonCompareMode.STRICT).match(result);
+        // 회원 ID로 개인정보를 조회하던 주소는 없앴다.
+        api.perform(get("/users/{userId}", id)).andExpect(status().isNotFound());
         api.perform(get("/users/me").principal(id::toString)).andExpect(status().isOk())
             .andExpect(content().json("""
                 {"nickname":"닉네임","status":"ACTIVE"}
                 """, JsonCompareMode.STRICT));
-        expectNotFound("/users/-1", "MEMBER_NOT_FOUND", "회원을 찾을 수 없습니다.");
     }
 
     @Test

@@ -20,10 +20,6 @@ public class UserService {
         return UserInfo.from(userRepository.save(user));
     }
 
-    public UserInfo getUser(Long userId) {
-        return UserInfo.from(findUser(userId));
-    }
-
     public UserProfileInfo getMyProfile(Long userId) {
         return UserProfileInfo.from(findUser(userId));
     }
