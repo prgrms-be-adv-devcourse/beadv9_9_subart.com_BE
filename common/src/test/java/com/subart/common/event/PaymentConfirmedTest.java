@@ -1,6 +1,6 @@
-package com.subart.order.application.event;
+package com.subart.common.event;
 
-import com.subart.order.application.event.PaymentConfirmed.Item;
+import com.subart.common.event.PaymentConfirmed.Item;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

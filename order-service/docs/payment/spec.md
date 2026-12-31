@@ -170,12 +170,12 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 - **콘텐츠:** 이용권의 생성, 복원, 회수를 알린다. 이름과 담는 값은 소설 쪽 초안을 따르며 맞추기 전이다. (Q32)
 - **정산:** 매출 확정과 환불을 이벤트로 알린다. Kafka가 들어오기 전에 정산의 API를 따로 호출하지 않는다. (Q27)
 
-모든 이벤트에 고유 식별자와 발생 시각을 담는다. 받는 쪽은 식별자로 중복을 거른다. 콘텐츠와 정산은 필요한 값이 달라 이벤트를 따로 보낸다.
+토픽, 이벤트의 종류, 모든 이벤트가 쓰는 바깥 모양(`EventMessage`), 본문은 `common`의 `com.subart.common.event`에 있다. 고유 식별자, 순번, 발생 시각은 바깥 모양에 담고 아래 표의 나머지 값은 본문에 담는다. 받는 쪽은 식별자로 중복을 거른다. 콘텐츠와 정산은 필요한 값이 달라 이벤트를 따로 보낸다.
 
 | 이벤트 | 담는 값 | 보내는 때 | 받는 쪽 |
 |---|---|---|---|
 | `PaymentConfirmed` | `paymentId`, `approvedAt`(결제 승인 시각), `items`(회차별 `orderItemId`·`creatorId`·`price`) | 회차 결제 확정 (카드, 예치금) | 정산 |
-| `RefundRequested` | `refundId`, `paymentId`, `orderItemId`, `creatorId`, 발생 시각 | 카드 환불에서 열람을 멈춘 뒤 | 정산 |
+| `RefundRequested` | `refundId`, `paymentId`, `orderItemId`, `creatorId`(없을 수 있음), 발생 시각 | 카드 환불에서 열람을 멈춘 뒤 | 정산 |
 | `RefundRejected` | 위와 같음 | PG가 환불 거절 | 정산 |
 | `RefundCompleted` | 위와 같음 | 환불 완료 (카드, 예치금) | 정산 |
 | `EntitlementGranted` | `rentalEntitlementId`, `memberId`, `unitId`, `startsAt`, `endsAt`, 순번 | 회차 결제 확정. 회차마다 하나 | 콘텐츠 |
@@ -187,7 +187,7 @@ PG를 부르지 않고 트랜잭션 하나로 끝낸다.
 - 이용권의 시작은 결제 승인 시각, 끝은 `endsAt`이다. `content-service`는 끝나는 시각을 다시 계산하지 않는다.
 - 이벤트가 늦거나 순서가 바뀌어 올 수 있다. 콘텐츠는 이용권의 순번으로 오래된 이벤트를 버린다.
 - `paymentId`, `refundId`, 결제 승인 시각과 환불의 발생 시각은 결제가 내부 이벤트로 넘기고, 나머지는 주문이 채운다.
-- `PaymentConfirmed`의 본문은 아래와 같다. 식별자는 숫자(Long), 금액은 소수 둘째 자리까지의 숫자, 시각은 UTC 문자열이다. `PaymentConfirmed` 레코드와 `PaymentConfirmedTest`가 이 형식을 지킨다. 모든 이벤트에 담는 고유 식별자와 발생 시각은 공통 형식이 정해지면 더한다.
+- `PaymentConfirmed`의 본문은 아래와 같다. 식별자는 숫자(Long), 금액은 소수 둘째 자리까지의 숫자, 시각은 UTC 문자열이다. `common`의 `PaymentConfirmed` 레코드와 `PaymentConfirmedTest`가 이 형식을 지킨다.
 
   ```json
   {
