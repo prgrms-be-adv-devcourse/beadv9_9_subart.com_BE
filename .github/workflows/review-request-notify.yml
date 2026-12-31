@@ -13,27 +13,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Slack 팀 채널에 알림 보내기
+      - name: 리뷰어에게 Slack DM 보내기
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          # {"GitHub 아이디": "Slack 멤버 ID"} 형식. 없는 사람은 GitHub 아이디로 표시한다.
+          # {"GitHub 아이디": "Slack 멤버 ID"} 형식. 없는 사람에게는 보내지 않는다.
           SLACK_USER_MAP: ${{ secrets.SLACK_USER_MAP || '{}' }}
-          # {"GitHub 아이디": "이름"} 형식. 작성자는 알림이 울리지 않도록 멘션 대신 이름으로 표시한다.
+          # {"GitHub 아이디": "이름"} 형식. 없는 사람은 GitHub 아이디로 표시한다.
           SLACK_NAME_MAP: ${{ secrets.SLACK_NAME_MAP || '{}' }}
-          CHANNEL: C0CN7LM75UG
           REVIEWER: ${{ github.event.requested_reviewer.login || github.event.requested_team.name }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           NUMBER: ${{ github.event.pull_request.number }}
           TITLE: ${{ github.event.pull_request.title }}
           URL: ${{ github.event.pull_request.html_url }}
         run: |
-          payload=$(jq -n '
+          id=$(jq -rn '(env.SLACK_USER_MAP | fromjson)[env.REVIEWER] // empty')
+          if [ -z "$id" ]; then
+            echo "::warning::$REVIEWER 님이 SLACK_USER_MAP에 없어 DM을 보내지 않았습니다."
+            exit 0
+          fi
+          payload=$(jq -n --arg id "$id" '
             def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
-            (env.SLACK_USER_MAP | fromjson)[env.REVIEWER] as $id
-            | (if $id then "<@\($id)>" else env.REVIEWER | esc end) as $who
-            | ((env.SLACK_NAME_MAP | fromjson)[env.AUTHOR] // env.AUTHOR | esc) as $author
-            | {channel: env.CHANNEL, unfurl_links: false,
-               text: "\($who) 님, 리뷰 요청이 왔습니다.\n<\(env.URL)|#\(env.NUMBER) \(env.TITLE | esc)> (작성자: \($author))"}')
+            ((env.SLACK_NAME_MAP | fromjson)[env.AUTHOR] // env.AUTHOR | esc) as $author
+            | {channel: $id, unfurl_links: false,
+               text: "리뷰 요청이 왔습니다.\n<\(env.URL)|#\(env.NUMBER) \(env.TITLE | esc)> (작성자: \($author))"}')
           response=$(curl -fsS https://slack.com/api/chat.postMessage \
             -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
             -H 'Content-Type: application/json; charset=utf-8' \
