@@ -131,7 +131,7 @@ class UserAggregateTest {
             VALUES (90001, 'other@example.com', '이름', '01012345678', '닉네임', 'ACTIVE')
             """).executeUpdate();
         var controller = new CreatorController(creators);
-        var registered = controller.register(() -> "90001");
+        var registered = controller.register(90001L);
         em.flush();
         em.clear();
         assertNotEquals(90001L, registered.creatorId());
@@ -213,7 +213,7 @@ class UserAggregateTest {
             """.formatted(id), JsonCompareMode.STRICT).match(result);
         // 회원 ID로 개인정보를 조회하던 주소는 없앴다.
         api.perform(get("/users/{userId}", id)).andExpect(status().isNotFound());
-        api.perform(get("/users/me").principal(id::toString)).andExpect(status().isOk())
+        api.perform(get("/users/me").header("memberId", id)).andExpect(status().isOk())
             .andExpect(content().json("""
                 {"nickname":"닉네임","status":"ACTIVE"}
                 """, JsonCompareMode.STRICT));
@@ -222,7 +222,7 @@ class UserAggregateTest {
     @Test
     void creatorRegistrationReturnsDirectDtoAndSharedProblems() throws Exception {
         Long id = register();
-        mvc().perform(post("/creators").principal(id::toString))
+        mvc().perform(post("/creators").header("memberId", id))
             .andExpect(status().isOk())
             .andExpect(content().json("""
                 {"creatorId":%d,"active":true}
@@ -230,6 +230,23 @@ class UserAggregateTest {
         mvc().perform(post("/creators")).andExpect(status().isUnauthorized())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
+    }
+
+    @Test
+    void requesterIsIdentifiedOnlyByMemberIdHeader() throws Exception {
+        Long id = register();
+        // 게이트웨이를 거치지 않았거나 로그인하지 않은 요청에는 memberId가 없다.
+        mvc().perform(get("/users/me").principal(id::toString))
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
+        mvc().perform(get("/users/me").header("memberId", "abc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+        mvc().perform(post("/creators").header("memberId", "abc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     @Test

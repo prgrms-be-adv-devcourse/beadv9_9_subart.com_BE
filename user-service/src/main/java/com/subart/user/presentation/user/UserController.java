@@ -11,8 +11,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.security.Principal;
-
 @RestController
 @RequiredArgsConstructor
 public class UserController {
@@ -29,7 +27,9 @@ public class UserController {
     }
 
     @GetMapping("/users/me")
-    public UserProfileResponse getMyProfile(Principal principal) {
-        return UserProfileResponse.from(userService.getMyProfile(CurrentUser.id(principal)));
+    public UserProfileResponse getMyProfile(
+        @RequestHeader(name = CurrentUser.HEADER, required = false) Long memberId
+    ) {
+        return UserProfileResponse.from(userService.getMyProfile(CurrentUser.id(memberId)));
     }
 }
