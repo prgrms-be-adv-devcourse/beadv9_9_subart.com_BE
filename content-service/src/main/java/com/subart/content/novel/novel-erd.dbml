@@ -5,6 +5,7 @@
 //
 // v1.24에서 달라진 것 (2026-12-30 결정)
 //   1. 무료 회차에도 유료가 되면 받을 가격을 100원부터 1,000원까지로 적는다. 0원은 없앴다(ND-19). V20261230_12.
+//   2. 시리즈의 대표 장르는 비울 수 없다(ND-20). V20261230_13.
 // v1.23에서 달라진 것 (2026-12-30 결정)
 //   1. 시리즈 찜(novel_series_favorite)을 더했다. user-service에 두려던 것을 옮겼다(ND-10). 찜 수는 이벤트 없이 같은 트랜잭션에서 센다. 그래서 inbox_event의 허용값에서 찜 이벤트 두 개와 NOVEL_SERIES_STAT을 뺐다.
 //   2. 회차의 대여 가격은 비울 수 없다(ND-19). V20261230_10과 V20261230_11에서 바꿨다.
@@ -224,8 +225,8 @@ Table novel_series {
   owner_creator_id bigint [not null, note: '작품의 주인. user-service creator.id이며 user-service 응답의 creatorId를 넣는다. 만든 뒤에 바뀌지 않는다']
   title varchar(200) [not null, note: '작품 제목']
   description text [note: '선택. 작품 소개']
-  genre_id bigint [note: '선택. 대표 장르 하나. novel_genre.id. 새로 고를 때는 활성 장르만(domain 검증)']
-  cover_object_key varchar(255) [note: '선택. 표지(썸네일) 이미지의 파일 키. 서버가 정한다']
+  genre_id bigint [not null, note: '대표 장르 하나(ND-20). novel_genre.id. 새로 고를 때는 활성 장르만(domain 검증)']
+  cover_object_key varchar(255) [note: '선택. 표지(썸네일) 이미지의 파일 키. 서버가 정한다. 비어 있으면 기본 이미지를 보여 준다(ND-24)']
   cover_checksum_sha256 char(64) [note: '표지 파일 내용의 SHA-256. 파일 키와 함께 채운다']
   serialization_status varchar(255) [not null, note: '연재 상태. novel_serialization_status의 값: ONGOING 연재 중 / HIATUS 휴재 / COMPLETED 완결. 화면에 보여 주기만 한다']
   is_explicit boolean [not null, default: false, note: '청소년 유해 표시. 성인 확인 기능이 생기기 전에는 true인 작품의 회차를 공개하지 못한다']
@@ -258,7 +259,7 @@ Table novel_season {
   series_id bigint [not null, note: '소속 시리즈']
   season_no integer [not null, note: '시즌 번호. 시리즈 안에서 1부터 이어진다']
   title varchar(200) [note: '선택. 비어 있으면 화면이 시즌 번호로 보여 준다']
-  free_through_episode_no integer [not null, default: 1, note: '이 시즌에서 이 번호의 회차까지 무료. 시즌 1은 1 이상이라 1화가 언제나 무료다(2026-12-28 결정). 시즌 2부터는 0이면 무료 회차가 없다. NovelSeries가 검사한다']
+  free_through_episode_no integer [not null, default: 1, note: '이 시즌에서 이 번호의 회차까지 무료. 시즌 1은 1 이상이라 1화가 언제나 무료다(2026-12-28 결정). 시즌 2부터는 0이면 무료 회차가 없다. NovelSeason이 검사한다']
   created_at timestamptz [not null, note: '생성 시각']
   updated_at timestamptz [not null, note: '마지막 변경 시각']
   indexes {

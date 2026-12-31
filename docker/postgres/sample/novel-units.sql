@@ -12,8 +12,8 @@
 
 BEGIN;
 
-INSERT INTO novel_series (id, owner_creator_id, title, serialization_status, created_at, updated_at)
-VALUES (9001, 7, '달빛 여관', 'ONGOING', now(), now())
+INSERT INTO novel_series (id, owner_creator_id, title, genre_id, serialization_status, created_at, updated_at)
+VALUES (9001, 7, '달빛 여관', (SELECT id FROM novel_genre WHERE code = 'fantasy'), 'ONGOING', now(), now())
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO novel_season (id, series_id, season_no, free_through_episode_no, created_at, updated_at)

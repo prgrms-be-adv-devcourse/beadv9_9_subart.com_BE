@@ -1,6 +1,7 @@
 package com.subart.content.novel.infrastructure;
 
 import com.subart.common.money.NovelPriceLimits;
+import com.subart.content.novel.domain.NovelTitleRule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -105,7 +106,23 @@ class NovelSchemaIntegrityTest {
         assertEquals(1, jdbcTemplate.update("delete from novel_genre where code = 'cooking'"));
     }
 
-    // ---- 시리즈의 장르와 태그
+    // ---- 시리즈의 제목, 장르, 태그
+
+    @Test
+    @DisplayName("작품 제목은 자바의 한도와 같은 길이까지 받고 한 글자 더 길면 거부한다")
+    void limitsSeriesTitleLength() {
+        assertEquals(1, jdbcTemplate.update("update novel_series set title = ? where id = " + SERIES, "가".repeat(NovelTitleRule.MAX_LENGTH)));
+
+        assertThrows(DataIntegrityViolationException.class, () ->
+            jdbcTemplate.update("update novel_series set title = ? where id = " + SERIES, "가".repeat(NovelTitleRule.MAX_LENGTH + 1)));
+    }
+
+    @Test
+    @DisplayName("대표 장르를 비우면 거부한다")
+    void rejectsMissingGenre() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+            jdbcTemplate.update("update novel_series set genre_id = null where id = " + SERIES));
+    }
 
     @Test
     @DisplayName("목록에 없는 장르는 시리즈에 넣지 못한다")

@@ -1,5 +1,24 @@
-package com.subart.content.music.domain;
+package com.subart.content.common.domain;
 
+import com.subart.content.music.domain.MusicArtist;
+import com.subart.content.music.domain.MusicAudioRendition;
+import com.subart.content.music.domain.MusicAudioVersion;
+import com.subart.content.music.domain.MusicGenre;
+import com.subart.content.music.domain.MusicPlaybackEligibility;
+import com.subart.content.music.domain.MusicPlaybackGrant;
+import com.subart.content.music.domain.MusicRelease;
+import com.subart.content.music.domain.MusicReleaseTrack;
+import com.subart.content.music.domain.MusicRightsDeclaration;
+import com.subart.content.music.domain.MusicTrack;
+import com.subart.content.music.domain.MusicTrackCredit;
+import com.subart.content.music.domain.MusicTrackPriceVersion;
+import com.subart.content.novel.domain.NovelChangeHistory;
+import com.subart.content.novel.domain.NovelGenre;
+import com.subart.content.novel.domain.NovelSeason;
+import com.subart.content.novel.domain.NovelSeries;
+import com.subart.content.novel.domain.NovelTag;
+import com.subart.content.novel.domain.NovelUnit;
+import com.subart.content.novel.domain.NovelUnitVersion;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
@@ -32,24 +51,30 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// 애그리거트 경계. 음악 domain의 상태는 애그리거트 루트의 메서드로만 바뀌어야 한다.
+// 애그리거트 경계. 음악과 소설 domain의 상태는 애그리거트 루트의 메서드로만 바뀌어야 한다.
 // 밖에서 바꿀 길이 열려 있는지만 본다. setter, 그대로 내준 컬렉션과 배열, 자식 엔터티를 직접 만들거나 고치는 길,
 // 다른 애그리거트를 객체로 붙잡는 참조, 루트가 아닌 엔터티의 저장소다.
-// 애그리거트마다의 규칙(불변식)은 여기서 보지 않는다. MusicArtistTest처럼 애그리거트별 테스트가 본다.
-class MusicAggregateBoundaryTest {
+// 애그리거트마다의 규칙(불변식)은 여기서 보지 않는다. MusicArtistTest, NovelSeriesTest처럼 애그리거트별 테스트가 본다.
+class AggregateBoundaryTest {
 
-    private static final String MUSIC_PACKAGE = "com.subart.content.music";
-    private static final String DOMAIN_PACKAGE = MUSIC_PACKAGE + ".domain";
+    private static final List<String> PACKAGES = List.of("com.subart.content.music", "com.subart.content.novel");
+    private static final List<String> DOMAIN_PACKAGES = List.of("com.subart.content.music.domain", "com.subart.content.novel.domain");
 
     // 애그리거트 루트와 그 안의 엔터티. 엔터티를 새로 만들면 여기에 넣어야 이 테스트가 통과한다.
-    private static final Map<Class<?>, Set<Class<?>>> AGGREGATES = Map.of(
-        MusicGenre.class, Set.of(),
-        MusicArtist.class, Set.of(),
-        MusicTrack.class, Set.of(MusicTrackCredit.class, MusicTrackPriceVersion.class),
-        MusicAudioVersion.class, Set.of(MusicAudioRendition.class, MusicRightsDeclaration.class),
-        MusicRelease.class, Set.of(MusicReleaseTrack.class),
-        MusicPlaybackEligibility.class, Set.of(),
-        MusicPlaybackGrant.class, Set.of());
+    private static final Map<Class<?>, Set<Class<?>>> AGGREGATES = Map.ofEntries(
+        Map.entry(MusicGenre.class, Set.of()),
+        Map.entry(MusicArtist.class, Set.of()),
+        Map.entry(MusicTrack.class, Set.of(MusicTrackCredit.class, MusicTrackPriceVersion.class)),
+        Map.entry(MusicAudioVersion.class, Set.of(MusicAudioRendition.class, MusicRightsDeclaration.class)),
+        Map.entry(MusicRelease.class, Set.of(MusicReleaseTrack.class)),
+        Map.entry(MusicPlaybackEligibility.class, Set.of()),
+        Map.entry(MusicPlaybackGrant.class, Set.of()),
+        Map.entry(NovelGenre.class, Set.of()),
+        Map.entry(NovelTag.class, Set.of()),
+        Map.entry(NovelSeries.class, Set.of(NovelSeason.class)),
+        Map.entry(NovelUnit.class, Set.of()),
+        Map.entry(NovelUnitVersion.class, Set.of()),
+        Map.entry(NovelChangeHistory.class, Set.of()));
 
     private static final Set<String> OBJECT_METHODS = Set.of("equals", "hashCode", "toString", "canEqual");
 
@@ -95,7 +120,7 @@ class MusicAggregateBoundaryTest {
     }
 
     @Test
-    @DisplayName("자식 엔터티는 밖에서 만들 수도 고칠 수도 없다. 공개 생성자, 공개 팩토리, 값을 받는 공개 메서드가 없다")
+    @DisplayName("자식 엔터티는 밖에서 만들 수도 고칠 수도 없다. 공개 생성자, 공개 팩토리, 값을 받는 공개 메서드가 없다. 묻기만 하는 is 메서드는 값을 받아도 된다")
     void childrenAreCreatedAndChangedOnlyInsideAggregate() {
         List<String> violations = new ArrayList<>();
         for (Class<?> child : children()) {
@@ -108,7 +133,7 @@ class MusicAggregateBoundaryTest {
                 }
                 if (Modifier.isStatic(method.getModifiers())) {
                     violations.add(child.getSimpleName() + "." + method.getName() + "() 공개 정적 메서드가 있다");
-                } else if (method.getParameterCount() > 0 || method.getReturnType() == void.class) {
+                } else if (!isQuestion(method) && (method.getParameterCount() > 0 || method.getReturnType() == void.class)) {
                     violations.add(child.getSimpleName() + "." + method.getName() + "() 밖에서 상태를 바꿀 수 있는 공개 메서드다");
                 }
             }
@@ -215,7 +240,7 @@ class MusicAggregateBoundaryTest {
     @DisplayName("저장소는 루트에만 있다. 자식 엔터티를 따로 읽거나 저장하는 저장소가 없다")
     void repositoriesExistOnlyForRoots() {
         List<String> violations = new ArrayList<>();
-        for (Class<?> type : typesIn(MUSIC_PACKAGE)) {
+        for (Class<?> type : typesIn(PACKAGES)) {
             if (!type.isInterface()) {
                 continue;
             }
@@ -224,7 +249,7 @@ class MusicAggregateBoundaryTest {
                 if (!AGGREGATES.containsKey(managed)) {
                     violations.add(type.getSimpleName() + "가 루트가 아닌 " + (managed == null ? "알 수 없는 타입" : managed.getSimpleName()) + "의 저장소다");
                 }
-            } else if (type.getPackageName().equals(DOMAIN_PACKAGE) && type.getSimpleName().endsWith("Repository")) {   // domain의 저장소 인터페이스
+            } else if (DOMAIN_PACKAGES.contains(type.getPackageName()) && type.getSimpleName().endsWith("Repository")) {   // domain의 저장소 인터페이스
                 for (Method method : type.getDeclaredMethods()) {
                     Stream.concat(Stream.of(method.getGenericReturnType()), Arrays.stream(method.getGenericParameterTypes()))
                         .flatMap(signatureType -> classesIn(signatureType).stream())
@@ -250,7 +275,7 @@ class MusicAggregateBoundaryTest {
 
     // 엔터티, 값 객체, 엔터티의 공통 부모
     private static List<Class<?>> persistentTypes() {
-        return typesIn(DOMAIN_PACKAGE).stream()
+        return typesIn(DOMAIN_PACKAGES).stream()
             .filter(type -> type.isAnnotationPresent(Entity.class) || type.isAnnotationPresent(Embeddable.class)
                 || type.isAnnotationPresent(MappedSuperclass.class))
             .toList();
@@ -261,11 +286,11 @@ class MusicAggregateBoundaryTest {
     }
 
     private static List<Class<?>> domainTypes(Class<? extends java.lang.annotation.Annotation> annotation) {
-        return typesIn(DOMAIN_PACKAGE).stream().filter(type -> type.isAnnotationPresent(annotation)).toList();
+        return typesIn(DOMAIN_PACKAGES).stream().filter(type -> type.isAnnotationPresent(annotation)).toList();
     }
 
-    // 패키지와 그 아래의 모든 타입. 인터페이스와 추상 클래스도 넣는다
-    private static List<Class<?>> typesIn(String basePackage) {
+    // 패키지들과 그 아래의 모든 타입. 인터페이스와 추상 클래스도 넣는다
+    private static List<Class<?>> typesIn(List<String> basePackages) {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false) {
             @Override
             protected boolean isCandidateComponent(AnnotatedBeanDefinition definition) {
@@ -273,19 +298,25 @@ class MusicAggregateBoundaryTest {
             }
         };
         scanner.addIncludeFilter((reader, factory) -> true);
-        return scanner.findCandidateComponents(basePackage).stream()
+        return basePackages.stream()
+            .flatMap(basePackage -> scanner.findCandidateComponents(basePackage).stream())
             .map(BeanDefinition::getBeanClassName)
             .filter(name -> !name.endsWith("package-info"))
-            .<Class<?>>map(MusicAggregateBoundaryTest::load)
+            .<Class<?>>map(AggregateBoundaryTest::load)
             .toList();
     }
 
     private static Class<?> load(String name) {
         try {
-            return Class.forName(name, false, MusicAggregateBoundaryTest.class.getClassLoader());
+            return Class.forName(name, false, AggregateBoundaryTest.class.getClassLoader());
         } catch (ClassNotFoundException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    // 예: NovelSeason.isFree(회차 번호). 참인지 거짓인지만 답한다
+    private static boolean isQuestion(Method method) {
+        return method.getName().startsWith("is") && method.getReturnType() == boolean.class;
     }
 
     private static List<Field> instanceFields(Class<?> type) {

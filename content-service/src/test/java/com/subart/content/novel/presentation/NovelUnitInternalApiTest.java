@@ -65,8 +65,8 @@ class NovelUnitInternalApiTest {
     @BeforeEach
     void insertUnits() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
-        jdbcTemplate.update("insert into novel_series (id, owner_creator_id, title, serialization_status, created_at, updated_at)"
-            + " values (101, 7, '달빛 여관', 'ONGOING', now(), now())");
+        jdbcTemplate.update("insert into novel_series (id, owner_creator_id, title, genre_id, serialization_status, created_at, updated_at)"
+            + " values (101, 7, '달빛 여관', 1, 'ONGOING', now(), now())");
         jdbcTemplate.update("insert into novel_season (id, series_id, season_no, free_through_episode_no, created_at, updated_at)"
             + " values (201, 101, 1, 1, now(), now()), (202, 101, 2, 0, now(), now())");
         insertUnit(FREE, SEASON_1, 1, "500");
