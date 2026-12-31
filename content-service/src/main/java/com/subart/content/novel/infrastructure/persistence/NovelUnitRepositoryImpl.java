@@ -10,7 +10,7 @@ import java.util.List;
 // domain의 NovelUnitRepository를 Spring Data JPA로 구현한다.
 @Repository
 @RequiredArgsConstructor
-class NovelUnitRepositoryAdapter implements NovelUnitRepository {
+class NovelUnitRepositoryImpl implements NovelUnitRepository {
 
     private final NovelUnitJpaRepository novelUnitJpaRepository;
 
