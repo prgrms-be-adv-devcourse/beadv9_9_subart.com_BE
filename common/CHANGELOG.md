@@ -6,6 +6,10 @@
 - MINOR: 새로 더하기만 했다
 - PATCH: 쓰는 서비스가 달라질 것이 없다
 
+## 0.7.0 (2026-12-31)
+
+- `NovelPriceLimits`를 더했다. 소설 회차의 대여 가격 한도(100~1,000원)이고 할인하기 전의 가격이다. content-service가 가격을 만들 때 쓴다.
+
 ## 0.6.0 (2026-12-30)
 
 - Kafka 이벤트의 토픽, 종류, 공통 모양, 본문을 `event`에 더했다. `PaymentConfirmed`는 order-service에 있던 것을 옮겼다.
