@@ -271,6 +271,38 @@ class UserAggregateTest {
         assertEquals(com.subart.user.domain.user.UserStatus.ACTIVE, service.getMyProfile(id).status());
     }
 
+    @Test
+    void creatorRoleChangesKeepAdminRole() {
+        Long id = register();
+        makeAdmin(id);
+        creators.register(id);
+        em.flush();
+        em.clear();
+        User both = users.findById(id).orElseThrow();
+        assertEquals(java.util.Set.of(Role.USER, Role.CREATOR, Role.ADMIN), both.rolesSnapshot());
+
+        creators.endQualification(id);
+        em.flush();
+        em.clear();
+        assertEquals(java.util.Set.of(Role.USER, Role.ADMIN), users.findById(id).orElseThrow().rolesSnapshot());
+    }
+
+    @Test
+    void rolesWithoutMemberRoleAreRejected() {
+        Long id = register();
+        em.flush();
+        assertThrows(RuntimeException.class, () -> em.createNativeQuery(
+                "UPDATE users SET roles = ARRAY['ADMIN'] WHERE id = ?1")
+            .setParameter(1, id).executeUpdate());
+    }
+
+    private void makeAdmin(Long id) {
+        em.flush();
+        em.createNativeQuery("UPDATE users SET roles = ARRAY['USER', 'ADMIN'] WHERE id = ?1")
+            .setParameter(1, id).executeUpdate();
+        em.clear();
+    }
+
     private void withdraw(Long id) {
         em.flush();
         em.createNativeQuery("UPDATE users SET status = 'WITHDRAWN' WHERE id = ?1")
