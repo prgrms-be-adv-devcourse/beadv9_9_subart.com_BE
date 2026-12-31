@@ -1,6 +1,10 @@
 package com.subart.content.music.infrastructure;
 
+import com.subart.common.event.ServiceName;
 import com.subart.content.common.domain.AiDisclosure;
+import com.subart.content.common.domain.InboxConsumer;
+import com.subart.content.common.domain.InboxEventType;
+import com.subart.content.common.domain.InboxStatus;
 import com.subart.content.music.domain.Currency;
 import com.subart.content.music.domain.MusicAudioRejectionReason;
 import com.subart.content.music.domain.MusicAudioVersionStatus;
@@ -159,6 +163,10 @@ class MusicSchemaMigrationTest {
         columns.put("novel_change_history.target_type", NovelHistoryTarget.class);
         columns.put("novel_change_history.action", NovelHistoryAction.class);
         columns.put("novel_change_history.actor_type", NovelHistoryActor.class);
+        columns.put("inbox_event.consumer", InboxConsumer.class);
+        columns.put("inbox_event.source_service", ServiceName.class);
+        columns.put("inbox_event.event_type", InboxEventType.class);
+        columns.put("inbox_event.status", InboxStatus.class);
         return columns;
     }
 

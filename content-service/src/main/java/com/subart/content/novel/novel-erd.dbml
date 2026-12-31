@@ -161,7 +161,6 @@ Enum inbox_consumer {
 
 Enum inbox_event_type {
   ENTITLEMENT_GRANTED [note: '대여나 소장이 생김']
-  ENTITLEMENT_REFUND_REQUESTED [note: '환불을 요청함. 지금 설계에서는 음악만 받는다']
   ENTITLEMENT_RESTORED [note: '환불이 실패해 되돌림']
   ENTITLEMENT_REVOKED [note: '환불이 끝나 회수함']
 }
@@ -173,10 +172,8 @@ Enum api_call_target {
 }
 
 Enum inbox_status {
-  RECEIVED [note: '받아서 적었고 아직 반영하지 않음']
   APPLIED [note: '업무 데이터에 반영함']
   IGNORED [note: '순번이 늦었거나 이미 반영돼 반영하지 않음']
-  FAILED [note: '반영하다 실패함. 다시 시도한다']
 }
 
 Enum api_call_direction {
@@ -549,30 +546,24 @@ Table inbox_event {
   event_id uuid [not null, note: '받은 이벤트의 번호. 보낸 서비스의 outbox_event.event_id']
   consumer varchar(255) [not null, note: '이벤트를 받아 처리하는 우리 코드가 적는 자기 이름. inbox_consumer의 값: NOVEL_READING_ELIGIBILITY 소설 열람 자격에 반영 / MUSIC_PLAYBACK_ELIGIBILITY 음악 재생 자격에 반영']
   source_service varchar(255) [not null, note: '보낸 서비스. 메시지에 담겨 온 이름을 옮겨 적는다. service_name의 값']
-  event_type varchar(255) [not null, note: '이벤트의 종류. 우리가 처리하는 것만 저장한다. inbox_event_type의 값: ENTITLEMENT_GRANTED 대여나 소장이 생김 / ENTITLEMENT_REFUND_REQUESTED 환불을 요청함 / ENTITLEMENT_RESTORED 환불이 실패해 되돌림 / ENTITLEMENT_REVOKED 환불이 끝나 회수함']
+  event_type varchar(255) [not null, note: '이벤트의 종류. 우리가 처리하는 것만 저장한다. inbox_event_type의 값: ENTITLEMENT_GRANTED 대여나 소장이 생김 / ENTITLEMENT_RESTORED 환불이 실패해 되돌림 / ENTITLEMENT_REVOKED 환불이 끝나 회수함']
   aggregate_id bigint [not null, note: '발행 쪽 애그리거트 식별자']
   aggregate_seq bigint [not null, note: '발행 쪽 애그리거트별 순번']
   payload jsonb [not null, note: '받은 본문. 다시 반영하거나 원인을 찾을 때 본다']
   correlation_id uuid [note: '발행 쪽이 준 요청 번호. 없을 수 있다']
-  status varchar(255) [not null, note: '처리 결과. inbox_status의 값: RECEIVED 받아서 적음 / APPLIED 반영함 / IGNORED 버림 / FAILED 실패']
-  attempt_count integer [not null, default: 0, note: '반영을 시도한 횟수']
-  last_error varchar(500) [note: '마지막 실패 이유']
-  received_at timestamptz [not null, note: '수신 시각']
-  processed_at timestamptz [note: '반영하거나 버리기로 한 시각']
+  status varchar(255) [not null, note: '처리 결과. inbox_status의 값: APPLIED 반영함 / IGNORED 버림']
+  received_at timestamptz [not null, note: '받아서 처리한 시각']
   indexes {
     (event_id, consumer) [unique, name: 'uq_inbox_event_event_consumer', note: '같은 이벤트를 한 번만 반영한다']
-    (status, received_at) [name: 'ix_inbox_event_status_received', note: '처리하지 못한 이벤트 조회']
     correlation_id [name: 'ix_inbox_event_correlation']
   }
   checks {
     `consumer IN ('NOVEL_READING_ELIGIBILITY', 'MUSIC_PLAYBACK_ELIGIBILITY')` [name: 'ck_inbox_event_consumer']
-    `source_service IN ('USER_SERVICE', 'CONTENT_SERVICE', 'ORDER_SERVICE', 'PAYMENT_SERVICE', 'SETTLEMENT_SERVICE', 'POLICY_SERVICE', 'CONSUMPTION_SERVICE', 'NOTIFICATION_SERVICE')` [name: 'ck_inbox_event_source_service']
-    `event_type IN ('ENTITLEMENT_GRANTED', 'ENTITLEMENT_REFUND_REQUESTED', 'ENTITLEMENT_RESTORED', 'ENTITLEMENT_REVOKED')` [name: 'ck_inbox_event_event_type']
-    `(status IN ('APPLIED', 'IGNORED')) = (processed_at IS NOT NULL)` [name: 'ck_inbox_event_processed']
-    `attempt_count >= 0` [name: 'ck_inbox_event_attempt_count']
-    `status IN ('RECEIVED', 'APPLIED', 'IGNORED', 'FAILED')` [name: 'ck_inbox_event_status']
+    `source_service IN ('CONTENT_SERVICE', 'ORDER_SERVICE')` [name: 'ck_inbox_event_source_service']
+    `event_type IN ('ENTITLEMENT_GRANTED', 'ENTITLEMENT_RESTORED', 'ENTITLEMENT_REVOKED')` [name: 'ck_inbox_event_event_type']
+    `status IN ('APPLIED', 'IGNORED')` [name: 'ck_inbox_event_status']
   }
-  Note: '용어: 수신 이벤트(InboxEvent). 같은 이벤트를 두 번 받아도 한 번만 반영하는 기록. 업무 반영과 같은 트랜잭션으로 저장한다. 음악과 소설이 같은 이벤트를 각자 처리할 수 있어 UNIQUE에 consumer를 넣었다. event_id만으로 막으면 한쪽이 처리한 이벤트를 다른 쪽이 이미 처리한 것으로 보고 건너뛴다.'
+  Note: '용어: 수신 이벤트(InboxEvent). 같은 이벤트를 두 번 받아도 한 번만 반영하는 기록. 업무 반영과 같은 트랜잭션으로 저장한다. 처리하지 못한 이벤트는 남지 않는다. 다시 시도와 보관은 Kafka의 .retry, .dlt 토픽이 맡는다. 음악과 소설이 같은 이벤트를 각자 처리할 수 있어 UNIQUE에 consumer를 넣었다. event_id만으로 막으면 한쪽이 처리한 이벤트를 다른 쪽이 이미 처리한 것으로 보고 건너뛴다.'
 }
 
 Table api_call_log {
