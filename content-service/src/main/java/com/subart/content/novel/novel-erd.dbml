@@ -6,6 +6,7 @@
 // v1.24에서 달라진 것 (2026-12-30 결정)
 //   1. 무료 회차에도 유료가 되면 받을 가격을 100원부터 1,000원까지로 적는다. 0원은 없앴다(ND-19). V20261230_12.
 //   2. 시리즈의 대표 장르는 비울 수 없다(ND-20). V20261230_13.
+//   3. 예약 시각은 예약 중일 때만 있고, 원고의 글자 수는 1 이상이다. V20261230_14.
 // v1.23에서 달라진 것 (2026-12-30 결정)
 //   1. 시리즈 찜(novel_series_favorite)을 더했다. user-service에 두려던 것을 옮겼다(ND-10). 찜 수는 이벤트 없이 같은 트랜잭션에서 센다. 그래서 inbox_event의 허용값에서 찜 이벤트 두 개와 NOVEL_SERIES_STAT을 뺐다.
 //   2. 회차의 대여 가격은 비울 수 없다(ND-19). V20261230_10과 V20261230_11에서 바꿨다.
@@ -50,7 +51,7 @@ Enum ai_disclosure {
 
 Enum novel_publication_status {
   DRAFT [note: '작성 중. 작가만 본다']
-  SCHEDULED [note: '공개를 예약함. publish_at에 PUBLISHED로 바뀐다']
+  SCHEDULED [note: '공개를 예약함. scheduled_at에 PUBLISHED로 바뀐다']
   PUBLISHED [note: '공개됨. 무료로 읽거나 대여할 수 있다']
   HIDDEN [note: '작가가 내림. 목록과 새 대여에서 빠진다']
   TAKEN_DOWN [note: '관리자가 중단함. 아무도 새로 읽지 못한다. 신고 기능과 함께 쓴다']
@@ -283,7 +284,7 @@ Table novel_unit {
   rental_price_amount numeric(19,2) [not null, note: '대여 가격(원). 값 객체 Money로 다룬다. 100원부터 1,000원까지, 원 단위(POL-12). 무료 회차에도 유료가 되면 받을 가격을 적는다. 작성 중인 회차도 비울 수 없다(ND-19). 바꾼 기록은 novel_change_history에 남고, 주문한 때의 가격은 order-service가 주문 항목에 복사한다']
   status varchar(255) [not null, note: '게시 상태. novel_publication_status의 값: DRAFT 작성 중 / SCHEDULED 공개 예약 / PUBLISHED 공개 / HIDDEN 작가가 내림 / TAKEN_DOWN 관리자가 중단']
   published_version_id bigint [note: '독자가 읽는 버전. 예약 상태면 공개될 버전. DRAFT일 때만 비어 있다']
-  publish_at timestamptz [note: '예약한 공개 시각. SCHEDULED면 필수']
+  scheduled_at timestamptz [note: '마지막으로 예약한 공개 시각. SCHEDULED이면 반드시 있다. 공개하거나 예약을 취소해도 지우지 않는다. 실제로 공개된 시각은 published_at이다']
   published_at timestamptz [note: '처음 공개된 시각. 다시 공개해도 바뀌지 않는다']
   event_sequence bigint [not null, default: 0, note: '이 회차가 보낸 이벤트의 마지막 순번. NovelUnit이 이벤트를 만들 때 스스로 1을 올리고 그 값을 outbox_event.aggregate_seq에 쓴다']
   revision bigint [not null, default: 0, note: '고칠 때마다 1 늘어나는 번호(JPA @Version). 두 곳에서 동시에 고치면 나중 요청을 거절한다']
@@ -291,7 +292,7 @@ Table novel_unit {
   updated_at timestamptz [not null, note: '마지막 변경 시각']
   indexes {
     (season_id, episode_no) [unique, name: 'uq_novel_unit_season_episode_no', note: '한 시즌에서 같은 번호를 두 번 쓰지 못한다. 시즌의 회차 목록에도 쓴다']
-    publish_at [name: 'ix_novel_unit_publish_at', note: '예약 공개 작업이 공개할 회차를 찾는다. 실제 마이그레이션은 WHERE status = SCHEDULED 부분 인덱스']
+    scheduled_at [name: 'ix_novel_unit_scheduled_at', note: '예약 공개 작업이 공개할 회차를 찾는다. 실제 마이그레이션은 WHERE status = SCHEDULED 부분 인덱스']
   }
   checks {
     `episode_no > 0` [name: 'ck_novel_unit_episode_no']
@@ -301,7 +302,7 @@ Table novel_unit {
     `rental_price_amount = trunc(rental_price_amount)` [name: 'ck_novel_unit_rental_price_whole_won']
     `(status = 'DRAFT') = (published_version_id IS NULL)` [name: 'ck_novel_unit_published_version']
     `(status IN ('DRAFT', 'SCHEDULED')) = (published_at IS NULL)` [name: 'ck_novel_unit_published_at']
-    `status <> 'SCHEDULED' OR publish_at IS NOT NULL` [name: 'ck_novel_unit_publish_at']
+    `status <> 'SCHEDULED' OR scheduled_at IS NOT NULL` [name: 'ck_novel_unit_scheduled_at']
     `status IN ('DRAFT', 'SCHEDULED', 'PUBLISHED', 'HIDDEN', 'TAKEN_DOWN')` [name: 'ck_novel_unit_status']
   }
   Note: '용어: 회차(NovelUnit). 공개·대여·환불의 단위. 다른 서비스가 가리키므로 공개한 뒤에는 지우지 않고 내린다(BR-N15).'
@@ -316,7 +317,7 @@ Table novel_unit_version {
   source_size_bytes bigint [not null, note: '파일 크기(바이트). 본문을 내려줄 때 전체 크기를 알리고, 저장이 중간에 끊기지 않았는지 비교한다']
   epub_version varchar(8) [not null, note: 'EPUB 규격 판. 파일에서 읽는다(예: 3.0, 2.0). 뷰어가 어떻게 열지 정할 때 쓴다']
   inspector_version varchar(20) [not null, note: '검사한 규칙의 판. 검사를 강화한 뒤 옛 규칙으로 통과한 파일을 골라 다시 검사할 때 쓴다']
-  character_count integer [not null, note: '서버가 EPUB에서 센 본문 글자 수(공백 포함)']
+  character_count integer [not null, note: '서버가 EPUB에서 센 본문 글자 수(공백 포함). 1 이상']
   ai_disclosure varchar(255) [not null, note: '이 원고의 AI 창작물 표시. ai_disclosure의 값: DECLARED_AI AI 사용을 표시함 / NOT_DECLARED 표시하지 않음']
   created_at timestamptz [not null, note: '생성 시각']
   indexes {
@@ -328,7 +329,7 @@ Table novel_unit_version {
     `version_no > 0` [name: 'ck_novel_unit_version_no']
     `source_checksum_sha256 ~ '^[0-9a-f]{64}$'` [name: 'ck_novel_unit_version_checksum']
     `source_size_bytes > 0` [name: 'ck_novel_unit_version_size']
-    `character_count >= 0` [name: 'ck_novel_unit_version_character_count']
+    `character_count > 0` [name: 'ck_novel_unit_version_character_count']
     `ai_disclosure IN ('DECLARED_AI', 'NOT_DECLARED')` [name: 'ck_novel_unit_version_ai_disclosure']
   }
   Note: '용어: 회차 버전(NovelUnitVersion). 회차와 별개의 애그리거트다. 저장한 뒤 바뀌지 않고 계속 쌓이는 기록이라 회차(NovelUnit) 안에 넣지 않는다. 회차와는 id로만 가리킨다. EPUB 원고의 개정본. 검사를 통과한 파일만 버전이 된다. 고치지 않고 새 버전을 더한다. 새 버전을 저장해도 공개 버전은 작가가 바꿀 때만 바뀐다(BR-N12).'
