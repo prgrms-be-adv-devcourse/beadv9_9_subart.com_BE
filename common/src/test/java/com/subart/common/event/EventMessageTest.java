@@ -6,7 +6,9 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,6 +44,39 @@ class EventMessageTest {
                 """;
 
         assertEquals(expected.replaceAll("\\s", ""), jsonMapper.writeValueAsString(message));
+    }
+
+    // 주문이 만드는 메시지 전체와 정산이 읽는 방법을 함께 본다. 결제 확정의 항목은 최상위가 아니라 payload 안에 있다
+    @Test
+    @DisplayName("결제 확정이 정한 JSON으로 나가고, 받는 쪽이 payload를 읽으면 보낸 값과 같다")
+    void paymentConfirmedGoesInPayload() {
+        PaymentConfirmed sent = new PaymentConfirmed(501L, Instant.parse("2026-12-30T01:00:00Z"),
+                List.of(new PaymentConfirmed.Item(901L, 77L, new BigDecimal("500.00"))));
+
+        String json = jsonMapper.writeValueAsString(EventMessage.of(EventType.PAYMENT_CONFIRMED, EVENT_ID,
+                ServiceName.ORDER_SERVICE, 501L, 1, OCCURRED_AT, null, sent));
+
+        String expected = """
+                {
+                  "eventId": "6f0f6d0e-3f0a-4b57-9d0e-2f1c8a7b5e11",
+                  "eventType": "PAYMENT_CONFIRMED",
+                  "source": "ORDER_SERVICE",
+                  "aggregateType": "PAYMENT",
+                  "aggregateId": 501,
+                  "sequence": 1,
+                  "occurredAt": "2026-12-30T09:00:02Z",
+                  "correlationId": null,
+                  "payload": {
+                    "paymentId": 501,
+                    "approvedAt": "2026-12-30T01:00:00Z",
+                    "items": [ { "orderItemId": 901, "creatorId": 77, "price": 500.00 } ]
+                  }
+                }
+                """;
+        assertEquals(expected.replaceAll("\\s", ""), json);
+
+        EventMessage<JsonNode> received = jsonMapper.readValue(json, new TypeReference<>() { });
+        assertEquals(sent, jsonMapper.treeToValue(received.payload(), PaymentConfirmed.class));
     }
 
     @Test
