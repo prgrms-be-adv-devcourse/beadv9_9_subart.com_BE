@@ -1,4 +1,4 @@
-package com.subart.user.domain;
+package com.subart.user.domain.user;
 
 public enum UserStatus {
     ACTIVE,

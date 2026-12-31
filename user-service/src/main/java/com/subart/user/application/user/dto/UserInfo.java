@@ -1,6 +1,6 @@
-package com.subart.user.application.dto;
+package com.subart.user.application.user.dto;
 
-import com.subart.user.domain.User;
+import com.subart.user.domain.user.User;
 
 public record UserInfo(Long id, String email, String name, String phoneNumber) {
     public static UserInfo from(User user) {

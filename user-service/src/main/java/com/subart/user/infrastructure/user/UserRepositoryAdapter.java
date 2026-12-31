@@ -1,7 +1,7 @@
-package com.subart.user.infrastructure;
+package com.subart.user.infrastructure.user;
 
-import com.subart.user.domain.User;
-import com.subart.user.domain.UserRepository;
+import com.subart.user.domain.user.User;
+import com.subart.user.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -20,6 +20,11 @@ public class UserRepositoryAdapter implements UserRepository {
     @Override
     public Optional<User> findById(Long id) {
         return jpaRepository.findById(id);
+    }
+
+    @Override
+    public Optional<User> findByIdForUpdate(Long id) {
+        return jpaRepository.findByIdForUpdate(id);
     }
 
     @Override

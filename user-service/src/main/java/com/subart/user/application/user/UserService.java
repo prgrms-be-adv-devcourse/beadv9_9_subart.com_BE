@@ -1,11 +1,12 @@
-package com.subart.user.application;
+package com.subart.user.application.user;
 
-import com.subart.user.application.dto.RegisterUserCommand;
-import com.subart.user.application.dto.UserInfo;
-import com.subart.user.application.dto.UserProfileInfo;
+import com.subart.user.application.user.dto.RegisterUserCommand;
+import com.subart.user.application.user.dto.UserInfo;
+import com.subart.user.application.user.dto.UserProfileInfo;
 import com.subart.user.common.exception.EntityNotFoundException;
-import com.subart.user.domain.User;
-import com.subart.user.domain.UserRepository;
+import com.subart.user.common.exception.ErrorCode;
+import com.subart.user.domain.user.User;
+import com.subart.user.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +30,6 @@ public class UserService {
 
     private User findUser(Long userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new EntityNotFoundException("회원을 찾을 수 없습니다."));
+            .orElseThrow(() -> new EntityNotFoundException(ErrorCode.MEMBER_NOT_FOUND));
     }
 }

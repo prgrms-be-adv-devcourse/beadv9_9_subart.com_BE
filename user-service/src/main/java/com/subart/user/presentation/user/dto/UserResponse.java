@@ -1,6 +1,6 @@
-package com.subart.user.presentation.dto;
+package com.subart.user.presentation.user.dto;
 
-import com.subart.user.application.dto.UserInfo;
+import com.subart.user.application.user.dto.UserInfo;
 
 public record UserResponse(
         Long id,
