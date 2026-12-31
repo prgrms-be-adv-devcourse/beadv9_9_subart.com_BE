@@ -1123,7 +1123,7 @@ components:
           example: 7
         price:
           type: number
-          description: 대여 가격(원). 언제나 있다. 무료 회차는 0원이고, 팔고 있으면 0보다 크다
+          description: 대여 가격(원). 언제나 있고 100원 이상 1,000원 이하다. 무료 회차의 가격은 유료가 되면 받을 값이다
           example: 700.0
         durationSeconds:
           type: integer

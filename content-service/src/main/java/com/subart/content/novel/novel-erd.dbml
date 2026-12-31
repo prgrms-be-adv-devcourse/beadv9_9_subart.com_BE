@@ -1,11 +1,13 @@
-// Subart v1.23 · 10 소설 도메인 보기 · 2026-12-30
+// Subart v1.24 · 10 소설 도메인 보기 · 2026-12-30
 // 소설 ERD의 원본이다. 소설의 테이블을 바꾸면 이 파일을 고친다. 기획서에는 이 파일의 사본을 넣는다.
 // content-service(subart_content)의 소설 테이블과 함께 쓰는 기록 테이블(outbox_event, inbox_event, api_call_log)을 모은 파일이다.
 // 보는 법: https://dbdiagram.io 에 붙여 넣는다.
 //
+// v1.24에서 달라진 것 (2026-12-30 결정)
+//   1. 무료 회차에도 유료가 되면 받을 가격을 100원부터 1,000원까지로 적는다. 0원은 없앴다(ND-19). V20261230_12.
 // v1.23에서 달라진 것 (2026-12-30 결정)
 //   1. 시리즈 찜(novel_series_favorite)을 더했다. user-service에 두려던 것을 옮겼다(ND-10). 찜 수는 이벤트 없이 같은 트랜잭션에서 센다. 그래서 inbox_event의 허용값에서 찜 이벤트 두 개와 NOVEL_SERIES_STAT을 뺐다.
-//   2. 회차의 대여 가격은 비울 수 없고 무료 회차는 0원이다(ND-19). V20261230_10과 V20261230_11에서 바꿨다.
+//   2. 회차의 대여 가격은 비울 수 없다(ND-19). V20261230_10과 V20261230_11에서 바꿨다.
 // v1.22에서 달라진 것 (2026-12-30 결정)
 //   1. 이벤트의 번호는 uuid로 둔다. 서비스마다 1부터 매기면 서로 겹치기 때문이다. outbox_event와 inbox_event도 기본 키는 id(bigint)이고, 이벤트의 번호는 겹칠 수 없는 컬럼(event_id)이다.
 //   2. novel_change_history.target_code를 뺀다. 장르와 태그에도 id가 있어 target_id로 가리킨다.
@@ -28,10 +30,10 @@
 // novel_reading_eligibility의 원본은 order-service에 있고 이벤트로만 고친다. 작가 필명과 회원 표시 이름은 저장하지 않고 API로 묻는다. 회차의 대여 가격은 novel_unit에 있다.
 // 데이터 변경, 이벤트 송수신, 다른 서비스와 주고받은 API는 DB에 기록하고 지우지 않는다(2026-12-28 결정). 독자의 조회는 서버 로그에 둔다.
 
-Project subart_v1_23_novel {
+Project subart_v1_24_novel {
   database_type: 'PostgreSQL'
   Note: '''
-  Subart v1.23 소설 도메인. 소설 소유 15개 테이블 + 음악과 함께 쓰는 기록 테이블 3개, 외부 참조 10개.
+  Subart v1.24 소설 도메인. 소설 소유 15개 테이블 + 음악과 함께 쓰는 기록 테이블 3개, 외부 참조 10개.
   시리즈 > 시즌 > 회차 > 회차 버전. 독자가 읽는 본문은 언제나 공개된 버전 하나다.
   애그리거트: NovelSeries(NovelSeason 포함) / NovelUnit / NovelUnitVersion(회차와 별개, 추가만) / NovelReadingEligibility / NovelComment(회차 또는 시리즈) / NovelSeriesReview / NovelSeriesFavorite / NovelBannerPlacement.
   기준 정보: NovelGenre, NovelTag. 집계: NovelSeriesStat. 이력: NovelChangeHistory.
@@ -277,7 +279,7 @@ Table novel_unit {
   title varchar(200) [not null, note: '회차 제목']
   thumbnail_object_key varchar(255) [note: '선택. 회차 썸네일의 파일 키. 비어 있으면 작품 표지를 보여 준다']
   thumbnail_checksum_sha256 char(64) [note: '썸네일 파일 내용의 SHA-256. 파일 키와 함께 채운다']
-  rental_price_amount numeric(19,2) [not null, note: '대여 가격(원). 값 객체 Money로 다룬다. 유료 회차는 100원부터 1,000원까지, 원 단위(POL-12). 무료 회차는 0원. 작성 중인 회차도 비울 수 없다(2026-12-30 결정). 바꾼 기록은 novel_change_history에 남고, 주문한 때의 가격은 order-service가 주문 항목에 복사한다']
+  rental_price_amount numeric(19,2) [not null, note: '대여 가격(원). 값 객체 Money로 다룬다. 100원부터 1,000원까지, 원 단위(POL-12). 무료 회차에도 유료가 되면 받을 가격을 적는다. 작성 중인 회차도 비울 수 없다(ND-19). 바꾼 기록은 novel_change_history에 남고, 주문한 때의 가격은 order-service가 주문 항목에 복사한다']
   status varchar(255) [not null, note: '게시 상태. novel_publication_status의 값: DRAFT 작성 중 / SCHEDULED 공개 예약 / PUBLISHED 공개 / HIDDEN 작가가 내림 / TAKEN_DOWN 관리자가 중단']
   published_version_id bigint [note: '독자가 읽는 버전. 예약 상태면 공개될 버전. DRAFT일 때만 비어 있다']
   publish_at timestamptz [note: '예약한 공개 시각. SCHEDULED면 필수']
@@ -294,7 +296,7 @@ Table novel_unit {
     `episode_no > 0` [name: 'ck_novel_unit_episode_no']
     `(thumbnail_object_key IS NULL) = (thumbnail_checksum_sha256 IS NULL)` [name: 'ck_novel_unit_thumbnail_pair']
     `thumbnail_checksum_sha256 ~ '^[0-9a-f]{64}$'` [name: 'ck_novel_unit_thumbnail_checksum']
-    `rental_price_amount = 0 OR rental_price_amount BETWEEN 100 AND 1000` [name: 'ck_novel_unit_rental_price_range']
+    `rental_price_amount BETWEEN 100 AND 1000` [name: 'ck_novel_unit_rental_price_range']
     `rental_price_amount = trunc(rental_price_amount)` [name: 'ck_novel_unit_rental_price_whole_won']
     `(status = 'DRAFT') = (published_version_id IS NULL)` [name: 'ck_novel_unit_published_version']
     `(status IN ('DRAFT', 'SCHEDULED')) = (published_at IS NULL)` [name: 'ck_novel_unit_published_at']
