@@ -333,21 +333,22 @@ Table novel_unit_version {
 }
 
 Table novel_reading_eligibility {
-  rental_entitlement_id bigint [pk, note: '대여 이용권 식별자. order-service rental_entitlement.id. 우리가 매기지 않고 받은 값을 넣는다. 따로 id를 둘지는 이 테이블을 만들 때 정한다']
+  id bigint [pk, increment, note: '행의 식별자. 저장할 때 DB가 매긴다']
+  rental_entitlement_id bigint [not null, unique, note: '대여 이용권 식별자. order-service rental_entitlement.id. 우리가 매기지 않고 받은 값을 넣는다. 제약 이름은 uq_novel_reading_eligibility_entitlement']
   user_id bigint [not null, note: '대여한 회원. user-service users.id. 회차를 열 때 회원과 회차로 찾는다']
   unit_id bigint [not null, note: '대여한 회차']
   status varchar(255) [not null, note: '열람 자격 상태. novel_eligibility_status의 값: ACTIVE 읽을 수 있음 / SUSPENDED 환불 처리 중 / REVOKED 회수됨. 만료는 상태로 두지 않고 ends_at으로 판단한다']
   granted_at timestamptz [not null, note: '대여가 생긴 시각(결제 승인)']
   starts_at timestamptz [not null, note: '대여 기간이 시작된 시각. 결제한 시각이다(2026-12-28 결정)']
   ends_at timestamptz [not null, note: '대여 기간이 끝나는 시각. 이 시각이 지나면 읽을 수 없다. order-service가 정한 값을 그대로 쓴다']
-  suspended_at timestamptz [note: '환불 처리로 열람을 멈춘 시각']
+  suspended_at timestamptz [note: '마지막으로 환불 처리를 위해 열람을 멈춘 시각. 되돌려도 지우지 않는다']
   revoked_at timestamptz [note: '환불 완료 등으로 회수한 시각']
   first_delivered_at timestamptz [note: '본문을 처음 내보낸 시각. 환불 가능 여부를 가르는 근거다. 이 값을 적는 트랜잭션에서 NOVEL_DELIVERY_STARTED 이벤트를 저장해 order-service에 알린다']
   last_event_sequence bigint [not null, note: '원본의 순번. 이벤트와 order-service의 답에 모두 들어 있어야 한다. 이 값보다 작거나 같은 순번의 이벤트는 버린다']
   updated_at timestamptz [not null, note: '마지막 변경 시각']
   indexes {
     (user_id, unit_id, ends_at) [name: 'ix_novel_reading_eligibility_user_unit', note: '이 회원이 이 회차를 지금 읽을 수 있는지']
-    (user_id, rental_entitlement_id) [unique, name: 'uq_novel_reading_eligibility_user_id_id', note: '리뷰의 복합 FK가 가리키는 짝']
+    (user_id, rental_entitlement_id) [unique, name: 'uq_novel_reading_eligibility_user_id_id', note: '리뷰의 복합 FK가 가리키는 짝. 리뷰 테이블을 만들 때 더한다']
     unit_id [name: 'ix_novel_reading_eligibility_unit']
   }
   checks {

@@ -14,6 +14,7 @@ import com.subart.content.music.domain.MusicTrackCredit;
 import com.subart.content.music.domain.MusicTrackPriceVersion;
 import com.subart.content.novel.domain.NovelChangeHistory;
 import com.subart.content.novel.domain.NovelGenre;
+import com.subart.content.novel.domain.NovelReadingEligibility;
 import com.subart.content.novel.domain.NovelSeason;
 import com.subart.content.novel.domain.NovelSeries;
 import com.subart.content.novel.domain.NovelTag;
@@ -74,6 +75,7 @@ class AggregateBoundaryTest {
         Map.entry(NovelSeries.class, Set.of(NovelSeason.class)),
         Map.entry(NovelUnit.class, Set.of()),
         Map.entry(NovelUnitVersion.class, Set.of()),
+        Map.entry(NovelReadingEligibility.class, Set.of()),
         Map.entry(NovelChangeHistory.class, Set.of()));
 
     private static final Set<String> OBJECT_METHODS = Set.of("equals", "hashCode", "toString", "canEqual");
