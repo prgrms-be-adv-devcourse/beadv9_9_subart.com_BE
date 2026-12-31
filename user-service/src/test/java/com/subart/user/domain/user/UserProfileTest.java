@@ -11,6 +11,18 @@ class UserProfileTest {
     private final User user = User.register("a@example.com", "이름", "01012345678", "처음");
 
     @Test
+    void validatesAccountEvenWithoutController() {
+        String email = "one@example.com";
+        String phone = "010-1234-5678";
+        assertThrows(IllegalArgumentException.class, () -> User.register("bad@", "이름", phone, "닉"));
+        assertThrows(IllegalArgumentException.class, () -> User.register(email, " ", phone, "닉"));
+        assertThrows(IllegalArgumentException.class, () -> User.register(email, "이름", "abc", "닉"));
+        assertThrows(IllegalArgumentException.class, () -> User.register(email, "가".repeat(256), phone, "닉"));
+        assertThrows(IllegalArgumentException.class, () -> user.changeNickname("닉".repeat(256)));
+        assertDoesNotThrow(() -> User.register(email, "가".repeat(255), phone, "닉"));
+    }
+
+    @Test
     void replacesProfileAndKeepsAccountStatus() {
         var original = user.getProfile();
         user.changeNickname("변경");

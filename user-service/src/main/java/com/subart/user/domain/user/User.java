@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.Arrays;
+import java.util.Set;
 
 @Entity
 @Table(name = "users")
@@ -38,9 +39,7 @@ public class User {
     private Role[] roles = {Role.USER};
 
     private User(String email, String name, String phoneNumber, String nickname) {
-        if (email == null || email.isBlank()) {
-            throw new IllegalArgumentException("이메일은 필수입니다.");
-        }
+        UserInput.validateAccount(email, name, phoneNumber);
         this.profile = new UserProfile(nickname);
         this.status = UserStatus.ACTIVE;
         this.email = email;
@@ -50,6 +49,10 @@ public class User {
 
     public static User register(String email, String name, String phoneNumber, String nickname) {
         return new User(email, name, phoneNumber, nickname);
+    }
+
+    public Set<Role> rolesSnapshot() {
+        return Set.copyOf(Arrays.asList(roles));
     }
 
     public boolean hasRole(Role role) {

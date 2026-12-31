@@ -4,7 +4,9 @@ import com.subart.common.error.BusinessException;
 import com.subart.user.application.user.UserService;
 import com.subart.user.presentation.creator.CreatorController;
 import com.subart.user.common.exception.EntityNotFoundException;
+import com.subart.user.domain.creator.Creator;
 import com.subart.user.domain.user.Role;
+import com.subart.user.domain.user.UserStatus;
 import com.subart.user.domain.user.User;
 import com.subart.user.domain.user.UserRepository;
 import com.subart.user.infrastructure.user.UserRepositoryAdapter;
@@ -40,7 +42,46 @@ class UserAggregateTest {
     @Autowired EntityManager em;
 
     private Long register() {
-        return users.save(User.register("one@example.com", "이름", "010", "닉네임")).getId();
+        return users.save(User.register("one@example.com", "이름", "01012345678", "닉네임")).getId();
+    }
+
+    @Test
+    void eligibilityUsesOwnerStatusAndImmutableRoles() {
+        User user = users.findById(register()).orElseThrow();
+        Long id = user.getId();
+        Creator creator = Creator.register(id);
+        var before = user.rolesSnapshot();
+        user.becomeCreator();
+        var roles = user.rolesSnapshot();
+        assertThrows(UnsupportedOperationException.class, () -> roles.remove(Role.CREATOR));
+        assertFalse(creator.canPublishAndSell(id, UserStatus.ACTIVE, before));
+        assertFalse(creator.canPublishAndSell(id + 1, UserStatus.ACTIVE, roles));
+        assertFalse(creator.canPublishAndSell(id, UserStatus.WITHDRAWN, roles));
+        assertTrue(creator.canPublishAndSell(id, UserStatus.ACTIVE, roles));
+    }
+
+    @Test
+    void malformedRegistrationReturnsFieldViolations() throws Exception {
+        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+            {"email":"bad@","name":"  ","phoneNumber":"010-ABCD","nickname":" "}
+            """))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.errors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
+                "email", "name", "phoneNumber", "nickname")));
+    }
+
+    @Test
+    void registrationValidatesRequiredFieldsAndLength() throws Exception {
+        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc().perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+            {"email":"a@example.com","name":"%s","phoneNumber":"010-1234-5678","nickname":"닉네임"}
+            """.formatted("가".repeat(256))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("name"));
     }
 
     @Test
@@ -87,7 +128,7 @@ class UserAggregateTest {
     void publishingAndDirectSalesUseTheSameIndependentCreatorId() {
         em.createNativeQuery("""
             INSERT INTO users (id, email, name, phone_number, nickname, status)
-            VALUES (90001, 'other@example.com', '이름', '010', '닉네임', 'ACTIVE')
+            VALUES (90001, 'other@example.com', '이름', '01012345678', '닉네임', 'ACTIVE')
             """).executeUpdate();
         var controller = new CreatorController(creators);
         var registered = controller.register(() -> "90001");
@@ -161,22 +202,22 @@ class UserAggregateTest {
     @Test
     void memberEndpointsReturnDirectDtosAndSharedProblems() throws Exception {
         var api = mvc();
-        var result = api.perform(post("/user").contentType(MediaType.APPLICATION_JSON).content("""
-            {"email":"one@example.com","name":"이름","phoneNumber":"010","nickname":"닉네임"}
+        var result = api.perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+            {"email":"one@example.com","name":"이름","phoneNumber":"01012345678","nickname":"닉네임"}
             """)).andExpect(status().isOk()).andExpect(jsonPath("$.id").isNumber()).andReturn();
         Long id = em.createQuery("select u.id from User u where u.email = 'one@example.com'", Long.class)
             .getSingleResult();
         String expected = """
-            {"id":%d,"email":"one@example.com","name":"이름","phoneNumber":"010"}
+            {"id":%d,"email":"one@example.com","name":"이름","phoneNumber":"01012345678"}
             """.formatted(id);
         content().json(expected, JsonCompareMode.STRICT).match(result);
-        api.perform(get("/user/{userId}", id)).andExpect(status().isOk())
+        api.perform(get("/users/{userId}", id)).andExpect(status().isOk())
             .andExpect(content().json(expected, JsonCompareMode.STRICT));
         api.perform(get("/users/me").principal(id::toString)).andExpect(status().isOk())
             .andExpect(content().json("""
                 {"nickname":"닉네임","status":"ACTIVE"}
                 """, JsonCompareMode.STRICT));
-        expectNotFound("/user/-1", "MEMBER_NOT_FOUND", "회원을 찾을 수 없습니다.");
+        expectNotFound("/users/-1", "MEMBER_NOT_FOUND", "회원을 찾을 수 없습니다.");
     }
 
     @Test

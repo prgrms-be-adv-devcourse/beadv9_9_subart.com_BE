@@ -6,6 +6,7 @@ import com.subart.user.presentation.user.dto.UserProfileResponse;
 import com.subart.user.presentation.user.dto.UserResponse;
 
 import com.subart.user.presentation.CurrentUser;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,9 +20,9 @@ public class UserController {
 
     // 회원 생성
     // 운영 환경에서는 내부 호출만 허용해야 함
-    @PostMapping("/user")
+    @PostMapping("/users")
     public UserResponse register(
-        @RequestBody RegisterUserRequest request
+        @Valid @RequestBody RegisterUserRequest request
     ) {
         return UserResponse.from(userService.register(request.toCommand()));
     }
@@ -32,7 +33,7 @@ public class UserController {
     }
 
     // 회원 ID로 조회
-    @GetMapping("/user/{userId}")
+    @GetMapping("/users/{userId}")
     public UserResponse getUser(
         @PathVariable Long userId
     ) {

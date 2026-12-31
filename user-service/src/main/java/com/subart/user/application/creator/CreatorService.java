@@ -5,9 +5,7 @@ import com.subart.user.common.exception.EntityNotFoundException;
 import com.subart.user.common.exception.ErrorCode;
 import com.subart.user.domain.creator.Creator;
 import com.subart.user.domain.creator.CreatorRepository;
-import com.subart.user.domain.user.Role;
 import com.subart.user.domain.user.User;
-import com.subart.user.domain.user.UserStatus;
 import com.subart.user.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,8 +40,7 @@ public class CreatorService {
     }
 
     private CreatorInfo toInfo(Creator creator, User user) {
-        boolean active = creator.canPublishAndSell(user.getId(),
-            user.getStatus() == UserStatus.ACTIVE, user.hasRole(Role.CREATOR));
+        boolean active = creator.canPublishAndSell(user.getId(), user.getStatus(), user.rolesSnapshot());
         return new CreatorInfo(creator.getId(), active);
     }
 

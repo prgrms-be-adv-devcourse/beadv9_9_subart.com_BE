@@ -1,5 +1,7 @@
 package com.subart.user.domain.creator;
 
+import com.subart.user.domain.user.Role;
+import com.subart.user.domain.user.UserStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -9,6 +11,8 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
+import java.util.Set;
 
 @Entity
 @Table(name = "creator")
@@ -23,8 +27,8 @@ public class Creator {
     private Long userId;
 
     // 작품별 소유권 검사는 콘텐츠 서비스에서 이 창작자의 ID로 수행한다.
-    public boolean canPublishAndSell(Long memberId, boolean accountActive, boolean creatorRoleGranted) {
-        return userId.equals(memberId) && accountActive && creatorRoleGranted;
+    public boolean canPublishAndSell(Long memberId, UserStatus status, Set<Role> roles) {
+        return userId.equals(memberId) && status == UserStatus.ACTIVE && roles.contains(Role.CREATOR);
     }
 
     public static Creator register(Long userId) {
