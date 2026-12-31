@@ -3,3 +3,17 @@
 spring:
   application:
     name: settlement-service
+  # 테스트는 Kafka 없이 돈다. 이벤트 수신을 보는 테스트만 이 설정을 바꿔 켠다.
+  kafka:
+    admin:
+      auto-create: false
+    consumer:
+      group-id: settlement-service
+      auto-offset-reset: earliest
+    listener:
+      auto-startup: false
+
+settlement:
+  payment-event:
+    attempts: 31
+    retry-delay-ms: 200

@@ -9,6 +9,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
 
+    // 주문이 보내는 결제 확정과 환불 이벤트를 받는다
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'
+
     // OpenAPI 문서(/v3/api-docs)와 Swagger UI(/swagger-ui.html).
     // Boot BOM에 없어서 버전을 직접 적는다. content-service와 같은 버전을 쓴다.
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0'
@@ -27,4 +30,5 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
+    testImplementation 'org.testcontainers:testcontainers-kafka'
 }
