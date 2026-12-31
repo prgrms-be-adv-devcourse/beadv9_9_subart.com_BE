@@ -47,7 +47,7 @@ spring:
             - id: order-route
               uri: lb://order-service
               predicates:
-                - Path=/me/cart/**,/me/orders/**,/orders/**
+                - Path=/orders/**
 
             - id: payment-route
               uri: lb://order-service
