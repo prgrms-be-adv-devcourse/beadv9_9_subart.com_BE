@@ -1,5 +1,6 @@
 package com.subart.content.novel.infrastructure;
 
+import com.subart.common.money.NovelPriceLimits;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -210,35 +211,34 @@ class NovelSchemaIntegrityTest {
             jdbcTemplate.update("update novel_unit set status = 'SCHEDULED', published_version_id = " + VERSION_1 + " where id = " + UNIT_1));
     }
 
-    // ---- 대여 가격
+    // ---- 대여 가격. 한도는 NovelPriceLimits의 상수를 쓴다. 자바와 DB 가운데 한쪽만 바꾸면 실패한다
 
     @Test
-    @DisplayName("100원과 1,000원은 받는다")
+    @DisplayName("가장 낮은 가격과 가장 높은 가격은 받는다")
     void acceptsBoundaryPrices() {
-        updatePrice(UNIT_1, "100");
-        updatePrice(UNIT_2, "1000");
+        updatePrice(UNIT_1, "" + NovelPriceLimits.MIN_RENTAL);
+        updatePrice(UNIT_2, "" + NovelPriceLimits.MAX_RENTAL);
 
-        assertEquals(2, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount in (100, 1000)", Integer.class));
+        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount = " + NovelPriceLimits.MIN_RENTAL, Integer.class));
+        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount = " + NovelPriceLimits.MAX_RENTAL, Integer.class));
     }
 
     @Test
-    @DisplayName("무료 회차에 넣는 0원은 받는다")
-    void acceptsZeroPrice() {
-        updatePrice(UNIT_1, "0");
-
-        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount = 0", Integer.class));
+    @DisplayName("0원은 거부한다. 무료 회차에도 가격을 적는다")
+    void rejectsZeroPrice() {
+        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "0"));
     }
 
     @Test
-    @DisplayName("99원은 거부한다")
+    @DisplayName("가장 낮은 가격보다 1원 낮으면 거부한다")
     void rejectsBelowFloor() {
-        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "99"));
+        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "" + (NovelPriceLimits.MIN_RENTAL - 1)));
     }
 
     @Test
-    @DisplayName("1,001원은 거부한다")
+    @DisplayName("가장 높은 가격보다 1원 높으면 거부한다")
     void rejectsAboveCeiling() {
-        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "1001"));
+        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "" + (NovelPriceLimits.MAX_RENTAL + 1)));
     }
 
     @Test
