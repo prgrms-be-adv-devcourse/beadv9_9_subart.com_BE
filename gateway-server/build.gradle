@@ -10,4 +10,9 @@ dependencies {
     // lb://서비스이름 을 실제 주소로 바꾸는 데 필요하다.
     implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
     implementation 'org.springframework.cloud:spring-cloud-starter-config'
+
+    // JWT 서명 확인(RS256). 버전은 Spring Boot BOM이 정한다. 웹 보안 설정은 가져오지 않는다.
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }
