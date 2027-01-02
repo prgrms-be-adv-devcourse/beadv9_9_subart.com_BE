@@ -14,6 +14,7 @@ public enum OrderErrorCode implements ErrorCode {
     UNIT_LOOKUP_FAILED(ErrorCategory.UNAVAILABLE, "회차 정보를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
     UNIT_ALREADY_RENTED(ErrorCategory.CONFLICT, "이미 대여 중인 회차가 있습니다."),
     ORDER_PAYMENT_IN_PROGRESS(ErrorCategory.CONFLICT, "같은 회차가 든 다른 주문의 결제를 확인하고 있습니다. 잠시 뒤 다시 시도해 주세요."),
+    ORDER_STATUS_CONFLICT(ErrorCategory.CONFLICT, "이미 결제가 끝났거나 취소된 주문입니다."),
     ORDER_ITEM_NOT_REFUNDABLE(ErrorCategory.CONFLICT, "환불할 수 없는 회차가 있습니다. 결제되지 않았거나 이미 환불됐습니다."),
     REFUND_PERIOD_EXPIRED(ErrorCategory.CONFLICT, "결제 후 72시간이 지난 회차가 있어 환불할 수 없습니다.");
 
