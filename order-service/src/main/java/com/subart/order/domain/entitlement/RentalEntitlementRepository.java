@@ -9,5 +9,7 @@ public interface RentalEntitlementRepository {
     // 이 주문 항목들 가운데 이용권이 이미 있는 항목의 ID를 돌려준다.
     Set<Long> findGrantedOrderItemIds(List<Long> orderItemIds);
 
+    List<RentalEntitlement> findByOrderItemIds(List<Long> orderItemIds);
+
     void saveAll(List<RentalEntitlement> entitlements);
 }

@@ -1,16 +1,21 @@
 package com.subart.order.domain.order;
 
+import com.subart.common.error.BusinessException;
 import com.subart.order.TestIds;
+import com.subart.order.domain.OrderErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // 주문이 항목과 함께 지키는 규칙. I로 시작하는 번호는 spec.md 4장의 불변 조건이다
 class OrderTest {
@@ -94,6 +99,66 @@ class OrderTest {
         assertThat(order.hasSameUnitsAndPrices(List.of(first, withPrice(second, "900")))).isFalse();
         assertThat(order.hasSameUnitsAndPrices(List.of(first))).isFalse();
         assertThat(order.hasSameUnitsAndPrices(List.of(first, line("1000")))).isFalse();
+    }
+
+    @Test
+    @DisplayName("환불은 결제 확정 뒤 72시간까지 요청할 수 있다. 72시간이 되는 순간까지 되고 그 뒤로는 안 된다")
+    void limitsRefundPeriod() {
+        Order order = paidOrder(line("700"));
+        List<Long> itemIds = itemIds(order);
+        Instant deadline = APPROVED_AT.plus(Duration.ofHours(72));
+
+        assertThat(order.getRefundableItems(itemIds, deadline.minusMillis(1))).isEqualTo(order.getItems());
+        assertThat(order.getRefundableItems(itemIds, deadline)).isEqualTo(order.getItems());
+        assertRefundRejected(order, itemIds, deadline.plusMillis(1), OrderErrorCode.REFUND_PERIOD_EXPIRED);
+    }
+
+    @Test
+    @DisplayName("환불 기간은 대여 시간과 상관없이 결제 확정 시각부터 72시간이다")
+    void refundPeriodDoesNotFollowRentalDuration() {
+        Order order = paidOrder(line("700", 86_400));
+        Instant deadline = APPROVED_AT.plus(Duration.ofHours(72));
+
+        assertThat(order.getRefundableItems(itemIds(order), deadline)).hasSize(1);
+        assertRefundRejected(order, itemIds(order), deadline.plusMillis(1), OrderErrorCode.REFUND_PERIOD_EXPIRED);
+    }
+
+    @Test
+    @DisplayName("환불할 항목을 요청한 순서대로 돌려준다. 하나라도 주문에 없거나 PAID가 아니면 전체를 거절한다")
+    void rejectsAllWhenAnyItemIsNotRefundable() {
+        Order order = paidOrder(line("700"), line("1000"));
+        Long first = itemIds(order).getFirst();
+        Long second = itemIds(order).getLast();
+
+        assertThat(order.getRefundableItems(List.of(second, first), APPROVED_AT)).extracting(OrderItem::getId).containsExactly(second, first);
+        assertRefundRejected(order, List.of(first, TestIds.next()), APPROVED_AT, OrderErrorCode.ORDER_ITEM_NOT_FOUND);
+
+        order.getItems().getLast().markRefunded();
+        assertRefundRejected(order, List.of(first, second), APPROVED_AT, OrderErrorCode.ORDER_ITEM_NOT_REFUNDABLE);
+
+        Order pending = withItemIds(Order.create(memberId, List.of(line("700"))));
+        assertRefundRejected(pending, itemIds(pending), APPROVED_AT, OrderErrorCode.ORDER_ITEM_NOT_REFUNDABLE);
+    }
+
+    private static void assertRefundRejected(Order order, List<Long> itemIds, Instant now, OrderErrorCode expected) {
+        assertThatThrownBy(() -> order.getRefundableItems(itemIds, now))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
+    }
+
+    private Order paidOrder(OrderLine... lines) {
+        Order order = withItemIds(Order.create(memberId, List.of(lines)));
+        order.markPaid(APPROVED_AT);
+        return order;
+    }
+
+    // 항목의 식별자는 저장할 때 DB가 매긴다. 저장하지 않는 테스트라 대신 채운다
+    private static Order withItemIds(Order order) {
+        order.getItems().forEach(item -> ReflectionTestUtils.setField(item, "id", TestIds.next()));
+        return order;
+    }
+
+    private static List<Long> itemIds(Order order) {
+        return order.getItems().stream().map(OrderItem::getId).toList();
     }
 
     private static OrderLine withPrice(OrderLine line, String price) {

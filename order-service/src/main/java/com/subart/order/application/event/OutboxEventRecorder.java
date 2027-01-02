@@ -43,6 +43,6 @@ public class OutboxEventRecorder {
     }
 
     private void record(EventType type, Long aggregateId, long sequence, Long messageKey, Instant occurredAt, Record payload) {
-        outboxEvents.save(OutboxEvent.create(type, aggregateId, sequence, messageKey, jsonMapper.writeValueAsString(payload), occurredAt));
+        outboxEvents.save(OutboxEvent.create(type, aggregateId, sequence, messageKey, occurredAt, jsonMapper.writeValueAsString(payload)));
     }
 }

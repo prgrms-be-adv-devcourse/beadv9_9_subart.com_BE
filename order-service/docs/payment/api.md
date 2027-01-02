@@ -21,12 +21,12 @@
 | [`POST /payments/charges`](#캐시-충전-요청-post-paymentscharges) | 캐시 충전 요청 | 201, 200 | 결제 | 제안, 미구현 |
 | [`GET /me/wallet`](#잔액-조회-get-mewallet) | 캐시와 포인트 잔액 조회 | 200 | 결제 | 경로 확정, 응답은 제안. 미구현이고 게이트웨이 라우트도 없다 |
 | [`GET /me/wallet/histories`](#이용-내역-조회-get-mewallethistories) | 잔액이 바뀐 내역 조회 | 200 | 결제 | `/me/wallet`까지 확정, `/histories`와 응답은 제안. 미구현이고 게이트웨이 라우트도 없다 |
-| [`POST /orders/{orderId}/refunds`](#회차-환불-요청-post-ordersorderidrefunds) | 회차 환불 요청 | 200 | **주문** | 제안, 미구현 |
+| [`POST /orders/{orderId}/refunds`](../order/api.md#회차-환불-요청-post-ordersorderidrefunds) | 회차 환불 요청 | 200 | **주문** | 주문 쪽은 구현. 결제의 `requestRefund`가 없어 확인을 통과하면 500이다 |
 | [`GET /orders/{orderId}/refunds`](#환불-조회-get-ordersorderidrefunds) | 주문의 환불 조회 | 200 | 결제 | 제안, 미구현 |
 
 지금 코드에는 `PaymentFacade` 인터페이스와 내부 이벤트 클래스만 있다. `PaymentController`, `RefundController`, `WalletController`는 비어 있고 결제 테이블도 없다. API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다.
 
-회차 환불 요청은 [주문 api.md](../order/api.md)에서 주문의 API로 제안했다. 두 패키지가 함께 정해야 해서 우선 여기에 적었고, 정해지면 주문 api.md로 옮긴다.
+회차 환불 요청은 주문의 API라 [주문 api.md](../order/api.md#회차-환불-요청-post-ordersorderidrefunds)에 적는다. 경로와 모양은 결제 담당의 확인이 남았다. (Q6)
 
 이 문서에 없는 것:
 
@@ -303,7 +303,7 @@ PG 결제창에서 인증을 마친 뒤 부른다. 서버가 PG에 승인을 요
 
 **오류 응답:** 공통 오류 말고는 없다.
 
-`/me/wallet/**`은 게이트웨이에 아직 없다. `gateway-server.yml`의 `payment-route`에 더해야 밖에서 부를 수 있다. 장바구니와 주문 내역(`/me/cart`, `/me/orders`)에 맞춰 정한 경로다.
+`/me/wallet/**`은 게이트웨이에 아직 없다. `gateway-server.yml`의 `payment-route`에 더해야 밖에서 부를 수 있다.
 
 ## 이용 내역 조회: `GET /me/wallet/histories`
 
@@ -319,7 +319,7 @@ PG 결제창에서 인증을 마친 뒤 부른다. 서버가 PG에 승인을 요
 | `page` | 정수 | 선택 | 쪽 번호. 0부터 센다. 기본 0, 최대 1,000,000 |
 | `size` | 정수 | 선택 | 한 쪽의 개수. 1~100, 기본 20 |
 
-**성공 응답:** 200. 감싸는 모양은 [주문 내역 조회](../order/api.md#주문-내역-조회-get-meorders)와 같은 초안이다. (Q12)
+**성공 응답:** 200. 감싸는 모양은 [주문 내역 조회](../order/api.md#주문-내역-조회-get-orders)와 같은 초안이다. (Q12)
 
 | 필드 | 자료형 | null | 설명 |
 |---|---|---|---|
@@ -364,8 +364,8 @@ PG 결제창에서 인증을 마친 뒤 부른다. 서버가 PG에 승인을 요
 
 | 필드 | 자료형 | null | 설명 |
 |---|---|---|---|
-| `refundId` | UUID | 불가 | 환불 식별자. 정산도 이 값으로 같은 환불인지 가린다 |
-| `orderItemId` | UUID | 불가 | 환불하는 주문 항목 |
+| `refundId` | 정수 | 불가 | 환불 식별자. 정산도 이 값으로 같은 환불인지 가린다 |
+| `orderItemId` | 정수 | 불가 | 환불하는 주문 항목 |
 | `amount` | 숫자 | 불가 | 환불 금액. 항목 `price` 전액이다 |
 | `status` | 문자열 | 불가 | 환불 상태. 아래 표 |
 
@@ -378,84 +378,13 @@ PG 결제창에서 인증을 마친 뒤 부른다. 서버가 PG에 승인을 요
 
 `FAILED`의 이유는 지금 구분할 수 없다. `refund` 테이블과 `RefundResult`에 이유가 없기 때문이다. 독자에게는 "이미 읽어서 환불할 수 없다"를 알려 주는 편이 나으므로, 둘에 이유(`ALREADY_READ`, `PG_REJECTED`)를 더하고 응답에 `failureReason`을 넣을 것을 권한다.
 
-## 회차 환불 요청: `POST /orders/{orderId}/refunds`
-
-읽지 않은 회차를 환불해 달라고 요청한다. 한 번에 여러 회차를 담을 수 있다. (Q40) 요청은 주문이 받아 확인하고, 회차마다 `PaymentFacade.requestRefund`를 한 번씩 부른다.
-
-규칙: [회차 환불](spec.md#7-회차-환불), [주문과 결제의 계약](../order/spec.md#7-결제-패키지와의-계약)
-
-**경로 변수:** `orderId`(UUID)
-
-**요청 본문**
-
-| 필드 | 자료형 | 필수 | 설명 |
-|---|---|---|---|
-| `orderItemIds` | UUID 배열 | 필수 | 환불할 주문 항목. 1개 이상 50개 이하, 중복 불가 |
-
-금액은 받지 않는다. 회차 단위로 전액만 환불한다. 정산도 회차 하나의 배분을 통째로 무효로 바꾸므로 일부 금액만 환불할 수 없다.
-
-```json
-{
-  "orderItemIds": [
-    "0193f2b1-1a2c-7d4e-9f50-6b7c8d9e0f1a",
-    "0193f2b1-1a2d-7e5f-a061-7c8d9e0f1a2b"
-  ]
-}
-```
-
-**일부만 환불할 수 있을 때** (Q41의 제안)
-
-1. **주문이 미리 확인할 수 있는 조건:** 본인 항목, `PAID`, 결제 후 72시간 이내. 하나라도 걸리면 전체를 거절하고 환불을 시작하지 않는다.
-2. **시작한 뒤에야 아는 결과:** 이미 읽음, PG 거절. 회차마다 결과를 따로 담는다. 앞 회차의 돈을 이미 돌려줬을 수 있어 전체를 되돌릴 수 없다.
-
-**성공 응답:** 200. 요청을 처리했다는 뜻이고 모든 회차가 환불됐다는 뜻이 아니다. 회차마다 `status`를 봐야 한다. 한 회차만 요청했는데 이미 읽었어도 200에 `FAILED`다.
-
-| 필드 | 자료형 | null | 설명 |
-|---|---|---|---|
-| `refunds` | 배열 | 불가 | 요청한 순서대로 회차마다 하나. 모양은 [환불 응답](#환불-응답)이다 |
-
-```json
-{
-  "refunds": [
-    {
-      "refundId": "0193f3a0-1b2c-7d3e-8f40-5a6b7c8d9e01",
-      "orderItemId": "0193f2b1-1a2c-7d4e-9f50-6b7c8d9e0f1a",
-      "amount": 700.00,
-      "status": "COMPLETED"
-    },
-    {
-      "refundId": "0193f3a0-2c3d-7e4f-9051-6b7c8d9e0f12",
-      "orderItemId": "0193f2b1-1a2d-7e5f-a061-7c8d9e0f1a2b",
-      "amount": 700.00,
-      "status": "FAILED"
-    }
-  ]
-}
-```
-
-**오류 응답:** 아래 오류가 나면 어떤 회차도 환불을 시작하지 않는다.
-
-| 상태 | `code` | 언제 |
-|---|---|---|
-| 400 | `VALIDATION_FAILED` | `orderItemIds`가 없거나 비었거나, 중복이 있거나, 50개를 넘는다 |
-| 404 | `ORDER_NOT_FOUND` | 주문이 없거나 내 주문이 아니다 |
-| 404 | `ORDER_ITEM_NOT_FOUND` | 그 주문에 없는 항목이 있다 |
-| 409 | `ORDER_ITEM_NOT_REFUNDABLE` | `PAID`가 아닌 항목이 있다. 결제되지 않았거나 이미 환불됐다 |
-| 409 | `REFUND_PERIOD_EXPIRED` | 결제 후 72시간이 지났다 |
-
-아직 정하지 못한 경우:
-
-- `content-service`에 열람 자격이 생기기 전의 환불 (Q34), 대여 기간이 끝난 미열람 회차 (Q9)
-
-**다시 보내면** (제안): 환불을 처리하는 중인 회차는 새로 시작하지 않고 지금 상태를 돌려준다. 이미 환불이 끝난 회차가 섞여 있으면 409 `ORDER_ITEM_NOT_REFUNDABLE`이고, 72시간이 지났으면 409 `REFUND_PERIOD_EXPIRED`다. 그래서 결과를 확인할 때는 다시 요청하지 말고 [환불 조회](#환불-조회-get-ordersorderidrefunds)를 쓴다. `requestRefund`가 기존 환불을 돌려주도록 주문과 결제가 함께 정해야 한다. `FAILED`인 회차를 다시 시작할지는 미정이라(Q4) 정해질 때까지 `FAILED`를 그대로 돌려준다.
-
 ## 환불 조회: `GET /orders/{orderId}/refunds`
 
 주문의 환불을 모두 돌려준다. 환불 요청에서 `REQUESTED`나 `UNKNOWN`을 받았을 때 결과를 확인하는 데 쓴다. 주문은 환불 처리 중인지 알지 못하므로 결제 패키지가 답한다.
 
 **경로 변수:** `orderId`(UUID)
 
-**성공 응답:** 200. 모양은 [환불 요청](#회차-환불-요청-post-ordersorderidrefunds)의 성공 응답과 같다. 요청한 시각 순으로 준다. (제안) 환불이 없으면 `refunds`가 빈 배열이다.
+**성공 응답:** 200. 모양은 [환불 요청](../order/api.md#회차-환불-요청-post-ordersorderidrefunds)의 성공 응답과 같다. 요청한 시각 순으로 준다. (제안) 환불이 없으면 `refunds`가 빈 배열이다.
 
 **오류 응답**
 
@@ -526,7 +455,7 @@ PG 결제창에서 인증을 마친 뒤 부른다. 서버가 PG에 승인을 요
 | 코드 | 상태 | 두는 곳 | 내는 API |
 |---|---|---|---|
 | `BAD_REQUEST` | 400 | `common`이 자동으로 붙인다 | 모두 |
-| `VALIDATION_FAILED` | 400 | `common` | 카드 승인, 예치금 결제, 충전 요청, 이용 내역, 환불 요청 |
+| `VALIDATION_FAILED` | 400 | `common` | 카드 승인, 예치금 결제, 충전 요청, 이용 내역 |
 | `LOGIN_REQUIRED` | 401 | `common` | 모두 |
 | `PAYMENT_AMOUNT_MISMATCH` | 400 | `PaymentErrorCode` (새로 만듦) | 카드 승인 |
 | `PAYMENT_NOT_FOUND` | 404 | `PaymentErrorCode` (새로 만듦) | 결제 조회 둘, 카드 승인, 예치금 결제, 환불 조회 |
@@ -535,10 +464,6 @@ PG 결제창에서 인증을 마친 뒤 부른다. 서버가 PG에 승인을 요
 | `POINT_LIMIT_EXCEEDED` | 409 | `PaymentErrorCode` (새로 만듦) | 예치금 결제 |
 | `CASH_NOT_ENOUGH` | 409 | `PaymentErrorCode` (새로 만듦) | 예치금 결제 |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | `PaymentErrorCode` (새로 만듦) | 충전 요청 |
-| `ORDER_NOT_FOUND` | 404 | `OrderErrorCode` (이미 있음) | 환불 요청 |
-| `ORDER_ITEM_NOT_FOUND` | 404 | `OrderErrorCode` (새로 만듦) | 환불 요청 |
-| `ORDER_ITEM_NOT_REFUNDABLE` | 409 | `OrderErrorCode` (새로 만듦) | 환불 요청 |
-| `REFUND_PERIOD_EXPIRED` | 409 | `OrderErrorCode` (새로 만듦) | 환불 요청 |
 
 정산의 오류 코드는 서비스 사이에서만 쓰고 독자에게 내보내지 않는다.
 
@@ -548,7 +473,6 @@ PG 결제창에서 인증을 마친 뒤 부른다. 서버가 PG에 승인을 요
 
 | 정할 것 | 권하는 쪽 | 누구와 |
 |---|---|---|
-| 여러 회차 가운데 일부만 환불할 수 있을 때 (Q41) | 미리 확인할 수 있는 조건은 전체 거절, 그 뒤의 결과는 회차마다 따로 | 결제 |
 | 충전 금액의 단위와 한도 (Q7) | 1,000원 단위, 1,000원~1,000,000원 | 결제 |
 | 환불 실패 이유를 알려 줄지 | `refund`와 `RefundResult`에 이유를 더하고 응답에 넣는다 | 결제 |
 | `PaymentConfirmed`에 `revenueSourceType`을 담을지 (Q21) | 담는다 | 정산 |

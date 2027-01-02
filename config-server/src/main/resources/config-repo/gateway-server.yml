@@ -10,8 +10,9 @@ spring:
     gateway:
       server:
         webflux:
-          # 밖에서 들어온 요청자 헤더를 모든 라우트에서 지운다. 지우지 않으면 누구나 남의 창작자 번호를 적어 보낼 수 있다.
-          # creatorId는 임시 헤더다. 로그인이 붙으면 게이트웨이가 확인한 회원 id를 memberId로 넘긴다(#156). 그 전까지 이 헤더가 필요한 요청은 401이다.
+          # 밖에서 들어온 요청자 헤더를 모든 라우트에서 지운다. 지우지 않으면 누구나 남의 번호를 적어 보낼 수 있다.
+          # memberId는 JwtAuthenticationFilter가 지우고, JWT를 확인했을 때만 그 회원 id로 다시 채운다(#184).
+          # creatorId는 쓰지 않는다. 창작자 id는 필요한 서비스가 user-service에 묻는다(#156).
           default-filters:
             - RemoveRequestHeader=creatorId
           # 위에서부터 검사한다 — 구체적인 경로를 먼저 둔다.
@@ -47,7 +48,7 @@ spring:
             - id: order-route
               uri: lb://order-service
               predicates:
-                - Path=/me/cart/**,/me/orders/**,/orders/**
+                - Path=/orders/**
 
             - id: payment-route
               uri: lb://order-service
@@ -70,3 +71,9 @@ spring:
                 - Path=/me/notification-preferences/**,/admin/report-notifications/**
 
             # policy-service 는 API 초안에 공개 경로가 없어 라우트를 두지 않는다 (서비스 간 내부 호출 전용).
+
+subart:
+  jwt:
+    # user-service가 JWT에 서명한 개인키의 공개키(X.509 PEM, "BEGIN PUBLIC KEY"). 환경 변수로 넣는다(#184).
+    # 없으면 Bearer 토큰이 붙은 요청은 모두 401(TOKEN_INVALID)이고, 토큰 없는 요청은 그대로 넘긴다.
+    public-key: ${JWT_PUBLIC_KEY:}

@@ -10,6 +10,7 @@ import com.subart.order.domain.cart.CartItem;
 import com.subart.payment.application.PaymentFacade;
 import com.subart.payment.application.event.PaymentConfirmedEvent;
 import com.subart.payment.application.event.PaymentFailedEvent;
+import org.assertj.core.api.AbstractThrowableAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -207,13 +208,14 @@ class PaymentResultListenerTest {
     }
 
     @Test
-    @DisplayName("B4. 실패한 주문에 확정이 오면 예외가 나고 결제 쪽 변경까지 롤백된다. 이벤트도 저장되지 않는다")
+    @DisplayName("B4. 실패한 주문에 확정이 오면 ORDER_STATUS_CONFLICT가 나고 결제 쪽 변경까지 롤백된다. 이벤트도 저장되지 않는다")
     void rejectsConfirmationOfFailedOrder() {
         Long orderId = order(unit2);
         Long paymentId = TestIds.next();
         publish(new PaymentFailedEvent(paymentId, orderId));
 
-        assertRejectedWithCaller(new PaymentConfirmedEvent(paymentId, orderId, approvedAt));
+        assertRejectedWithCaller(new PaymentConfirmedEvent(paymentId, orderId, approvedAt)).isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.ORDER_STATUS_CONFLICT));
 
         assertThat(orderStatus(orderId)).isEqualTo("FAILED");
         assertThat(paymentEvents(paymentId)).isZero();
@@ -222,13 +224,15 @@ class PaymentResultListenerTest {
     }
 
     @Test
-    @DisplayName("확정된 주문에 실패가 오거나 주문이 없으면 예외가 난다")
+    @DisplayName("확정된 주문에 실패가 오면 ORDER_STATUS_CONFLICT가 나고, 주문이 없으면 IllegalStateException이 난다. 둘 다 결제 쪽 변경까지 롤백된다")
     void rejectsMismatchedEvents() {
         Long orderId = order(unit2);
         publish(new PaymentConfirmedEvent(TestIds.next(), orderId, approvedAt));
 
-        assertRejectedWithCaller(new PaymentFailedEvent(TestIds.next(), orderId));
-        assertRejectedWithCaller(new PaymentConfirmedEvent(TestIds.next(), TestIds.next(), approvedAt));
+        assertRejectedWithCaller(new PaymentFailedEvent(TestIds.next(), orderId)).isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.ORDER_STATUS_CONFLICT));
+        assertRejectedWithCaller(new PaymentConfirmedEvent(TestIds.next(), TestIds.next(), approvedAt))
+                .isInstanceOf(IllegalStateException.class);
 
         assertThat(orderStatus(orderId)).isEqualTo("PAID");
     }
@@ -283,14 +287,16 @@ class PaymentResultListenerTest {
         transaction.executeWithoutResult(status -> events.publishEvent(event));
     }
 
-    // 발행한 쪽이 같은 트랜잭션에서 바꾼 것도 남지 않아야 한다. 결제 테이블이 없어 장바구니 행으로 대신 본다
-    private void assertRejectedWithCaller(Object event) {
+    // 발행한 쪽이 같은 트랜잭션에서 바꾼 것도 남지 않아야 한다. 결제 테이블이 없어 장바구니 행으로 대신 본다.
+    // 예외의 종류는 부르는 쪽이 확인한다
+    private AbstractThrowableAssert<?, ? extends Throwable> assertRejectedWithCaller(Object event) {
         Long marker = TestIds.next();
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+        var thrown = assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
             cartService.add(marker, unit2);
             events.publishEvent(event);
-        })).isInstanceOf(IllegalStateException.class);
+        }));
         assertThat(cartService.getItems(marker)).isEmpty();
+        return thrown;
     }
 
     private static void await(CountDownLatch latch) {

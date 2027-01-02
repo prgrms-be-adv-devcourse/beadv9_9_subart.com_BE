@@ -70,6 +70,11 @@ public class OrderItem {
         endsAt = rentalEndsAt;
     }
 
+    // 결제가 확정된 시각. 끝나는 시각을 markPaid에서 이 시각으로 계산했으므로 거꾸로 구한다. 결제된 적이 없는 항목에는 부르지 않는다
+    Instant paidAt() {
+        return endsAt.minusSeconds(durationSeconds);
+    }
+
     // 결제되지 않고 끝났다
     void cancel() {
         changeStatus(OrderItemStatus.PENDING, OrderItemStatus.CANCELED);

@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 // 애그리거트 경계. 주문 domain의 상태는 애그리거트 루트의 메서드로만 바뀌어야 한다.
 // 밖에서 바꿀 길이 열려 있는지만 본다. setter, 그대로 내준 컬렉션과 배열, 자식 엔터티를 직접 만들거나 고치는 길,
-// 다른 애그리거트를 객체로 붙잡는 참조, 루트가 아닌 엔터티의 저장소다.
+// 다른 애그리거트를 객체로 붙잡는 참조, 루트가 아닌 엔터티의 저장소, 한 루트에 둘 이상인 저장소다.
 // 애그리거트마다의 규칙(불변식)은 여기서 보지 않는다. OrderTest처럼 애그리거트별 테스트가 본다.
 class OrderAggregateBoundaryTest {
 
@@ -222,11 +222,11 @@ class OrderAggregateBoundaryTest {
                 continue;
             }
             if (Repository.class.isAssignableFrom(type)) {                  // Spring Data 저장소
-                Class<?> managed = ResolvableType.forClass(type).as(Repository.class).getGeneric(0).resolve();
+                Class<?> managed = managedType(type);
                 if (!AGGREGATES.containsKey(managed)) {
                     violations.add(type.getSimpleName() + "가 루트가 아닌 " + (managed == null ? "알 수 없는 타입" : managed.getSimpleName()) + "의 저장소다");
                 }
-            } else if (type.getPackageName().startsWith(DOMAIN_PACKAGE) && type.getSimpleName().endsWith("Repository")) {   // domain의 저장소 인터페이스
+            } else if (isDomainRepository(type)) {   // domain의 저장소 인터페이스
                 for (Method method : type.getDeclaredMethods()) {
                     Stream.concat(Stream.of(method.getGenericReturnType()), Arrays.stream(method.getGenericParameterTypes()))
                         .flatMap(signatureType -> classesIn(signatureType).stream())
@@ -240,7 +240,52 @@ class OrderAggregateBoundaryTest {
         assertThat(violations).isEmpty();
     }
 
+    @Test
+    @DisplayName("저장소는 루트마다 하나다. domain의 저장소 인터페이스와 Spring Data 저장소를 따로 센다")
+    void eachRootHasOneRepository() {
+        List<Class<?>> interfaces = typesIn(ORDER_PACKAGE).stream().filter(Class::isInterface).toList();
+        List<String> violations = new ArrayList<>();
+        for (Class<?> root : AGGREGATES.keySet()) {
+            List<String> springData = interfaces.stream()
+                .filter(type -> Repository.class.isAssignableFrom(type) && managedType(type) == root)
+                .map(Class::getSimpleName).sorted().toList();
+            List<String> domain = interfaces.stream()
+                .filter(type -> isDomainRepository(type) && typesUsedBy(type).contains(root))
+                .map(Class::getSimpleName).sorted().toList();
+            if (springData.size() > 1) {
+                violations.add(root.getSimpleName() + "의 Spring Data 저장소가 둘 이상이다 " + springData);
+            }
+            if (domain.size() > 1) {
+                violations.add(root.getSimpleName() + "의 domain 저장소가 둘 이상이다 " + domain);
+            }
+        }
+
+        assertThat(violations).isEmpty();
+    }
+
     // ---- 도우미
+
+    // Spring Data 저장소가 다루는 엔터티
+    private static Class<?> managedType(Class<?> springDataRepository) {
+        return ResolvableType.forClass(springDataRepository).as(Repository.class).getGeneric(0).resolve();
+    }
+
+    private static boolean isDomainRepository(Class<?> type) {
+        return !Repository.class.isAssignableFrom(type) && type.getPackageName().startsWith(DOMAIN_PACKAGE)
+            && type.getSimpleName().endsWith("Repository");
+    }
+
+    // 메서드가 주고받는 타입들
+    private static Set<Class<?>> typesUsedBy(Class<?> type) {
+        Set<Class<?>> used = new LinkedHashSet<>();
+        for (Method method : type.getDeclaredMethods()) {
+            used.addAll(classesIn(method.getGenericReturnType()));
+            for (Type parameter : method.getGenericParameterTypes()) {
+                used.addAll(classesIn(parameter));
+            }
+        }
+        return used;
+    }
 
     private static List<Class<?>> entities() {
         return domainTypes(Entity.class);
