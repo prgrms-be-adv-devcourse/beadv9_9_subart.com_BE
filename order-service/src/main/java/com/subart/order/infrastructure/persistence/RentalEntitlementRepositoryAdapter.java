@@ -21,6 +21,11 @@ class RentalEntitlementRepositoryAdapter implements RentalEntitlementRepository 
     }
 
     @Override
+    public List<RentalEntitlement> findByOrderItemIds(List<Long> orderItemIds) {
+        return jpaRepository.findByOrderItemIdIn(orderItemIds);
+    }
+
+    @Override
     public void saveAll(List<RentalEntitlement> entitlements) {
         jpaRepository.saveAll(entitlements);
     }

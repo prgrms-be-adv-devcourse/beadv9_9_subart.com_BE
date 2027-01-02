@@ -12,12 +12,12 @@
 | [`POST /orders`](#주문-생성-post-orders) | 주문 생성 | 201, 200 | 🟡 일부 임시 (결제) | [106](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/106) |
 | [`GET /orders/{orderId}`](#주문-조회-get-ordersorderid) | 주문 한 건 조회 | 200 | ✅ 완료 | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
 | [`GET /orders`](#주문-내역-조회-get-orders) | 주문 내역 조회 | 200 | ✅ 완료. 목록을 감싸는 모양은 초안이다 (Q12) | [108](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/pull/108) |
-| 경로 미정 | 회차 환불 요청 | | ❔ 미정 (Q6) | |
+| [`POST /orders/{orderId}/refunds`](#회차-환불-요청-post-ordersorderidrefunds) | 회차 환불 요청 | 200 | 🟡 일부 임시 (결제). 지금은 확인을 통과하면 500이다 | |
 | 경로 미정 | 내 대여 조회 | | ❔ 미정 (Q17) | |
 | `GET /internal/orders/rentals` (소설 쪽 초안) | 대여 확인. 서비스 사이의 호출 | | ❔ 미정. [이슈 91](https://github.com/prgrms-be-adv-devcourse/beadv9_9_subart.com_BE/issues/91)에서 만든다 | |
 
 - ✅ **완료:** 이 문서대로 동작하고 테스트가 있다.
-- 🟡 **일부 임시:** 부를 수 있지만 다른 서비스나 패키지가 없어 일부를 임시 구현으로 채웠다. 괄호 안이 임시인 부분이다. 지금 주문 생성의 결제는 저장하지 않는다.
+- 🟡 **일부 임시:** 부를 수 있지만 다른 서비스나 패키지가 없어 일부를 임시 구현으로 채웠다. 괄호 안이 임시인 부분이다. 지금 주문 생성의 결제는 저장하지 않고, 환불은 결제에 구현이 없어 500 `INTERNAL_ERROR`로 끝난다.
 - ⬜ **미구현:** 요청과 응답을 정했고 코드가 없다. 지금은 해당하는 API가 없다.
 - ❔ **미정:** 경로나 요청, 응답을 아직 정하지 않았다.
 
@@ -27,7 +27,6 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 
 - 내 대여 조회. 대여 이용권의 원본을 `order-service`가 가지므로 주문의 API로 두는 것을 제안한다 (Q17)
 - 대여 확인. 이벤트가 늦을 때 `content-service`가 회원과 회차로 대여를 묻는다. 경로와 응답은 소설 담당과 맞춘 뒤 적는다
-- 회차 환불 요청. 결제가 아니라 주문의 API로 두는 것을 제안한다. 한 번에 여러 회차를 받는다 (Q40). 경로, 요청, 응답은 결제 담당과 맞춘 뒤 적는다 (Q6)
 - 결제, 충전, 지갑 (Q6). 정해지면 `docs/payment/api.md`를 만든다.
 
 회차 본문과 첫 열람 기록은 `content-service`가 맡으므로 이 문서에 적지 않는다.
@@ -407,6 +406,90 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 | 400 | `BAD_REQUEST` | `memberId`나 `page`, `size`가 숫자가 아니다 |
 | 401 | `LOGIN_REQUIRED` | `memberId` 헤더가 없다 |
 
+## 회차 환불 요청: `POST /orders/{orderId}/refunds`
+
+읽지 않은 회차를 환불해 달라고 요청한다. 한 번에 여러 회차를 담을 수 있다. (Q40) 로그인한 회원이 부른다. 경로와 요청, 응답의 모양은 결제 담당의 확인이 남았다. (Q6)
+
+규칙: [환불 요청](spec.md#외부-이벤트-기록과-환불-요청), [결제의 환불 절차](../payment/spec.md#7-회차-환불)
+
+**요청 헤더**
+
+| 이름 | 자료형 | 필수 | 설명 |
+|---|---|---|---|
+| `memberId` | 정수 | 필수 | 요청한 회원. 임시 헤더 (Q14) |
+
+**경로 변수**
+
+| 이름 | 자료형 | 설명 |
+|---|---|---|
+| `orderId` | 정수 | 주문 식별자 |
+
+**요청 본문**
+
+| 필드 | 자료형 | 필수 | 설명 |
+|---|---|---|---|
+| `orderItemIds` | 정수 배열 | 필수 | 환불할 주문 항목. 1개 이상 50개 이하, 중복 불가 |
+
+금액은 받지 않는다. 회차 단위로 전액만 환불한다.
+
+```json
+{ "orderItemIds": [9001, 9002] }
+```
+
+**성공 응답:** 200. 요청을 처리했다는 뜻이고 모든 회차가 환불됐다는 뜻이 아니다. 회차마다 `status`를 봐야 한다. 이미 읽은 회차도 오류가 아니라 200에 `FAILED`다. (Q41)
+
+| 필드 | 자료형 | null | 설명 |
+|---|---|---|---|
+| `refunds` | 배열 | 불가 | 요청한 순서대로 회차마다 하나 |
+| `refunds[].refundId` | 정수 | 불가 | 환불 식별자 |
+| `refunds[].orderItemId` | 정수 | 불가 | 주문 항목 |
+| `refunds[].amount` | 숫자 | 불가 | 돌려줄 금액. 항목의 `price`와 같다 |
+| `refunds[].status` | 문자열 | 불가 | 환불 상태. 아래 표 |
+
+| `status` | 뜻 | 항목의 `status` |
+|---|---|---|
+| `REQUESTED` | 열람 정지나 PG의 답을 기다리는 중 | `PAID` |
+| `UNKNOWN` | PG가 답하지 않아 결과를 확인하는 중 | `PAID` |
+| `COMPLETED` | 돈을 돌려줬다 | `REFUNDED` |
+| `FAILED` | 이미 읽었거나 PG가 거절했다 | `PAID` |
+
+```json
+{
+  "refunds": [
+    {
+      "refundId": 8001,
+      "orderItemId": 9001,
+      "amount": 700.00,
+      "status": "COMPLETED"
+    },
+    {
+      "refundId": 8002,
+      "orderItemId": 9002,
+      "amount": 700.00,
+      "status": "FAILED"
+    }
+  ]
+}
+```
+
+**오류 응답:** 아래 오류가 나면 어떤 회차도 환불을 시작하지 않는다.
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | `orderItemIds`가 없거나 비었거나, 중복이 있거나, 50개를 넘는다 |
+| 400 | `BAD_REQUEST` | 본문이 JSON이 아니거나 식별자가 숫자가 아니다 |
+| 401 | `LOGIN_REQUIRED` | `memberId` 헤더가 없다 |
+| 404 | `ORDER_NOT_FOUND` | 주문이 없거나 내 주문이 아니다 |
+| 404 | `ORDER_ITEM_NOT_FOUND` | 그 주문에 없는 항목이 있다 |
+| 409 | `ORDER_ITEM_NOT_REFUNDABLE` | `PAID`가 아닌 항목이 있다. 결제되지 않았거나 이미 환불됐다 |
+| 409 | `REFUND_PERIOD_EXPIRED` | 결제 후 72시간이 지난 항목이 있다 |
+
+어느 항목 때문에 거절됐는지는 알려 주지 않는다. 주문 생성과 같은 방식이다. (Q38)
+
+환불을 시작한 뒤 예상하지 못한 오류가 나면 500이고, 앞 회차의 환불은 끝났을 수 있다. 화면은 [주문 조회](#주문-조회-get-ordersorderid)로 항목의 상태를 다시 확인한다.
+
+**다시 보내면:** 이미 환불이 끝난 회차가 섞여 있으면 409 `ORDER_ITEM_NOT_REFUNDABLE`이다. 처리 중인 회차는 결제가 새로 시작하지 않고 지금 상태를 돌려주도록 제안한다. `FAILED`인 회차를 다시 시작할지는 미정이다. (Q4) 결과를 확인할 때는 다시 요청하지 말고 [환불 조회](../payment/api.md#환불-조회-get-ordersorderidrefunds)를 쓴다. 이 API는 아직 없다.
+
 ## 오류 코드 모음
 
 주문이 새로 만드는 코드는 `OrderErrorCode`에 둔다. 한 번 내보낸 이름은 바꾸지 않는다. (팀)
@@ -414,10 +497,13 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 | 코드 | 상태 | 두는 곳 | 내는 API |
 |---|---|---|---|
 | `BAD_REQUEST` | 400 | `common`이 자동으로 붙인다 | 모두 |
-| `VALIDATION_FAILED` | 400 | `common` | 장바구니 담기, 주문 생성, 주문 내역 조회 |
+| `VALIDATION_FAILED` | 400 | `common` | 장바구니 담기, 주문 생성, 주문 내역 조회, 환불 요청 |
 | `LOGIN_REQUIRED` | 401 | `common` | 모두 |
-| `ORDER_NOT_FOUND` | 404 | `OrderErrorCode` | 주문 조회 |
+| `ORDER_NOT_FOUND` | 404 | `OrderErrorCode` | 주문 조회, 환불 요청 |
+| `ORDER_ITEM_NOT_FOUND` | 404 | `OrderErrorCode` | 환불 요청 |
 | `CART_ITEM_DUPLICATED` | 409 | `OrderErrorCode` | 장바구니 담기 |
 | `UNIT_NOT_FOR_SALE` | 409 | `OrderErrorCode` | 주문 생성 |
 | `UNIT_ALREADY_RENTED` | 409 | `OrderErrorCode` | 주문 생성 |
 | `ORDER_PAYMENT_IN_PROGRESS` | 409 | `OrderErrorCode` | 주문 생성 |
+| `ORDER_ITEM_NOT_REFUNDABLE` | 409 | `OrderErrorCode` | 환불 요청 |
+| `REFUND_PERIOD_EXPIRED` | 409 | `OrderErrorCode` | 환불 요청 |
