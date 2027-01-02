@@ -3,3 +3,11 @@
 spring:
   application:
     name: order-service
+  kafka:
+    admin:
+      auto-create: false
+
+# Kafka를 띄우는 테스트만 릴레이를 직접 부른다. 켜 두면 다른 테스트에서 1초마다 없는 Kafka에 보내려고 한다.
+order:
+  outbox-relay:
+    enabled: false

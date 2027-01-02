@@ -16,7 +16,7 @@
 // - 주문 쪽은 bigint(Java Long)다. 결제 쪽은 결제 담당이 정하기 전이라 uuid로 남아 있다.
 //
 // 상태
-// - 주문 쪽(Order, RentalEntitlement, CartItem, OutboxEvent): 구현한 경계다. OutboxEvent는 저장만 있고 보내는 코드는 아직 없다. 이용권은 생성만 있고 회수와 첫 열람 기록은 아직 없다.
+// - 주문 쪽(Order, RentalEntitlement, CartItem, OutboxEvent): 구현한 경계다. OutboxEvent는 결제 확정과 이용권 생성 이벤트를 저장하고 Kafka로 보낸다. 이용권은 생성만 있고 회수와 첫 열람 기록은 아직 없다.
 // - 결제 쪽(Payment, Refund, Wallet): 제안이다. 결제 담당 확인 전이고 테이블도 아직 없다.
 
 Project order_payment_aggregates {

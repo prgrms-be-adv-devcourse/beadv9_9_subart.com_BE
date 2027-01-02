@@ -124,7 +124,7 @@ erDiagram
 
 ### `outbox_event`: 다른 서비스에 보낼 이벤트 하나
 
-상태 변경과 같은 트랜잭션에서 저장한다. 저장한 이벤트를 Kafka로 보내는 릴레이는 아직 없다. content-service의 `outbox_event`에 `message_key`, `occurred_at`, `failed_at`을 더하고 요청 번호(`correlation_id`)를 뺀 모양이다. 요청 번호는 주문에 아직 만드는 곳이 없다.
+상태 변경과 같은 트랜잭션에서 저장한다. 커밋한 뒤 릴레이가 Kafka로 보낸다. 보내는 규칙은 [spec.md의 7장](spec.md#외부-이벤트-기록과-환불-요청)에 있다. content-service의 `outbox_event`에 `message_key`, `occurred_at`, `failed_at`을 더하고 요청 번호(`correlation_id`)를 뺀 모양이다. 요청 번호는 주문에 아직 만드는 곳이 없다.
 
 | 컬럼 | 자료형 | NULL | 설명 |
 |---|---|---|---|

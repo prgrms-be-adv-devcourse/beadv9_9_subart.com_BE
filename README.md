@@ -78,7 +78,7 @@ user-service/
 JDK 21과 Docker가 필요하다. 서비스는 시작할 때 config-server에서 설정을 받고 eureka-server에 자신을 등록하므로 이 둘을 먼저 띄운다. 명령마다 터미널을 하나씩 쓴다.
 
 ```bash
-docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자동으로 만든다
+docker compose up -d                  # PostgreSQL 17(서비스별 DB를 자동으로 만든다)과 Kafka
 ./gradlew :eureka-server:bootRun      # :8761
 ./gradlew :config-server:bootRun      # :8888
 ./gradlew :gateway-server:bootRun     # :8080
@@ -108,6 +108,7 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 | `DB_USERNAME` / `DB_PASSWORD` | `subart` / `subart` | 도메인 서비스, docker compose |
 | `JWT_PRIVATE_KEY` | 없음 | user-service. 로그인 토큰(JWT) 서명용 RSA 개인키(PEM). 없으면 토큰 발급이 503이다 |
 | `JWT_PUBLIC_KEY` | 없음 | 게이트웨이. 위 개인키의 공개키(PEM). 없으면 Bearer 토큰이 붙은 요청이 모두 401이다 |
+| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | order-service |
 
 로그인 토큰을 쓰려면 키를 만들어 두 서버를 실행하는 터미널에 넣는다. 키 파일은 커밋하지 않는다.
 
@@ -127,6 +128,8 @@ curl http://localhost:8080/users/me -H "Authorization: Bearer <받은 accessToke
 ```
 
 5432 포트를 이미 쓰고 있다면 `DB_PORT=5433 docker compose up -d`로 띄우고, 서비스를 실행하는 터미널에도 같은 `DB_PORT`를 지정한다.
+
+order-service는 Kafka가 꺼져 있어도 시작한다. 보내지 못한 이벤트는 `outbox_event`에 남았다가 Kafka가 켜지면 나간다. `docker compose down`으로 Kafka를 지웠다가 다시 띄웠다면 order-service도 다시 실행한다. 토픽을 order-service가 켜진 뒤 처음 보낼 때 한 번만 만들기 때문이다.
 
 ## 설정
 
@@ -261,7 +264,7 @@ docker compose up -d
 **기능을 구현하면서 추가할 것**
 
 - Redis — 로그인 세션(`auth:session`), 이어보기 캐시(`resume`), 게이트웨이의 세션 검증
-- 서비스 간 호출(OpenFeign 등), 메시지 브로커, 아웃박스 발행
+- 서비스 간 호출(OpenFeign 등), 다른 서비스의 이벤트 발행과 수신 — order-service는 `outbox_event`에 저장한 이벤트를 Kafka로 보낸다
 - 운영용 설정 저장소 — config-server는 지금 클래스패스의 파일을 읽는다(native)
 
 ## 협업

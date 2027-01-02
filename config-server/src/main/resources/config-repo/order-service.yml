@@ -17,6 +17,21 @@ spring:
   # 기본값(false)에서는 Flyway가 그런 파일을 오류 없이 건너뛴다.
   flyway:
     validate-migration-naming: true
+  # outbox_event에 저장한 이벤트를 보낸다. 시간 제한은 제안값이다.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: false        # 토픽은 시작할 때가 아니라 처음 보낼 때 만든다(KafkaEventSender)
+      operation-timeout: 5s
+      close-timeout: 1s
+      properties:
+        metadata.recovery.strategy: none    # 기본값이면 Kafka가 꺼져 있는 동안 같은 로그가 1초에 수백 줄 쌓인다
+    producer:
+      acks: all                 # 복제본까지 받아야 보낸 것으로 본다
+      properties:
+        max.block.ms: 5000          # Kafka에 연결하지 못하면 5초 뒤 실패로 본다
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 15000  # 답을 받지 못하면 그동안 다시 보내고, 15초가 지나면 실패로 본다
   # 다른 서비스 호출. 주소는 Eureka에 등록된 서비스 이름으로 찾는다.
   # 시간 제한은 제안값이다. 넘으면 주문을 만들지 않고 실패한다.
   http:
