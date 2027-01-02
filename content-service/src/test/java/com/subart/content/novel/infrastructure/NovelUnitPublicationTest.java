@@ -143,6 +143,23 @@ class NovelUnitPublicationTest {
         assertEquals(NovelPublicationStatus.DRAFT, unit.getStatus());
     }
 
+    // ---- 독자가 읽을 수 있는지
+
+    @Test
+    @DisplayName("공개된 회차만 독자에게 보낸다. 작성 중이거나 예약했거나 내린 회차는 보내지 않는다")
+    void isReadableOnlyWhilePublished() {
+        assertFalse(unit.isReadable());
+
+        unit.schedule(firstVersion, TOMORROW, NOW);
+        assertFalse(unit.isReadable());
+
+        unit.publish(firstVersion, NOW);
+        assertTrue(unit.isReadable());
+
+        unit.hide();
+        assertFalse(unit.isReadable());
+    }
+
     // ---- 예약
 
     @Test

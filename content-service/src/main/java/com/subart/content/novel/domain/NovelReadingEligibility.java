@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 // 열람 자격. order-service에 있는 대여 이용권의 사본이다. 읽을 때마다 order-service에 묻지 않으려고 둔다.
 // 원본의 이벤트로만 만들고 바꾼다. 이미 반영한 순번보다 작거나 같은 이벤트는 반영하지 않고 false를 돌려준다.
@@ -107,6 +108,44 @@ public class NovelReadingEligibility {
         this.revokedAt = revokedAt;
         lastEventSequence = sequence;
         return true;
+    }
+
+    // 지금 본문을 보내도 되는 자격인지. 읽을 수 있는 상태이고 지금이 대여 기간 안이어야 한다.
+    // 시작하는 시각부터 보내고, 끝나는 시각부터는 보내지 않는다.
+    public boolean isReadableAt(Instant now) {
+        return status == NovelEligibilityStatus.ACTIVE && !now.isBefore(startsAt) && now.isBefore(endsAt);
+    }
+
+    // 환불을 처리하느라 열람을 멈춘 자격인지. 대여 기간이 끝난 것은 멈춘 것으로 보지 않는다.
+    public boolean isSuspendedAt(Instant now) {
+        return status == NovelEligibilityStatus.SUSPENDED && now.isBefore(endsAt);
+    }
+
+    // 대여 기간이 아직 시작하지 않은 자격인지. 시작 시각은 order-service의 시계로 적은 결제 시각이라,
+    // 두 서버의 시계가 어긋나 있으면 방금 결제한 회원이 잠깐 여기에 걸린다.
+    public boolean isNotStartedAt(Instant now) {
+        return status == NovelEligibilityStatus.ACTIVE && now.isBefore(startsAt);
+    }
+
+    // 대여 기간이 끝난 자격인지. 회수한 자격은 기간이 지나도 끝난 것으로 보지 않는다. 환불 등으로 없어진 대여다.
+    public boolean isExpiredAt(Instant now) {
+        return status != NovelEligibilityStatus.REVOKED && !now.isBefore(endsAt);
+    }
+
+    // 본문을 보낸 적이 있는 자격인지.
+    public boolean isDelivered() {
+        return firstDeliveredAt != null;
+    }
+
+    // 본문을 보낸다고 적는다. 처음 보낼 때의 시각만 남기고, 다시 보낼 때는 바꾸지 않는다.
+    // 이 값이 있으면 독자가 요청하는 환불을 할 수 없다(ND-16). 그래서 보낼 수 없는 자격에 적으려는 것은 부르는 코드의 잘못이다.
+    // DB가 마이크로초까지만 저장하므로 잘라서 방금 적은 값과 다시 읽은 값을 같게 한다.
+    public void recordDelivery(Instant now) {
+        if (!isReadableAt(now))
+            throw new IllegalStateException("본문을 보낼 수 없는 자격에 보낸 시각을 적으려 함: " + rentalEntitlementId);
+        if (!isDelivered()) {
+            firstDeliveredAt = now.truncatedTo(ChronoUnit.MICROS);
+        }
     }
 
     private boolean isStale(long sequence) {
