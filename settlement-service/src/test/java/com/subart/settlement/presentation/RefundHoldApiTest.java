@@ -649,7 +649,7 @@ class RefundHoldApiTest {
     }
 
     // 아래 네 개는 이벤트를 받는 코드가 할 일을 흉내 낸다. 유스케이스를 직접 부르고, 난 오류의 구분으로 다시 시도할지 가린다.
-    // 받는 코드는 아직 없다(#196)
+    // 실제 Kafka로 받는 것은 PaymentEventListenerTest가 본다
 
     @Test
     @DisplayName("환불 요청이 결제 확정보다 먼저 오면 배분이 없어 다시 시도할 오류(RETRY)다")
