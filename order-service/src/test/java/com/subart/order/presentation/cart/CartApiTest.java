@@ -104,9 +104,9 @@ class CartApiTest {
     @Test
     @DisplayName("memberId 헤더가 없으면 401, 숫자가 아니면 400이다")
     void checksMemberHeader() throws Exception {
-        mockMvc.perform(get("/me/cart")).andExpect(status().isUnauthorized())
+        mockMvc.perform(get("/orders/cart")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"));
-        mockMvc.perform(get("/me/cart").header("memberId", "abc")).andExpect(status().isBadRequest())
+        mockMvc.perform(get("/orders/cart").header("memberId", "abc")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
@@ -118,12 +118,12 @@ class CartApiTest {
                 .andExpect(jsonPath("$.errors[0].field").value("unitId"));
         addBody(memberId, "{\"unitId\": \"abc\"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
-        mockMvc.perform(delete("/me/cart/items/abc").header("memberId", memberId)).andExpect(status().isBadRequest())
+        mockMvc.perform(delete("/orders/cart/items/abc").header("memberId", memberId)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     private ResultActions cart(Long member) throws Exception {
-        return mockMvc.perform(get("/me/cart").header("memberId", member));
+        return mockMvc.perform(get("/orders/cart").header("memberId", member));
     }
 
     private ResultActions add(Long member, Long unit) throws Exception {
@@ -131,11 +131,11 @@ class CartApiTest {
     }
 
     private ResultActions addBody(Long member, String body) throws Exception {
-        return mockMvc.perform(post("/me/cart/items").header("memberId", member)
+        return mockMvc.perform(post("/orders/cart/items").header("memberId", member)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private ResultActions remove(Long unit) throws Exception {
-        return mockMvc.perform(delete("/me/cart/items/{unitId}", unit).header("memberId", memberId));
+        return mockMvc.perform(delete("/orders/cart/items/{unitId}", unit).header("memberId", memberId));
     }
 }

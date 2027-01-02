@@ -55,4 +55,31 @@ public class NovelUnitVersion {
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
+    // 검사를 통과한 원고로 새 버전을 만든다. 번호는 회차의 마지막 버전 다음이다. application이 저장소에서 구해 넘긴다.
+    // 글자가 없는 원고처럼 작가가 고쳐야 하는 문제는 EPUB 검사가 먼저 거절한다. 그래서 여기서 어긋나는 것은 부르는 코드의 잘못이다.
+    public static NovelUnitVersion create(Long unitId, int versionNo, InspectedEpub epub, AiDisclosure aiDisclosure) {
+        if (unitId == null || versionNo < 1 || aiDisclosure == null)
+            throw new IllegalArgumentException("회차나 AI 창작물 표시가 없거나 버전 번호가 1보다 작음");
+        if (epub == null || epub.source() == null || epub.epubVersion() == null || epub.inspectorVersion() == null)
+            throw new IllegalArgumentException("EPUB 파일이나 그 규격 판, 검사 판이 없음");
+        if (epub.sizeBytes() < 1 || epub.characterCount() < 1)
+            throw new IllegalArgumentException("파일 크기나 글자 수가 1보다 작음");
+
+        NovelUnitVersion version = new NovelUnitVersion();
+        version.unitId = unitId;
+        version.versionNo = versionNo;
+        version.source = epub.source();
+        version.sourceSizeBytes = epub.sizeBytes();
+        version.epubVersion = epub.epubVersion();
+        version.inspectorVersion = epub.inspectorVersion();
+        version.characterCount = epub.characterCount();
+        version.aiDisclosure = aiDisclosure;
+        return version;
+    }
+
+    // 같은 파일을 같은 AI 표시로 다시 올렸는지. 그러면 새 버전을 만들지 않는다.
+    public boolean isSameManuscript(String checksumSha256, AiDisclosure aiDisclosure) {
+        return source.getChecksumSha256().equals(checksumSha256) && this.aiDisclosure == aiDisclosure;
+    }
 }

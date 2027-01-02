@@ -8,9 +8,8 @@ import com.subart.user.presentation.user.dto.UserResponse;
 import com.subart.user.presentation.CurrentUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-
-import java.security.Principal;
 
 @RestController
 @RequiredArgsConstructor
@@ -18,9 +17,9 @@ public class UserController {
 
     private final UserService userService;
 
-    // 회원 생성
-    // 운영 환경에서는 내부 호출만 허용해야 함
-    @PostMapping("/users")
+    // 회원 생성. 소셜 로그인 가입이 생기기 전까지 서버 안에서만 부른다(게이트웨이 라우트에 없다).
+    @PostMapping("/internal/users")
+    @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(
         @Valid @RequestBody RegisterUserRequest request
     ) {
@@ -28,15 +27,9 @@ public class UserController {
     }
 
     @GetMapping("/users/me")
-    public UserProfileResponse getMyProfile(Principal principal) {
-        return UserProfileResponse.from(userService.getMyProfile(CurrentUser.id(principal)));
-    }
-
-    // 회원 ID로 조회
-    @GetMapping("/users/{userId}")
-    public UserResponse getUser(
-        @PathVariable Long userId
+    public UserProfileResponse getMyProfile(
+        @RequestHeader(name = CurrentUser.HEADER, required = false) Long memberId
     ) {
-        return UserResponse.from(userService.getUser(userId));
+        return UserProfileResponse.from(userService.getMyProfile(CurrentUser.id(memberId)));
     }
 }

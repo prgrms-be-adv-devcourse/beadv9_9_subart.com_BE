@@ -42,7 +42,7 @@ class NovelUnitInternalApiTest {
     // 목 데이터: 창작자 7의 작품. 시즌 1은 1화까지 무료이고 시즌 2는 무료 회차가 없다
     private static final long SEASON_1 = 201L;
     private static final long SEASON_2 = 202L;
-    private static final long FREE = 301L;          // 시즌 1의 1화. 공개, 가격 0원
+    private static final long FREE = 301L;          // 시즌 1의 1화. 공개, 가격 500원
     private static final long ON_SALE = 302L;       // 시즌 1의 2화. 공개, 가격 700원
     private static final long DRAFT = 303L;         // 시즌 1의 3화. 작성 중, 가격 700원
     private static final long NOT_EXIST = 999_999L;
@@ -65,11 +65,11 @@ class NovelUnitInternalApiTest {
     @BeforeEach
     void insertUnits() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
-        jdbcTemplate.update("insert into novel_series (id, owner_creator_id, title, serialization_status, created_at, updated_at)"
-            + " values (101, 7, '달빛 여관', 'ONGOING', now(), now())");
+        jdbcTemplate.update("insert into novel_series (id, owner_creator_id, title, genre_id, serialization_status, created_at, updated_at)"
+            + " values (101, 7, '달빛 여관', 1, 'ONGOING', now(), now())");
         jdbcTemplate.update("insert into novel_season (id, series_id, season_no, free_through_episode_no, created_at, updated_at)"
             + " values (201, 101, 1, 1, now(), now()), (202, 101, 2, 0, now(), now())");
-        insertUnit(FREE, SEASON_1, 1, "0");
+        insertUnit(FREE, SEASON_1, 1, "500");
         insertUnit(ON_SALE, SEASON_1, 2, "700");
         insertUnit(DRAFT, SEASON_1, 3, "700");
         changeStatus(FREE, "PUBLISHED");
@@ -105,21 +105,23 @@ class NovelUnitInternalApiTest {
     // ---- 팔지 않는 회차
 
     @Test
-    @DisplayName("무료 회차는 공개됐어도 팔지 않는다. 가격은 0원으로 답한다")
+    @DisplayName("무료 회차는 공개됐어도 팔지 않는다. 가격은 유료가 되면 받을 값으로 답한다")
     void doesNotSellFreeUnit() throws Exception {
         JsonNode unit = json(find("unitIds=301")).get(0);
 
         assertFalse(unit.get("onSale").asBoolean());
-        assertEquals(0, BigDecimal.ZERO.compareTo(unit.get("price").decimalValue()));
+        assertEquals(0, new BigDecimal("500").compareTo(unit.get("price").decimalValue()));
     }
 
     @Test
-    @DisplayName("무료 범위 밖의 회차라도 가격이 0원이면 팔지 않는다")
-    void doesNotSellZeroPriceUnit() throws Exception {
-        insertUnit(306L, SEASON_2, 1, "0");
-        changeStatus(306L, "PUBLISHED");
+    @DisplayName("무료 범위를 늘리면 팔던 회차도 팔지 않는다. 가격은 그대로다")
+    void stopsSellingWhenFreeRangeGrows() throws Exception {
+        jdbcTemplate.update("update novel_season set free_through_episode_no = 2 where id = " + SEASON_1);
 
-        assertFalse(json(find("unitIds=306")).get(0).get("onSale").asBoolean());
+        JsonNode unit = json(find("unitIds=302")).get(0);
+
+        assertFalse(unit.get("onSale").asBoolean());
+        assertEquals(0, new BigDecimal("700").compareTo(unit.get("price").decimalValue()));
     }
 
     @Test

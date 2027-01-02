@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 // 주문 한 건. 여러 회차를 묶는다.
@@ -32,6 +34,7 @@ public class Order {
     private static final DateTimeFormatter ORDER_NO_DATE = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(TimeZones.KOREA);
     private static final String ORDER_NO_CHARS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";    // 헷갈리는 I, L, O, U를 뺐다
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Duration REFUND_PERIOD = Duration.ofHours(72);     // 결제가 확정된 뒤 환불을 요청할 수 있는 기간. 대여 시간과 값이 같지만 따로 정한 것이다
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -111,7 +114,24 @@ public class Order {
         items.forEach(OrderItem::cancel);
     }
 
-    // 이미 끝난 주문이면 거절한다. 다시 시도해도 결과가 같다는 것을 결제가 구분할 수 있게 BusinessException으로 알린다
+    // 환불을 요청할 항목을 받은 순서대로 돌려준다. 하나라도 환불할 수 없으면 전체를 거절한다.
+    // 이미 읽은 회차인지는 여기서 알 수 없다. 결제가 content-service에 열람 정지를 요청할 때 확인한다
+    public List<OrderItem> getRefundableItems(List<Long> orderItemIds, Instant now) {
+        return orderItemIds.stream().map(orderItemId -> {
+            OrderItem item = findItem(orderItemId)
+                    .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_ITEM_NOT_FOUND));
+            if (item.getStatus() != OrderItemStatus.PAID)
+                throw new BusinessException(OrderErrorCode.ORDER_ITEM_NOT_REFUNDABLE);
+            if (now.isAfter(item.paidAt().plus(REFUND_PERIOD)))
+                throw new BusinessException(OrderErrorCode.REFUND_PERIOD_EXPIRED);
+            return item;
+        }).toList();
+    }
+
+    private Optional<OrderItem> findItem(Long orderItemId) {
+        return items.stream().filter(item -> orderItemId.equals(item.getId())).findFirst();
+    }
+
     private void changeFromPending(OrderStatus next) {
         if (status != OrderStatus.PENDING)
             throw new BusinessException(OrderErrorCode.ORDER_STATUS_CONFLICT);

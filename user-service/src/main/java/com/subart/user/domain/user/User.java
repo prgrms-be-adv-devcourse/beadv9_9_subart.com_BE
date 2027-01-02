@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Set;
 
 @Entity
@@ -64,12 +65,19 @@ public class User {
             throw new IllegalStateException("활성 회원만 창작자가 될 수 있습니다.");
         }
         if (!hasRole(Role.CREATOR)) {
-            roles = new Role[] {Role.USER, Role.CREATOR};
+            grant(Role.CREATOR);
         }
     }
 
     public void revokeCreatorRole() {
         roles = Arrays.stream(roles).filter(role -> role != Role.CREATOR).toArray(Role[]::new);
+    }
+
+    // 다른 역할은 그대로 두고 더한다. EnumSet은 선언 순서로 돌므로 저장 순서가 늘 같다.
+    private void grant(Role role) {
+        EnumSet<Role> granted = EnumSet.copyOf(Arrays.asList(roles));
+        granted.add(role);
+        roles = granted.toArray(Role[]::new);
     }
 
     public void changeNickname(String nickname) {

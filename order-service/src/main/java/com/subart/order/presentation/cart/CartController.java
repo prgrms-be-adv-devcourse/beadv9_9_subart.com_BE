@@ -18,7 +18,7 @@ import java.util.List;
 
 // 장바구니 API. 명세는 docs/order/api.md에 있다.
 @RestController
-@RequestMapping("/me/cart")
+@RequestMapping("/orders/cart")
 @RequiredArgsConstructor
 public class CartController {
 

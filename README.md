@@ -106,6 +106,25 @@ docker compose up -d                  # PostgreSQL 17 — 서비스별 DB를 자
 | `DB_HOST` | `localhost` | 도메인 서비스 |
 | `DB_PORT` | `5432` | 도메인 서비스, docker compose |
 | `DB_USERNAME` / `DB_PASSWORD` | `subart` / `subart` | 도메인 서비스, docker compose |
+| `JWT_PRIVATE_KEY` | 없음 | user-service. 로그인 토큰(JWT) 서명용 RSA 개인키(PEM). 없으면 토큰 발급이 503이다 |
+| `JWT_PUBLIC_KEY` | 없음 | 게이트웨이. 위 개인키의 공개키(PEM). 없으면 Bearer 토큰이 붙은 요청이 모두 401이다 |
+
+로그인 토큰을 쓰려면 키를 만들어 두 서버를 실행하는 터미널에 넣는다. 키 파일은 커밋하지 않는다.
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem
+openssl rsa -in jwt-private.pem -pubout -out jwt-public.pem
+export JWT_PRIVATE_KEY="$(cat jwt-private.pem)"   # user-service를 띄우는 터미널
+export JWT_PUBLIC_KEY="$(cat jwt-public.pem)"     # 게이트웨이를 띄우는 터미널
+```
+
+소셜 로그인이 생기기 전까지는 회원 번호만으로 토큰을 받는 임시 로그인을 쓴다. 비밀번호 없이 누구로든 로그인되므로 `local` 프로필에서만 켜진다.
+
+```bash
+SPRING_PROFILES_ACTIVE=local ./gradlew :user-service:bootRun
+curl -X POST http://localhost:8080/auth/mock/login -H 'Content-Type: application/json' -d '{"memberId": 43}'
+curl http://localhost:8080/users/me -H "Authorization: Bearer <받은 accessToken>"
+```
 
 5432 포트를 이미 쓰고 있다면 `DB_PORT=5433 docker compose up -d`로 띄우고, 서비스를 실행하는 터미널에도 같은 `DB_PORT`를 지정한다.
 

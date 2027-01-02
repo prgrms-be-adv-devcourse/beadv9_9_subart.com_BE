@@ -1,5 +1,7 @@
 package com.subart.content.novel.infrastructure;
 
+import com.subart.common.money.NovelPriceLimits;
+import com.subart.content.novel.domain.NovelTitleRule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -104,7 +106,23 @@ class NovelSchemaIntegrityTest {
         assertEquals(1, jdbcTemplate.update("delete from novel_genre where code = 'cooking'"));
     }
 
-    // ---- 시리즈의 장르와 태그
+    // ---- 시리즈의 제목, 장르, 태그
+
+    @Test
+    @DisplayName("작품 제목은 자바의 한도와 같은 길이까지 받고 한 글자 더 길면 거부한다")
+    void limitsSeriesTitleLength() {
+        assertEquals(1, jdbcTemplate.update("update novel_series set title = ? where id = " + SERIES, "가".repeat(NovelTitleRule.MAX_LENGTH)));
+
+        assertThrows(DataIntegrityViolationException.class, () ->
+            jdbcTemplate.update("update novel_series set title = ? where id = " + SERIES, "가".repeat(NovelTitleRule.MAX_LENGTH + 1)));
+    }
+
+    @Test
+    @DisplayName("대표 장르를 비우면 거부한다")
+    void rejectsMissingGenre() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+            jdbcTemplate.update("update novel_series set genre_id = null where id = " + SERIES));
+    }
 
     @Test
     @DisplayName("목록에 없는 장르는 시리즈에 넣지 못한다")
@@ -204,41 +222,48 @@ class NovelSchemaIntegrityTest {
     }
 
     @Test
-    @DisplayName("공개 시각 없이 예약 상태로 바꾸면 거부한다")
-    void rejectsScheduledWithoutPublishAt() {
+    @DisplayName("예약 시각 없이 예약 상태로 바꾸면 거부한다")
+    void rejectsScheduledWithoutScheduledAt() {
         assertThrows(DataIntegrityViolationException.class, () ->
             jdbcTemplate.update("update novel_unit set status = 'SCHEDULED', published_version_id = " + VERSION_1 + " where id = " + UNIT_1));
     }
 
-    // ---- 대여 가격
+    @Test
+    @DisplayName("예약 중이 아니어도 예약했던 시각은 남길 수 있다")
+    void keepsScheduledAtWithoutSchedule() {
+        int updated = jdbcTemplate.update("update novel_unit set scheduled_at = now() where id = " + UNIT_1);
+
+        assertEquals(1, updated);
+    }
+
+    // ---- 대여 가격. 한도는 NovelPriceLimits의 상수를 쓴다. 자바와 DB 가운데 한쪽만 바꾸면 실패한다
 
     @Test
-    @DisplayName("100원과 1,000원은 받는다")
+    @DisplayName("가장 낮은 가격과 가장 높은 가격은 받는다")
     void acceptsBoundaryPrices() {
-        updatePrice(UNIT_1, "100");
-        updatePrice(UNIT_2, "1000");
+        updatePrice(UNIT_1, "" + NovelPriceLimits.MIN_RENTAL);
+        updatePrice(UNIT_2, "" + NovelPriceLimits.MAX_RENTAL);
 
-        assertEquals(2, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount in (100, 1000)", Integer.class));
+        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount = " + NovelPriceLimits.MIN_RENTAL, Integer.class));
+        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount = " + NovelPriceLimits.MAX_RENTAL, Integer.class));
     }
 
     @Test
-    @DisplayName("무료 회차에 넣는 0원은 받는다")
-    void acceptsZeroPrice() {
-        updatePrice(UNIT_1, "0");
-
-        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from novel_unit where rental_price_amount = 0", Integer.class));
+    @DisplayName("0원은 거부한다. 무료 회차에도 가격을 적는다")
+    void rejectsZeroPrice() {
+        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "0"));
     }
 
     @Test
-    @DisplayName("99원은 거부한다")
+    @DisplayName("가장 낮은 가격보다 1원 낮으면 거부한다")
     void rejectsBelowFloor() {
-        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "99"));
+        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "" + (NovelPriceLimits.MIN_RENTAL - 1)));
     }
 
     @Test
-    @DisplayName("1,001원은 거부한다")
+    @DisplayName("가장 높은 가격보다 1원 높으면 거부한다")
     void rejectsAboveCeiling() {
-        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "1001"));
+        assertThrows(DataIntegrityViolationException.class, () -> updatePrice(UNIT_1, "" + (NovelPriceLimits.MAX_RENTAL + 1)));
     }
 
     @Test
@@ -260,6 +285,13 @@ class NovelSchemaIntegrityTest {
     @DisplayName("한 회차에 같은 버전 번호를 두 번 쓰지 못한다")
     void rejectsDuplicateVersionNo() {
         assertThrows(DataIntegrityViolationException.class, () -> insertVersion(VERSION_3, UNIT_1, 1));
+    }
+
+    @Test
+    @DisplayName("글자가 없는 버전은 거부한다")
+    void rejectsVersionWithoutCharacters() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+            jdbcTemplate.update("update novel_unit_version set character_count = 0 where id = " + VERSION_1));
     }
 
     // ---- 변경 이력
