@@ -171,6 +171,12 @@ public class NovelUnit {
         status = NovelPublicationStatus.HIDDEN;
     }
 
+    // 독자에게 본문을 보내도 되는지. 공개된 회차만 그렇다.
+    // 작가가 내렸거나 관리자가 중단한 회차는 대여 기간이 남은 독자에게도 보내지 않는다(ND-09).
+    public boolean isReadable() {
+        return status == NovelPublicationStatus.PUBLISHED;
+    }
+
     // 지금 새로 대여할 수 있는지. 공개됐고 무료가 아닌 회차만 그렇다. season은 이 회차가 속한 시즌이다.
     public boolean isRentable(NovelSeason season) {
         return status == NovelPublicationStatus.PUBLISHED && !season.isFree(episodeNo);

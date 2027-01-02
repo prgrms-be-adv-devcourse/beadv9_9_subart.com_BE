@@ -10,6 +10,9 @@
 --   9005  5화  작가가 내림, 700원      onSale=false
 --   9006  6화  작성 중, 700원          onSale=false
 -- 회차는 앞 번호부터 차례로 공개하므로(ND-23) 작성 중인 회차가 마지막이다.
+--
+-- 본문 읽기(GET /units/{unitId}/content)까지 시험하려면 원고 파일도 넣는다. 여섯 회차가 같은 샘플 EPUB을 쓴다.
+--   bash docker/novel/sample/copy-sample-epub.sh
 
 BEGIN;
 
@@ -31,12 +34,17 @@ VALUES (9001, 9001, 1, '첫 손님', 500, 'DRAFT', now(), now()),
        (9006, 9001, 6, '체크아웃', 700, 'DRAFT', now(), now())
 ON CONFLICT (id) DO NOTHING;
 
--- 원고 파일은 없다. 파일 키와 해시는 형식만 맞춘 값이다.
+-- 원고는 docker/novel/sample/sample.epub이다. 해시, 크기, 글자 수는 그 파일의 값이다.
+-- 전에 형식만 맞춘 값으로 넣어 둔 행도 이 값으로 고친다.
 INSERT INTO novel_unit_version (id, unit_id, version_no, source_object_key, source_checksum_sha256, source_size_bytes,
                                 epub_version, inspector_version, character_count, ai_disclosure, created_at)
-SELECT id, id, 1, 'novel/epub/sample-' || id || '.epub', repeat('a', 64), 2048, '3.0', '1', 5200, 'NOT_DECLARED', now()
+SELECT id, id, 1, 'novel/epub/sample-' || id || '.epub',
+       '3c4660d5797d0f884a41f00b76004ba7ceca926724b7cef68e2b5ee7a8465c96', 1997, '3.0', '1', 249, 'NOT_DECLARED', now()
 FROM novel_unit WHERE id BETWEEN 9001 AND 9006
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE
+SET source_checksum_sha256 = EXCLUDED.source_checksum_sha256,
+    source_size_bytes = EXCLUDED.source_size_bytes,
+    character_count = EXCLUDED.character_count;
 
 UPDATE novel_unit AS u
 SET status = v.status,

@@ -20,3 +20,6 @@ content:
     entitlement-event:
       attempts: 31
       retry-delay-ms: 200
+    # 원고 파일을 읽는 테스트는 이 값을 임시 폴더로 바꾼다
+    storage:
+      local-dir: ${java.io.tmpdir}/subart-test/novel-files

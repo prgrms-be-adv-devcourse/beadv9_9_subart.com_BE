@@ -1,4 +1,5 @@
 # content-service의 구현된 API(2026-12-30, dev 7f8b77e). 띄워서 받은 /v3/api-docs를 바탕으로 정리했다.
+# 2026-12-31에 소설의 본문 읽기(GET /units/{unitId}/content)를 더했다(0.2.0).
 # 원본은 코드의 애너테이션이다. 코드와 다르면 코드가 맞다. API를 바꾸면 OpenApiConfig의 버전과 이 파일을 함께 고친다.
 #
 # /v3/api-docs와 다르게 적은 곳(코드의 동작에 맞췄다)
@@ -11,11 +12,11 @@
 openapi: 3.1.0
 info:
   title: Subart content-service API
-  version: 0.1.0
+  version: 0.2.0
   description: |-
-    콘텐츠(음악, 웹소설) 서비스의 HTTP API. **구현된 것만 있다**(2026-12-30 기준). 소설의 등록과 열람처럼 아직 기획만 있는 API는 넣지 않았다.
+    콘텐츠(음악, 웹소설) 서비스의 HTTP API. **구현된 것만 있다**(2026-12-31 기준). 소설의 등록처럼 아직 기획만 있는 API는 넣지 않았다.
 
-    **요청한 사람**: 음악 API는 `creatorId` 헤더로 받는다. 임시 헤더이고, 로그인이 붙으면 `memberId`(회원 id)로 바뀐다(#156, #184). 게이트웨이(8080)가 이 헤더를 지우므로 지금 등록과 수정은 content-service(8082)로만 부를 수 있다.
+    **요청한 사람**: 음악 API는 `creatorId` 헤더로 받는다. 임시 헤더이고, 로그인이 붙으면 `memberId`(회원 id)로 바뀐다(#156, #184). 게이트웨이(8080)가 이 헤더를 지우므로 지금 등록과 수정은 content-service(8082)로만 부를 수 있다. 소설의 본문 읽기는 `memberId` 헤더로 받고, 로그인하지 않은 요청에는 이 헤더가 없다.
 
     **오류**: 모든 오류는 RFC 9457 Problem Details(`application/problem+json`)이고 `code`로 분기한다. `detail`의 문구는 바뀔 수 있다. 아래는 어느 주소에서나 같아서 API마다 적지 않았다.
     - 405 `METHOD_NOT_ALLOWED`: 그 주소에 없는 메서드다
@@ -36,6 +37,8 @@ tags:
     description: 트랙의 등록, 수정, 조회와 가격
   - name: 소설 회차(서비스 사이)
     description: 다른 서비스가 부르는 회차 API. 게이트웨이로는 부를 수 없다
+  - name: 소설 본문
+    description: 독자가 회차의 본문을 읽는다
   - name: 기본
     description: 도메인에 속하지 않는 기본 API
 paths:
@@ -650,6 +653,109 @@ paths:
                   $ref: '#/components/examples/VALIDATION_FAILED'
                 BAD_REQUEST:
                   $ref: '#/components/examples/BAD_REQUEST'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /units/{unitId}/content:
+    get:
+      tags: [소설 본문]
+      operationId: readUnitContent
+      summary: 회차 본문 읽기
+      description: |-
+        공개된 버전의 EPUB 파일을 그대로 보낸다.
+        - 무료 회차는 로그인하지 않아도 받는다.
+        - 유료 회차는 대여 기간이 남은 회원만 받는다. 처음 받는 순간부터 그 대여는 환불할 수 없다.
+        - 작가가 내렸거나 관리자가 중단한 회차는 대여 기간이 남아 있어도 404다.
+        - 응답을 저장해 두지 않도록 `Cache-Control: no-store`를 붙인다.
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          description: 회차 식별자
+          schema:
+            type: integer
+            format: int64
+          example: 9002
+        - name: memberId
+          in: header
+          required: false
+          description: 요청한 회원의 식별자. 게이트웨이가 로그인을 확인하고 채운다. 로그인하지 않았으면 없다. 무료 회차는 없어도 받는다
+          schema:
+            type: integer
+            format: int64
+          example: 43
+      responses:
+        '200':
+          description: EPUB 파일
+          headers:
+            Unit-Version-Id:
+              description: 보낸 원고 버전의 식별자. 읽던 위치를 저장할 때 함께 보낸다
+              schema:
+                type: integer
+                format: int64
+              example: 9002
+            Cache-Control:
+              description: 언제나 `no-store`
+              schema:
+                type: string
+              example: no-store
+          content:
+            application/epub+zip:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: '`unitId`나 `memberId`가 숫자가 아니다. `code`는 `BAD_REQUEST`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemResponse'
+              examples:
+                BAD_REQUEST:
+                  $ref: '#/components/examples/BAD_REQUEST'
+        '401':
+          description: 유료 회차인데 로그인하지 않았다(`memberId` 헤더가 없다). `code`는 `LOGIN_REQUIRED`
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemResponse'
+              examples:
+                LOGIN_REQUIRED:
+                  summary: 유료 회차인데 memberId 헤더가 없다
+                  value:
+                    detail: 로그인이 필요합니다.
+                    instance: /units/9002/content
+                    status: 401
+                    title: Unauthorized
+                    code: LOGIN_REQUIRED
+        '403':
+          description: |-
+            유료 회차를 읽을 수 없는 회원이다. `code`로 구분한다.
+            - `RENTAL_REQUIRED`: 유효한 대여가 없다. 대여한 적이 없거나 환불 등으로 회수됐다
+            - `RENTAL_NOT_STARTED`: 대여 기간이 아직 시작하지 않았다. 잠시 뒤 다시 요청한다
+            - `RENTAL_EXPIRED`: 대여 기간이 끝났다
+            - `RENTAL_SUSPENDED`: 환불을 처리하고 있어 열람을 멈췄다
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemResponse'
+              examples:
+                RENTAL_REQUIRED:
+                  $ref: '#/components/examples/RENTAL_REQUIRED'
+                RENTAL_NOT_STARTED:
+                  $ref: '#/components/examples/RENTAL_NOT_STARTED'
+                RENTAL_EXPIRED:
+                  $ref: '#/components/examples/RENTAL_EXPIRED'
+                RENTAL_SUSPENDED:
+                  $ref: '#/components/examples/RENTAL_SUSPENDED'
+        '404':
+          description: 회차가 없거나, 아직 공개되지 않았거나, 내린 회차다. `code`는 `UNIT_NOT_FOUND`
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemResponse'
+              examples:
+                UNIT_NOT_FOUND:
+                  $ref: '#/components/examples/UNIT_NOT_FOUND'
         '500':
           $ref: '#/components/responses/InternalError'
   /health:
@@ -1361,6 +1467,46 @@ components:
         status: 409
         title: Conflict
         code: ISRC_DUPLICATED
+    UNIT_NOT_FOUND:
+      summary: 회차가 없거나 공개되지 않았거나 내린 회차다
+      value:
+        detail: 회차를 찾을 수 없습니다.
+        instance: /units/9005/content
+        status: 404
+        title: Not Found
+        code: UNIT_NOT_FOUND
+    RENTAL_REQUIRED:
+      summary: 유효한 대여가 없다
+      value:
+        detail: 유효한 대여가 없습니다. 대여한 뒤에 읽을 수 있습니다.
+        instance: /units/9002/content
+        status: 403
+        title: Forbidden
+        code: RENTAL_REQUIRED
+    RENTAL_NOT_STARTED:
+      summary: 대여 기간이 아직 시작하지 않았다
+      value:
+        detail: 대여 기간이 아직 시작하지 않았습니다. 잠시 뒤 다시 시도해 주세요.
+        instance: /units/9002/content
+        status: 403
+        title: Forbidden
+        code: RENTAL_NOT_STARTED
+    RENTAL_EXPIRED:
+      summary: 대여 기간이 끝났다
+      value:
+        detail: 대여 기간이 끝났습니다. 다시 대여한 뒤에 읽을 수 있습니다.
+        instance: /units/9002/content
+        status: 403
+        title: Forbidden
+        code: RENTAL_EXPIRED
+    RENTAL_SUSPENDED:
+      summary: 환불을 처리하고 있다
+      value:
+        detail: 환불을 처리하고 있어 읽을 수 없습니다.
+        instance: /units/9002/content
+        status: 403
+        title: Forbidden
+        code: RENTAL_SUSPENDED
     INTERNAL_ERROR:
       summary: 예상하지 못한 오류. 원인은 서버 로그에만 남는다
       value:

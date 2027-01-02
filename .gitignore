@@ -43,3 +43,6 @@ Thumbs.db
 ### 로그 ###
 *.log
 logs/
+
+### 로컬 원고 파일 (S3를 쓰기 전까지 content-service가 읽고 쓰는 폴더) ###
+local-storage/

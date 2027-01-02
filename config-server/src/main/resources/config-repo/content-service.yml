@@ -39,6 +39,11 @@ content:
     entitlement-event:
       attempts: 31
       retry-delay-ms: 10000
+    # 원고(EPUB) 파일을 두는 로컬 폴더. S3를 쓰기 전까지 쓴다(ND-02). 파일 키가 이 폴더 아래의 경로다.
+    # 상대 경로는 저장소의 뿌리(settings.gradle이 있는 폴더)에서 시작한다. 어디서 실행해도 같은 폴더다. git에는 올리지 않는다(.gitignore).
+    # 샘플 EPUB은 docker/novel/sample/copy-sample-epub.sh가 여기에 넣는다.
+    storage:
+      local-dir: ${NOVEL_STORAGE_DIR:local-storage/novel-files}
 
 # OpenAPI 문서. JSON은 /v3/api-docs, 화면은 /swagger-ui.html에서 본다.
 springdoc:
