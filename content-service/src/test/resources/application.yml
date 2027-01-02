@@ -3,8 +3,20 @@
 spring:
   application:
     name: content-service
+  # 테스트는 Kafka 없이 돈다. 이벤트 수신을 보는 테스트만 이 설정을 바꿔 켠다.
+  kafka:
+    admin:
+      auto-create: false
+    consumer:
+      group-id: content-service
+      auto-offset-reset: earliest
+    listener:
+      auto-startup: false
 
 # 코드에 기본값이 없는 설정은 여기에 적는다. Config Server가 주던 값이다.
 content:
   novel:
     rental-duration: 72h
+    entitlement-event:
+      attempts: 31
+      retry-delay-ms: 200
