@@ -134,7 +134,7 @@ public class Order {
 
     private void changeFromPending(OrderStatus next) {
         if (status != OrderStatus.PENDING)
-            throw new IllegalStateException("주문 상태를 " + status + "에서 " + next + "(으)로 바꿀 수 없음: " + id);
+            throw new BusinessException(OrderErrorCode.ORDER_STATUS_CONFLICT);
         status = next;
     }
 }

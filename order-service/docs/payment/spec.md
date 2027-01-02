@@ -68,7 +68,7 @@
 | 거절 | 결제 `FAILED`, `PaymentFailedEvent` 발행. 주문이 받아 주문 `FAILED`, 항목 `CANCELED`로 바꾼다 |
 | 응답 없음 | 결제 `UNKNOWN`. 주문은 `PENDING`으로 둔다 |
 
-주문이 이미 `FAILED`면 주문 리스너가 예외를 던져 결제까지 롤백한다. 그 뒤 승인된 돈을 어떻게 처리할지는 미정이다. (Q24)
+주문이 이미 `FAILED`면 주문 리스너가 `BusinessException`(`ORDER_STATUS_CONFLICT`)을 던져 결제까지 롤백한다. 다시 시도해도 결과가 같다. 그 뒤 승인된 돈을 어떻게 처리할지는 미정이다. (Q24)
 
 ## 4. 예치금으로 회차 결제
 

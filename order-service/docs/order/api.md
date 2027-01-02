@@ -505,5 +505,6 @@ API를 추가하거나 바꾸는 PR에서 이 표도 함께 고친다. 회원을
 | `UNIT_NOT_FOR_SALE` | 409 | `OrderErrorCode` | 주문 생성 |
 | `UNIT_ALREADY_RENTED` | 409 | `OrderErrorCode` | 주문 생성 |
 | `ORDER_PAYMENT_IN_PROGRESS` | 409 | `OrderErrorCode` | 주문 생성 |
+| `ORDER_STATUS_CONFLICT` | 409 | `OrderErrorCode` | 아직 없음. 결제 결과가 주문 상태와 맞지 않을 때 주문이 결제에 알린다. 응답으로 나갈지는 결제가 정한다 (Q24) |
 | `ORDER_ITEM_NOT_REFUNDABLE` | 409 | `OrderErrorCode` | 환불 요청 |
 | `REFUND_PERIOD_EXPIRED` | 409 | `OrderErrorCode` | 환불 요청 |
